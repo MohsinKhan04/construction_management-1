@@ -482,6 +482,59 @@ html,body{margin:0}
 @keyframes sheetup{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
 html.standalone .demo{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---------- detailed SOP page ---------- */
+.sopnav-top{margin:-4px 0 6px}.backlnk{color:var(--accent);text-decoration:none;font-size:13px;font-weight:600}.backlnk:hover{text-decoration:underline}
+.soplayout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;align-items:start}
+.soptoc{position:sticky;top:8px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:8px}
+.soptoc a{color:var(--ink);text-decoration:none;font-size:13px;padding:6px 8px;border-radius:4px}.soptoc a:hover{background:var(--sunk);color:var(--accent)}
+.sopbody{display:flex;flex-direction:column;gap:14px;min-width:0}
+.sopsec{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;scroll-margin-top:12px}
+.sopsec h3{margin:0 0 10px;font-family:var(--f-display);font-size:15px;letter-spacing:.01em}
+.sopsec a:not(.btn){color:var(--accent);text-decoration:none;font-weight:600}.sopsec a:not(.btn):hover{text-decoration:underline}.sopsec p{margin:0 0 8px}.sopsec ul{margin:6px 0 0;padding-left:18px}.sopsec li{margin:3px 0}
+.sopflow{display:flex;flex-direction:column;align-items:stretch;gap:0;max-width:640px}
+.sf{display:flex;gap:10px;align-items:flex-start;background:var(--sunk);border:1px solid var(--line2);border-radius:var(--r);padding:9px 12px}
+.sf b{display:block;font-weight:600}.sfw{display:inline-block;margin-top:3px;font-size:11.5px;color:var(--accent);background:var(--accent-soft);border-radius:10px;padding:1px 8px}
+.sfn{flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:12px}
+.sfa{display:block;text-align:center;color:var(--muted);font-style:normal;line-height:18px;font-size:13px}
+.sopsteps{margin:0;padding:0;list-style:none;counter-reset:ss;display:flex;flex-direction:column;gap:10px}
+.sopsteps>li{counter-increment:ss;border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:var(--r);padding:10px 12px 10px 40px;position:relative;margin:0}
+.sopsteps>li::before{content:counter(ss);position:absolute;left:10px;top:10px;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:12px}
+.ss-h{margin-bottom:6px}.ss-g{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13px}
+.ss-g .code{display:block;font-size:10.5px;color:var(--muted);margin-bottom:1px}.ss-how{grid-column:1/-1;background:var(--sunk);border-radius:4px;padding:6px 8px}
+/* ---------- Ask assistant ---------- */
+.askfab{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:max(20px,env(safe-area-inset-bottom,0px));z-index:50;display:inline-flex;align-items:center;gap:7px;border:0;border-radius:24px;padding:10px 16px 10px 13px;background:var(--accent);color:var(--accent-ink);font:600 14px var(--f-body);box-shadow:0 6px 18px rgba(16,40,70,.28);cursor:pointer}
+.askfab:hover{filter:brightness(1.06)}.askfab[hidden]{display:none}.spark{font-size:15px;line-height:1}.spark.big{font-size:26px;color:var(--accent)}
+.askpanel{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);z-index:52;background:var(--surface);border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(0,0,0,.16);display:flex;flex-direction:column}
+.askpanel[hidden]{display:none}
+.askh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.askh b{font-family:var(--f-display);font-size:16px}.askh small{display:block;color:var(--muted);font-size:12px;margin-top:2px}.askh .x{font-size:22px;line-height:1;background:none;border:0;color:var(--muted);cursor:pointer;padding:2px 6px}
+.askb{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--sunk)}
+.askhello{margin:auto 0;text-align:center;padding:20px 10px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.cm{display:flex}.cm.u{justify-content:flex-end}
+.cb{max-width:92%;border-radius:10px;padding:9px 12px;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
+.cm.u .cb{background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:3px;white-space:pre-wrap}
+.cm.a .cb{background:var(--surface);border:1px solid var(--line2);border-bottom-left-radius:3px}.cm.err .cb{border-color:var(--bad)}
+.cb p{margin:0 0 6px}.cb p:last-child{margin-bottom:0}.cb ol,.cb ul{margin:4px 0 8px;padding-left:20px}.cb li{margin:3px 0}
+.cb code{font-family:var(--f-mono);font-size:12px;background:var(--sunk);padding:0 4px;border-radius:3px}
+.cb a.clink{color:var(--accent);font-weight:600}
+.csrc{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}.csrc .code{font-size:10px;color:var(--muted)}
+.csrc .chip{font-size:11.5px;text-decoration:none;font-weight:500}
+.typing{display:inline-flex;gap:3px;vertical-align:middle}.typing i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:tdot 1s infinite ease-in-out}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes tdot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.typing i{animation:none;opacity:.6}}
+.askf{border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--surface)}
+.askf .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}.askf .chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:14px;padding:4px 10px;font:12.5px var(--f-body);cursor:pointer;white-space:nowrap}.chip:hover{border-color:var(--accent);color:var(--accent)}
+.askrow{display:flex;gap:8px;align-items:flex-end}.askrow textarea{flex:1;resize:none;min-height:38px;max-height:120px;font:14px var(--f-body);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.askrow textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+@media (min-width:1100px){body.askon .main{margin-right:420px}}
+@media (max-width:820px){
+  .soplayout{grid-template-columns:1fr}.soptoc{position:static;flex-direction:row;overflow-x:auto;padding:6px;scrollbar-width:none}.soptoc a{white-space:nowrap;flex:none;padding:5px 9px;background:var(--sunk)}
+  .ss-g{grid-template-columns:1fr}.sopsec{padding:12px}
+  .askfab{bottom:calc(70px + env(safe-area-inset-bottom,0px));right:14px;padding:12px;border-radius:50%}.askfab b{display:none}.askfab .spark{font-size:20px}
+  .askpanel{width:100%;border-left:0;z-index:58}
+}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -4481,6 +4534,521 @@ try { new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) labelT
 /* phones: long lists show 3 lines per card; tap a card to see all its fields */
 document.addEventListener('click', ev => { if (!matchMedia('(max-width:820px)').matches) return; const tr = ev.target.closest && ev.target.closest('table.mfold tbody tr'); if (!tr || ev.target.closest('a,button,input,select,textarea,label') || tr.classList.contains('click')) return; tr.classList.toggle('mx'); }, true);
 
+/* ================= detailed SOP pack: who · when · how-in-the-software for every step ================= */
+// key = ENT|workflow no.|SOP name → r: screens, d: formats, s: per manual step [who, when, how in the software], k: KPIs, t: watch-outs
+const SOPX = {
+/* ---------- Part A · Vardan Buildcon (in-house) ---------- */
+'INH|1|Project Planning & DPR SOP': { r: ['projects', 'precon', 'cost'], d: ['D-03'], k: ['DPR approved before any design spend', 'Budget variance at completion within ±5%'], t: ['Do not start drawings on an unapproved DPR — later changes cost more.'], s: [
+  ['Planning team (Project Planning Head)', 'Week 1 of the concept', 'Pre-construction → Vardan feasibility list: record land, FSI, unit mix and cost inputs on the project card.'],
+  ['Project Planning Head', 'Week 2', 'Projects → open the project → Lifecycle & SOP tab: attach the draft DPR; Cost control holds the budget by cost head (D-03).'],
+  ['Finance / Accounts', 'Within 3 working days of draft', 'Cost control → check margin and cash-flow; record comments in the Activity log.'],
+  ['MD / Board', 'Next management review', 'Approvals inbox: budget approval request; MD approves or returns with remarks.'],
+  ['Project Planning Head', 'On approval', 'Cost control budget is locked as R0; any change later goes through Changes & RFIs → Change request (D-38).']] },
+'INH|1|Design Approval SOP': { r: ['changes', 'documents'], d: ['D-15', 'D-18'], k: ['Drawing comments closed within 7 days', 'No construction from unapproved drawings'], t: ['Mark superseded drawings at site the same day the revision is issued.'], s: [
+  ['Architect / consultants', 'As per design schedule', 'Changes & RFIs → Drawing register (D-15): log each drawing with revision R0.'],
+  ['Internal technical team', 'Within 5 working days', 'Review against DPR; raise RFIs (D-16) for every query.'],
+  ['Structural consultant', 'Within 7 working days', 'Record the structural review as a transmittal against the drawing.'],
+  ['Design coordinator', 'Same day as comments', 'Send consolidated comments; the RFI register tracks reply due dates.'],
+  ['Project Planning Head', 'On final set', 'Mark drawings Approved for construction (GFC) in the drawing register; site display board (D-18) updated.']] },
+'INH|1|Statutory Approval & RERA Registration SOP': { r: ['documents', 'tasks'], d: ['D-46'], k: ['Approvals received before site start', 'Zero lapsed approvals'], t: ['Put every renewal due date into the Task manager with a 30-day reminder.'], s: [
+  ['Compliance / Legal coordinator', 'Week 1 after DPR approval', 'Document register: collect title, drawings, DPR and cost estimate into the project folder.'],
+  ['Compliance coordinator', 'Within 2 weeks', 'Task manager: create a task "RERA filing" with target date; update status as queries come.'],
+  ['Compliance coordinator', 'In parallel', 'Task manager: separate tasks for municipal plan approval.'],
+  ['Compliance coordinator', 'As applicable', 'Tasks for environmental clearance and fire NOC with owners and dates.'],
+  ['Compliance coordinator', 'On each approval', 'Record approval numbers, validity and renewal dates; renewal tasks created automatically by you in Task manager.']] },
+'INH|2|Contractor Empanelment SOP': { r: ['procurement', 'masters'], d: ['D-21'], k: ['At least 3 empanelled contractors per trade', 'Annual review done for 100% of the list'], t: [], s: [
+  ['Contractor', 'On application', 'Collect profile, references and financials; store in the Document register.'],
+  ['Procurement Head', 'Within 2 weeks', 'Site / reference visits; note findings.'],
+  ['Procurement Head', 'After visits', 'Score technical and financial capability against criteria.'],
+  ['Procurement Head (MD ratifies high value)', 'On approval', 'Add to the empanelment list with trade and capacity rating.'],
+  ['Procurement Head', 'Every April', 'Review the list; remove poor performers (NCR and delay history from Quality and Schedule).']] },
+'INH|2|Tender Evaluation SOP': { r: ['procurement'], d: ['D-20'], k: ['3 quotes on every order above the DOA limit', 'Tender-to-award ≤ 21 days'], t: ['A single-source award needs written reason and MD approval.'], s: [
+  ['Procurement Head', 'Tender day 0', 'Procurement & stores → Comparative & POs: create the enquiry to at least 3 empanelled contractors.'],
+  ['Procurement Head', 'By due date', 'Record bids received (sealed / locked).'],
+  ['Technical team', 'Within 3 days', 'Evaluate technical bids first; disqualify non-compliant bids with reason.'],
+  ['Procurement Head', 'Next day', 'Comparative statement (D-20) prepared in Comparative & POs: rate, terms, technical score.'],
+  ['Procurement Head', 'Within 5 days', 'Negotiate with L1 / top two; record final rates.'],
+  ['Procurement Head', 'After negotiation', 'Approvals inbox: recommendation routed per DOA (Project Planning Head / MD).']] },
+'INH|2|Work Order & Contract Agreement SOP': { r: ['procurement', 'billing'], d: ['D-21'], k: ['Work order issued before work starts', 'Agreement signed within 15 days of LOI'], t: [], s: [
+  ['Contracts coordinator', 'On approval', 'Procurement → PO / Work Order register (D-21): issue WO with scope, rate and schedule.'],
+  ['Contracts coordinator', 'Within 7 days', 'Draft agreement: payment terms, retention %, penalty and DLP.'],
+  ['Contractor', 'Before mobilisation', 'Collect performance bank guarantee; record BG number and validity.'],
+  ['MD / Project Planning Head per DOA', 'On finalisation', 'Approvals inbox: contract approval; sign.'],
+  ['Contracts coordinator', 'Same day', 'File agreement in Document register; for MB-based bills add the WO under Billing → Subcontractor bills (MB) → + Work order.']] },
+'INH|3|Site Mobilization & Handover SOP': { r: ['projects', 'safety'], d: ['S-01'], k: ['Safety induction before first work day: 100%'], t: [], s: [
+  ['Site Engineer + contractor', 'Day 0', 'Record existing site condition with dated photos in the first DPR.'],
+  ['Project Manager', 'Day 0', 'Upload the signed site handover certificate to the Document register.'],
+  ['Project Manager', 'Within 3 days', 'Review contractor mobilisation plan (labour, machinery, storage).'],
+  ['Accounts + Project Manager', 'Against BG', 'Release mobilisation advance; it is recovered automatically in bills (Billing → Contract baseline / RA bill deductions).'],
+  ['Safety Officer', 'Before any work', 'Safety → induction register (S-01) for every worker.']] },
+'INH|4|Execution Schedule (WBS) SOP': { r: ['wbstemplates', 'wbs', 'schedule'], d: ['D-05', 'D-06'], k: ['Schedule slip < 5% (else MD)', 'Look-ahead refreshed every week'], t: ['Never overwrite the baseline — reschedules are revisions with a count.'], s: [
+  ['Contractor / Planning', 'Before start', 'WBS templates: pick the template; Project WBS → assign it to the project.'],
+  ['Project Manager', 'Within 3 days', 'Project WBS: set Planned start / end / days for every element; check against milestones.'],
+  ['Project Planning Head', 'Before first DPR', 'Lock the baseline (WBS timeline panel shows Baseline R0).'],
+  ['Project Manager', 'On any change', 'Project WBS → reschedule… on the element: new dates + reason → approval; revision count increases.'],
+  ['Project Manager', 'Continuous', 'Project WBS shows target vs current finish and revision count side by side; Schedule & look-ahead for the 2-week plan.']] },
+'INH|4|Daily Progress Reporting SOP': { r: ['diary', 'mb', 'reports'], d: ['D-08', 'D-10'], k: ['DPR by 6:30 pm daily', 'PM – Civil verifies every line within 48 h'], t: ['DPRs older than 48 h are locked — ask PM – Civil to unlock with a reason.'], s: [
+  ['Site Engineer', 'By 6:30 pm daily', 'Daily site diary → + New DPR: quantity against each open WBS element, labour by trade, material issued.'],
+  ['Site Engineer', 'Same DPR', 'Weather and hindrances fields; a hindrance goes to the Hindrance Register (D-10) automatically.'],
+  ['Site Engineer', 'Same DPR', 'Add 4–6 dated photos from camera or gallery.'],
+  ['Site Engineer → PM – Civil', 'Same day', 'Submit; lines go to Verification & MB queue for PM – Civil.'],
+  ['PM – Civil', 'Weekly', 'Reports → Weekly: actual vs planned by WBS with photos.']] },
+'INH|5|Site Material Indent SOP': { r: ['procurement'], d: ['D-19'], k: ['Indent raised ≥ 3 days before need', 'No indent above BOQ balance without approval'], t: [], s: [
+  ['Site Engineer', 'Before raising', 'Procurement & stores → Indents shows BOQ balance per item.'],
+  ['Site Engineer', '3+ days before need', '+ Indent: item, qty, required-by date, WBS element.'],
+  ['Project Manager', 'Within 1 working day', 'Approvals inbox: approve against budget; above tolerance goes to Project Planning Head.'],
+  ['Purchase / central store', 'On approval', 'Comparative & POs → PO raised, or issue from central store.']] },
+'INH|5|Site GRN & Issue SOP': { r: ['procurement'], d: ['D-22', 'D-23'], k: ['GRN same day as delivery', 'Issue matches DPR theoretical within wastage'], t: [], s: [
+  ['Site store keeper', 'On delivery', 'Check against PO / challan for quantity and quality.'],
+  ['Site store keeper', 'Same day', 'Procurement & stores → GRN at site → + GRN (D-22).'],
+  ['Site store keeper', 'Same day', 'Store properly (cement on pallets, steel off the ground).'],
+  ['Site store keeper', 'Daily', 'Issue is recorded from the DPR (material issued per WBS element) — Issue & stock (D-23).'],
+  ['Site store keeper', 'Same day', 'Record rejections / shortages on the GRN; inform purchase.']] },
+'INH|5|Site Stock Reconciliation SOP': { r: ['procurement'], d: ['D-24'], k: ['Monthly reconciliation for 100% of key materials', 'Variance within tolerance'], t: [], s: [
+  ['Site store keeper', 'Last working day of month', 'Physical count of cement, steel, blocks, RMC tickets.'],
+  ['Site store keeper', 'Same day', 'Procurement & stores → DPR vs issue: book stock = GRN − issue.'],
+  ['PM – Civil', 'Within 2 days', 'Investigate variance beyond tolerance (wastage, theft, measurement).'],
+  ['Project Manager', 'On approval', 'Adjustment entry with approval and reason.'],
+  ['Project Manager', 'Monthly', 'Repeated variance → corrective action in the Issue & Escalation log.']] },
+'INH|6|Stage-wise Quality Checklist SOP': { r: ['quality', 'masters'], d: ['D-25', 'D-26'], k: ['No pour without a signed pour card', 'Checklist rework rate < 10%'], t: [], s: [
+  ['Quality Engineer', 'Before each stage', 'Quality → + Inspection checklist: pick the master checklist (Masters → Checklists).'],
+  ['Quality Engineer', 'During inspection', 'Untick points that fail; they are recorded as not OK.'],
+  ['Contractor', 'Before sign-off', 'Rectify; re-inspect.'],
+  ['Quality Engineer', 'On pass', 'Checklist status Signed — next stage can proceed (pour card for RCC).'],
+  ['Quality Engineer', 'Same day', 'Checklist filed against the project, location and drawing.']] },
+'INH|6|Material Testing SOP': { r: ['quality'], d: ['D-27'], k: ['Cube results logged on day 7 and 28', 'Failed test → NCR same day'], t: [], s: [
+  ['Quality Engineer', 'Per IS frequency', 'Draw samples (cubes, steel, blocks).'],
+  ['Quality Engineer', 'Same day', 'Send to the approved lab; record in Quality → Test register (D-27).'],
+  ['Quality Engineer', 'On result', 'Log result against batch and location.'],
+  ['Quality Engineer', 'Same day as failure', 'Quality → + NCR linked to the WBS element — billing of that element is held until closure.'],
+  ['Quality Engineer', 'On receipt', 'Archive certificates in the Document register.']] },
+'INH|6|Non-Conformance (NCR) SOP': { r: ['quality', 'billing'], d: ['D-28'], k: ['NCR closed within 7 days', 'Open NCRs > 7 days escalate to MD'], t: ['Always link the NCR to its WBS element — that is what holds the bill.'], s: [
+  ['Quality Engineer', 'On finding', 'Quality → + NCR: description, location, responsible contractor, WBS element.'],
+  ['Quality Engineer + contractor', 'Within 2 days', 'Record root cause on the NCR.'],
+  ['Quality Engineer', 'Within 2 days', 'Corrective action and target date.'],
+  ['Quality Engineer', 'After rework', 'Re-inspect.'],
+  ['Quality Engineer', 'On pass', 'Close the NCR — held billing on the element is released automatically.']] },
+'INH|7|Safety Induction & PPE SOP': { r: ['safety'], d: ['S-01', 'S-03', 'S-04'], k: ['100% inducted before work', 'PPE compliance ≥ 95%'], t: [], s: [
+  ['Safety Officer', 'Before first work day', 'Safety → induction: hazards, emergency procedure, PPE.'],
+  ['Worker / Safety Officer', 'Same time', 'Induction register (S-01) signed.'],
+  ['Safety Officer', 'Daily', 'Safety → + Safety checklist (daily inspection, S-04).'],
+  ['Safety Officer', 'Immediately', 'Stop non-compliant worker; record in the checklist.']] },
+'INH|7|Incident / Accident Reporting SOP': { r: ['safety'], d: ['S-07', 'S-08'], k: ['Reported within 2 h', 'Investigation within 48 h'], t: ['Any serious incident: MD and legal counsel immediately.'], s: [
+  ['Site team', 'Immediately', 'First aid / medical response; First-aid register (S-08).'],
+  ['Site Engineer', 'Within 2 hours', 'Safety → Report incident (S-07).'],
+  ['Safety Officer', 'If serious', 'Secure the site; photographs.'],
+  ['Safety Officer', 'Within 48 h', 'Root-cause investigation recorded on the incident.'],
+  ['Safety Officer', 'Next toolbox talk', 'Corrective action communicated site-wide.'],
+  ['HR / Admin', 'As required by law', 'Statutory reporting filed.']] },
+'INH|7|Safety Audit SOP': { r: ['safety', 'reports'], d: ['S-04', 'S-09'], k: ['Monthly audit score trend', 'Findings closed before re-audit'], t: [], s: [
+  ['Safety Officer', 'Monthly', 'Safety → + Safety checklist covering PPE, scaffolding, electrical, housekeeping, fire.'],
+  ['Safety Officer', 'Same day', 'Score findings.'],
+  ['Safety Officer', 'Within 2 days', 'Corrective action plan to the contractor with dates (Task manager).'],
+  ['Safety Officer', 'By target date', 'Re-audit; close tasks.'],
+  ['Safety Officer', 'Monthly', 'Monthly safety report (S-09) to the Project Planning Head.']] },
+'INH|8|Measurement Book Verification SOP': { r: ['mb', 'billing'], d: ['D-29'], k: ['DPR lines verified within 48 h', 'Zero bill quantity outside the MB'], t: ['Quantities are never typed into a bill — fix them in the MB.'], s: [
+  ['PM – Civil / Site Engineer', 'Within 48 h of DPR', 'Verification & MB → Verification queue: check against drawings, photos, checklists.'],
+  ['PM – Civil', 'Same', 'Verify / Verify with change (reason) / Reject — verified lines are written to the Measurement Book.'],
+  ['PM – Civil + contractor', 'Before bill cut-off', 'MB abstract by BOQ item: resolve differences jointly.'],
+  ['Site Engineer + contractor rep', 'At joint measurement', 'Sign the MB abstract; corrections only by Reverse with reason.']] },
+'INH|8|RA Bill Certification & Payment SOP': { r: ['billing', 'approvals'], d: ['D-31', 'D-32'], k: ['Contractor bill certified within 5 working days', 'Payments within DOA'], t: [], s: [
+  ['Billing Engineer', 'At cut-off', 'Billing → Subcontractor bills (MB) → Prepare sub bill from MB: quantities from the MB × WO rate.'],
+  ['Billing Engineer', 'Same', 'Retention, TDS 194C (1%/2%), labour cess, material and advance recovery applied.'],
+  ['PM – Civil', 'Within 2 working days', 'Approvals inbox → certify the bill.'],
+  ['Accounts / MD per DOA', 'After certification', 'Payment approved — Accounts up to the DOA limit, MD above.'],
+  ['Accounts', 'On payment', 'Bill status Paid; contractor ledger updated.']] },
+'INH|9|Variation & Change Order Approval SOP': { r: ['changes', 'billing'], d: ['D-36', 'D-37', 'D-38'], k: ['No work on a change before approval', 'CR decided within 2 working days'], t: [], s: [
+  ['Site Engineer / originator', 'On request', 'Changes & RFIs → + Change request (D-38) with reason and originator.'],
+  ['Project Manager', 'Within 2 days', 'Estimate cost and schedule impact on the CR.'],
+  ['Project Planning Head', 'Next', 'Review impact.'],
+  ['Project Planning Head / MD per value', 'Before site work', 'Approvals inbox: decision per threshold.'],
+  ['Project Manager', 'On approval', 'Update drawing / BOQ; notify contractor in writing.'],
+  ['Contracts', 'If value changes', 'Amend the contract; Billing → Contract baseline → Revise baseline (new version).']] },
+'INH|10|Contract Labour & Statutory Compliance SOP': { r: ['labour', 'billing'], d: ['S-10', 'D-09'], k: ['PF/ESI challans collected monthly', 'Zero payments to non-compliant contractors'], t: [], s: [
+  ['Compliance coordinator', 'Before work start', 'Verify labour licence, PF/ESI registration.'],
+  ['Compliance coordinator', 'Monthly by 15th', 'Collect PF/ESI challans; record against the contractor.'],
+  ['Compliance coordinator', 'Monthly', 'Labour → attendance (D-09) and wage register spot-check.'],
+  ['Compliance coordinator', 'On inspection', 'Log statutory inspections and findings.'],
+  ['Project Manager', 'On non-compliance', 'Hold contractor bill (status On hold – labour compliance).']] },
+'INH|11|Completion & Occupancy Certificate SOP': { r: ['handover'], d: ['D-46'], k: ['OC within 90 days of completion'], t: [], s: [
+  ['Project Planning Head', 'At completion', 'Handover & DLP: internal completion inspection against drawings.'],
+  ['Compliance coordinator', 'Within 7 days', 'File completion application; task in Task manager.'],
+  ['Compliance coordinator', 'On issue', 'Record OC number and date.'],
+  ['Compliance coordinator', 'Same day', 'Archive OC and completion certificate in the Handover file (D-46).'],
+  ['Sales / CRM', 'Same week', 'Update unit inventory status.']] },
+'INH|11|Snag Rectification SOP': { r: ['handover'], d: ['D-45'], k: ['Snags closed within 15 days', '100% re-verified'], t: [], s: [
+  ['Site Engineer + client / QA', 'At completion', 'Handover & DLP → Snag list (D-45) by location.'],
+  ['Site Engineer', 'Same day', 'Assign each snag to the responsible contractor with a date.'],
+  ['Contractor', 'By date', 'Rectify.'],
+  ['Site Engineer', 'On completion', 'Re-inspect and close each snag.'],
+  ['Project Manager', 'When all closed', 'Close the snag list only after 100% re-verification.']] },
+'INH|11|Final Bill & Retention Release SOP': { r: ['billing', 'handover'], d: ['D-29', 'D-31'], k: ['Final bill within 30 days of completion'], t: [], s: [
+  ['PM – Civil + contractor', 'At completion', 'Verification & MB → MB abstract: final joint measurement.'],
+  ['Billing Engineer', 'Within 7 days', 'Final sub bill from the MB with all deductions and recoveries.'],
+  ['PM – Civil', 'Within 5 days', 'Certify in the Approvals inbox.'],
+  ['Accounts', 'After DLP / against BG', 'Release retention per contract.'],
+  ['Accounts', 'On release', 'Close the contractor account.']] },
+/* ---------- Part B · Matri Globe Turnkey (EPC) ---------- */
+'EPC|1|Enquiry Registration & Qualification SOP': { r: ['precon'], d: ['D-01'], k: ['Every enquiry registered the same day', 'Go / no-go within 5 days', 'Win rate tracked monthly'], t: ['A high-value enquiry with no decision in 5 days goes to the MD.'], s: [
+  ['PM – Commercial / BD', 'Same day as enquiry', 'Pre-construction → + New enquiry: client, contact, location, scope, indicative value, target quote date (D-01).'],
+  ['Project Planning Head', 'Within 2 days', 'Check capability and capacity; note on the enquiry log.'],
+  ['PM – Commercial', 'Within 2 days', 'Client credibility / payment-risk check; note on the enquiry.'],
+  ['Project Planning Head (MD above threshold)', 'Within 5 days', 'Record go / no-go with reason; no-go closes the enquiry as Lost with reason.'],
+  ['PM – Commercial', 'On go', 'Upload BOQ & drawings in the enquiry workspace → Documents & approvals.']] },
+'EPC|2|Site Survey & Technical Assessment SOP': { r: ['precon'], d: ['D-02'], k: ['Survey report within 3 days of visit'], t: [], s: [
+  ['Site survey engineer', 'Within 3 days of go', 'Schedule visit with the client contact (Task manager).'],
+  ['Site survey engineer', 'At visit', 'Record measurements and site constraints.'],
+  ['Site survey engineer', 'At visit', 'Photographs and sketches.'],
+  ['Project Planning Head', 'Within 3 days', 'Review the survey report.'],
+  ['Survey engineer → Commercial', 'On review', 'Attach the report in the enquiry workspace → Documents & approvals; it is the basis for the BOQ check.']] },
+'EPC|3|BOQ Preparation SOP': { r: ['precon'], d: ['D-02'], k: ['No BOQ item missed vs drawings', 'BOQ finalised within 5 days of documents'], t: ['Use the Trade take-off for plumbing, painting, electrical and windows — they are the usual misses.'], s: [
+  ['PM – Commercial', 'On documents', 'Upload the client BOQ Excel — items are extracted automatically.'],
+  ['PM – Commercial', 'Within 3 days', 'BOQ vs drawing check → 1 BOQ items vs drawings (drawing qty) and 2 Trade take-off.'],
+  ['PM – Commercial', 'Same', '3 AI drawing check against uploaded drawings; Raise query on any exception → Client queries & mail.'],
+  ['Project Planning Head', 'Within 1 working day', 'BOQ finalisation approval (sign-off strip / Approvals inbox).'],
+  ['System', 'On approval', 'BOQ locked as the costing input; rate analysis opens.']] },
+'EPC|3|Costing & Margin Approval SOP': { r: ['precon', 'ratelib'], d: ['D-02', 'D-03'], k: ['Every item priced with a rate analysis', 'Margin ≥ DOA minimum or MD approval'], t: [], s: [
+  ['PM – Commercial', 'After BOQ finalised', 'Rate analysis tab: standard analyses from the Rate analysis library (material, labour, lift, staging, PF/ESIC, wastage, profit).'],
+  ['System', 'Live', 'Gross and net margin computed on the Quotation tab.'],
+  ['System', 'Live', 'Margin compared with Settings → DOA minimum.'],
+  ['PM – Commercial', 'If below minimum', 'Quotation approval routes to MD automatically with justification.'],
+  ['Project Planning Head', 'Within 1 working day', 'Submit rate analysis for approval → approval locks the rates.']] },
+'EPC|4|Proposal Submission & Negotiation SOP': { r: ['precon', 'settings'], d: ['D-01'], k: ['Quote submitted by target date', 'Every revision recorded (R0, R1…)'], t: ['Discount beyond policy goes back through margin approval.'], s: [
+  ['PM – Commercial', 'After rate approval', 'Quotation tab: set discount; Send quotation for approval.'],
+  ['PM – Commercial', 'After approval', 'Submit to client; download the designed PDF / Excel (Settings holds logo, terms, validity).'],
+  ['PM – Commercial', 'As received', 'Client queries & mail: log and answer client questions.'],
+  ['PM – Commercial', 'On negotiation', 'Revise quotation → R1: new discount / rates; approval again before sending.'],
+  ['PM – Commercial', 'On award', 'Mark won with WO / LOI number.']] },
+'EPC|5|Work Order Acceptance & Contract Agreement SOP': { r: ['precon', 'billing'], d: ['D-21'], k: ['Baseline locked before first DPR'], t: [], s: [
+  ['Contracts / PM – Commercial', 'On PO receipt', 'Compare client PO with the approved quotation version.'],
+  ['Contracts', 'Within 7 days', 'Draft contract: scope, price, milestones, penalty, DLP.'],
+  ['Legal', 'Within 5 days', 'Legal review.'],
+  ['MD / Project Planning Head per DOA', 'On finalisation', 'Sign.'],
+  ['Project Planning Head', 'Same week', 'Project & WBS link → Create project with this WBS; Billing → Contract baseline → lock baseline v1 (MD approves).']] },
+'EPC|6|Project Mobilization SOP': { r: ['projects', 'raci', 'wbs'], d: ['D-05', 'S-01'], k: ['Kick-off within 7 days of award'], t: [], s: [
+  ['Project Planning Head', 'Award + 2 days', 'Projects → Team tab / RACI matrix: assign PM, Site Engineer, Billing Engineer.'],
+  ['Project Manager', 'Award + 5 days', 'Mobilisation plan for manpower, machinery and subcontractors (work orders).'],
+  ['Site team', 'Before start', 'Site office, store, safety signage; Safety induction (S-01).'],
+  ['Project Manager', 'Within 7 days', 'Kick-off meeting with client; MoM in Reports (D-12).'],
+  ['Project Manager', 'Before first DPR', 'Project WBS: timeline planned and baseline shared with the client.']] },
+'EPC|7|Execution Schedule SOP': { r: ['wbs', 'schedule'], d: ['D-05', 'D-06'], k: ['SPI ≥ 0.95', 'Slip > threshold escalates to MD'], t: [], s: [
+  ['Project Manager', 'Mobilisation', 'Project WBS: planned start / end / days per element against contract milestones.'],
+  ['Project Manager', 'Before start', 'Share the baseline with the client (export from Reports).'],
+  ['Project Planning Head', 'Before first DPR', 'Baseline locked (R0).'],
+  ['Project Manager', 'On change', 'reschedule… with reason; approval; client informed.'],
+  ['Project Manager', 'Weekly', 'Schedule & look-ahead: baseline vs forecast and the 2-week plan.']] },
+'EPC|7|Progress Reporting SOP': { r: ['diary', 'reports'], d: ['D-08', 'D-11', 'D-12'], k: ['DPR received daily', 'Weekly report to client on time'], t: [], s: [
+  ['Site Engineer', 'Daily 6:30 pm', 'Daily site diary → + New DPR with photos.'],
+  ['PM – Civil', 'Weekly', 'Reports → Weekly: actual vs baseline by WBS.'],
+  ['PM – Civil', 'Per contract', 'Client-facing report from Reports (copy / export).'],
+  ['Project Manager', 'Before submission', 'Review; PM – Civil verifies quantities in Verification & MB.'],
+  ['Project Manager', 'After meeting', 'Client meeting MoM (D-12) and actions in Task manager.']] },
+'EPC|8|Quality Control SOP': { r: ['quality'], d: ['D-25', 'D-26', 'D-27', 'D-28'], k: ['Pour cards for 100% of pours', 'NCR closure ≤ 7 days'], t: [], s: [
+  ['Quality Engineer', 'Each checkpoint', 'Quality → + Inspection checklist from the master.'],
+  ['Quality Engineer', 'Where contractual', 'Coordinate client / third-party inspection; note on the checklist.'],
+  ['Quality Engineer', 'On finding', '+ NCR linked to the WBS element (holds billing).'],
+  ['Quality Engineer / client', 'On pass', 'Sign-off recorded.'],
+  ['Quality Engineer', 'Continuous', 'Records filed for close-out (Handover file).']] },
+'EPC|8|Safety Management SOP': { r: ['safety'], d: ['S-01', 'S-04', 'S-07'], k: ['Zero lost-time injuries', 'Daily inspection done'], t: [], s: [
+  ['Safety Engineer', 'Before site entry', 'Induction (S-01).'],
+  ['Safety Engineer', 'Daily', '+ Safety checklist (S-04).'],
+  ['Site team', 'Within 2 h', 'Report incident (S-07); investigation within 48 h.'],
+  ['Safety Engineer', 'Monthly', 'Safety audit with score.'],
+  ['Safety Engineer', 'Always', 'Apply client rules where stricter.']] },
+'EPC|9|Client Variation & Change Order SOP': { r: ['changes', 'billing'], d: ['D-33', 'D-36', 'D-37'], k: ['No variation work before written approval', 'Approved VOs billed in the next RA'], t: ['Work above contract + tolerance is held from billing until the VO is approved.'], s: [
+  ['Project Manager', 'On request', 'Changes & RFIs → + Change request with description and origin.'],
+  ['PM – Commercial', 'Within 2 days', 'Cost & schedule impact using the same margin policy (rate analysis).'],
+  ['PM – Commercial', 'Next', 'Variation quote to the client for written approval.'],
+  ['Project Manager', 'Until approval', 'Do not start; extra quantities appear as Held – awaiting variation in Billing.'],
+  ['MD / Project Planning Head', 'On client approval', 'Billing → Contract baseline → Revise baseline (VO) — held quantity posts to the next RA bill.']] },
+'EPC|10|Milestone Certification SOP': { r: ['mb', 'billing'], d: ['D-29', 'D-30'], k: ['Milestones verified within 48 h of being reached'], t: [], s: [
+  ['Site Engineer → PM – Civil', 'When reached', 'Verification & MB → Milestones: Mark reached; PM – Civil verifies against the contract definition.'],
+  ['PM – Civil', 'Within 48 h', 'Verify (or reject with reason) — the weighted % of the lump sum posts to the open RA bill.'],
+  ['PM / client', 'Per contract', 'Joint certification recorded on the RA bill (client certification).'],
+  ['Billing Engineer → Accounts', 'On certification', 'RA bill moves to Certified for invoicing.']] },
+'EPC|10|Client Invoicing SOP': { r: ['billing'], d: ['D-30', 'D-34'], k: ['Invoice within 1 day of certification', 'RA bill to client within 3 working days of cut-off'], t: [], s: [
+  ['Billing Engineer', 'Cut-off + 2 days', 'Billing → RA bill → Prepare draft (verified MB only); add other recoveries.'],
+  ['Billing Engineer', 'Same', 'Download Excel / attach MB abstract and photos.'],
+  ['PM – Civil → PM – Commercial', 'Cut-off + 3 days', 'Send to PM – Civil for check → PM – Commercial check → submitted to client.'],
+  ['PM – Commercial', 'On submission', 'Bill status Submitted to client.'],
+  ['Accounts', 'Certification + 1 day', 'Record client certification line-wise; raise GST invoice; Billing reports → Receivables.']] },
+'EPC|11|Client Collection Follow-up SOP': { r: ['billing'], d: ['D-34', 'D-35'], k: ['DSO ≤ 45 days', 'Nothing > 90 days without MD action'], t: [], s: [
+  ['Accounts', 'From invoice', 'Billing → Receivables ageing (D-35) tracks due dates.'],
+  ['Accounts', '5 days before due', 'Reminder to client.'],
+  ['Accounts → PM / MD', 'At 30 / 60 / 90 days', 'Escalation per ageing bucket (Alerts & escalations).'],
+  ['Project Manager', 'On dispute', 'Log dispute; resolve; certification cut reasons in Billing reports → Billed vs certified.'],
+  ['Accounts', 'On receipt', 'Record payment on the bill; receivables update.']] },
+'EPC|12|Completion & Client Sign-off SOP': { r: ['handover', 'billing'], d: ['D-45', 'D-46'], k: ['Punch list closed within 15 days'], t: [], s: [
+  ['Project Manager', 'At completion', 'Verification & MB → MB abstract: every BOQ item complete?'],
+  ['Project Manager + client', 'Within 7 days', 'Joint inspection.'],
+  ['Project Manager', 'Same day', 'Handover & DLP → Snag list with dates.'],
+  ['Client', 'On closure', 'Completion certificate recorded.'],
+  ['Project Manager', 'At handover', 'Handover file (D-46): as-built, manuals, warranties.'],
+  ['Billing Engineer', 'On completion', 'Final RA bill from the MB.']] },
+'EPC|12|Defect Liability / Warranty SOP': { r: ['handover', 'billing'], d: ['D-46'], k: ['Defects closed within 7 days in DLP', 'Retention released on time'], t: [], s: [
+  ['Project Manager', 'At handover', 'Record DLP start / end on the project.'],
+  ['Aftercare / PM', 'On complaint', 'Complaint tracker (D-43) — assign and date.'],
+  ['PM', 'On rectification', 'Verify and close.'],
+  ['Accounts (PPH approves)', 'At DLP end', 'Billing reports → Receivables & retention: release retention.'],
+  ['PMC coordinator', 'After release', 'Archive the project.']] },
+};
+
+/* the user's billing SOP (SOP-BIL-001), added to Part B as its own workflow */
+const SOP_BIL = { ent: 'EPC', n: '10A', title: 'WBS-Linked RA Billing (SOP-BIL-001)', purpose: 'Every rupee billed in an RA bill traces to a WBS item frozen at project start, a DPR quantity entered by site, and a verification by PM – Civil. No quantity reaches a bill without all three.', flow: ['Contract BOQ baseline locked', 'Site Engineer files DPR against WBS', 'PM – Civil verifies (Measurement Book)', 'Verified lines post to the open RA bill', 'Billing Engineer prepares → PM – Civil → PM – Commercial', 'Client certifies line-wise', 'Invoice, receipt, retention ledger'], resp: 'Billing Engineer prepares; PM – Civil verifies and checks; PM – Commercial checks; MD approves baseline and variations.', approval: 'Baseline and VOs: MD (Project Director). Bill: PM – Civil then PM – Commercial.', docs: 'D-29 Measurement Book, D-30 RA bill, D-33 variation measurement, D-34 / D-35 trackers.',
+  sops: [{ name: 'RA Billing from Verified Quantities SOP', objective: 'Standardise how verified site work becomes a certified RA bill with no manual re-keying of quantities or rates.', trigger: 'Monthly cut-off (last day of the period) or a contract milestone.', resp: 'Billing Engineer.', approval: 'PM – Civil (quantities) → PM – Commercial (rates, deductions, value) → client certification.', records: 'Contract baseline versions, DPR lines, Measurement Book, RA bill with three-column summary, certification cuts, invoice.', escalation: 'DPR lines unverified > 48 h, bill not with the client within 3 working days of cut-off, or certification cut > 5% → Project Planning Head.',
+    steps: ['Baseline locked: every BOQ item with unit, quantity, rate, billing method, tolerance', 'Site Engineer files the DPR against WBS items by 6:30 pm', 'PM – Civil verifies each line within 48 h (verify / with change / reject) — writes the MB', 'Billing Engineer prepares the RA bill from the MB at cut-off; adds deductions', 'PM – Civil checks, then PM – Commercial checks, then submit to client', 'Client certifies line-wise; cuts recorded with reason; invoice and payment tracked'] }] };
+SOPX['EPC|10A|RA Billing from Verified Quantities SOP'] = { r: ['billing', 'mb'], d: ['D-29', 'D-30', 'D-33', 'D-34', 'D-35'], k: ['DPR verification within 48 h', 'Bill to client within 3 working days of cut-off', 'Certification cuts < 2%', 'Physical vs billed gap < 10 points'], t: ['No manual quantity or rate in a bill — correct the MB instead.', 'Certified bills are read-only; corrections go in the next bill as a minus entry.', 'The recorder, verifier and rate owner are always different people.'], s: [
+  ['PM – Commercial → MD', 'Before the first DPR', 'Billing → Contract baseline: set billing method, milestones and tolerance; Send baseline for lock approval.'],
+  ['Site Engineer', 'Daily by 6:30 pm', 'Daily site diary → + New DPR (DPRs older than 48 h need PM – Civil unlock).'],
+  ['PM – Civil', 'Within 48 h', 'Verification & MB → Verify / Verify with change / Reject; milestones on the Milestones tab.'],
+  ['Billing Engineer', 'Cut-off + 2 working days', 'Billing → RA bill → Prepare draft; Other recoveries / remarks; check Held from billing (VO / NCR).'],
+  ['PM – Civil → PM – Commercial', 'Cut-off + 3 working days', 'Send to PM – Civil for check → approve → PM – Commercial approves → Submitted to client.'],
+  ['Client / Accounts', 'Per contract; invoice + 1 day', 'Record client certification (line-wise cuts with reason) → Record payment; Billing reports for WIP, cuts, receivables.']] };
+
+/* module guide used by the assistant and the SOP pages */
+const APPGUIDE = {
+  dashboard: 'Portfolio overview: order book, receivables, escalations, your approvals, open NCRs, DPRs received; project list and top escalations.',
+  approvals: 'Approvals inbox: every request with requested time, target date and days left; approve or return with remarks. Items route by the DOA in Settings / SOP library → Delegation of Authority.',
+  alerts: 'Alerts & escalations raised automatically from SOP escalation clauses (who it goes to and why).',
+  projects: 'Projects list and project page with tabs: Overview, Schedule, WBS & tasks, Contract & billing, Lifecycle & SOP, Team.',
+  precon: 'Pre-construction: enquiry register and enquiry workspace — Documents & approvals, BOQ vs drawing check (items, trade take-off, AI check), Client queries & mail, Rate analysis, Quotation (versions, PDF/Excel), Project & WBS link.',
+  ratelib: 'Rate analysis library: standard analyses with material, labour, lift (10% per 3 m), staging, PF/ESIC, wastage and profit.',
+  wbstemplates: 'WBS templates with standard start day and days per element; assign to projects.',
+  wbs: 'Project WBS: elements with quantity, planned start/end/days, revisions, progress; rebuild from quotation; plan / re-plan timeline.',
+  tasks: 'Task manager: tasks by project and stage linked to WBS, with target dates.',
+  raci: 'RACI matrix per project.', schedule: 'Schedule & look-ahead: baseline vs forecast Gantt and 2-week look-ahead (D-05/06).',
+  diary: 'Daily site diary: + New DPR — quantities against open WBS elements, labour, material issue, photos, hindrances.',
+  mb: 'Verification & MB: PM – Civil verification queue, returned lines, Measurement Book, milestones, MB abstract; unlock back-dated DPRs.',
+  labour: 'Labour attendance and work allotment (D-09).', quality: 'Quality: inspection checklists from masters, test register, NCRs (link to WBS element to hold billing).',
+  safety: 'Safety: inspections, permits, incidents (S-01 to S-09).', changes: 'Changes & RFIs: change requests (D-38), RFIs (D-16), drawing register (D-15).',
+  procurement: 'Procurement & stores: indents, comparative statements & POs, GRN, issue & stock, DPR vs issue reconciliation.',
+  cost: 'Cost control: budget vs actual by cost head, forecast at completion (D-03/04).',
+  billing: 'Billing & collections: RA bill from verified MB, Contract baseline, Work done vs billing, client & contractor bills, Subcontractor bills (MB), Billing reports.',
+  handover: 'Handover & DLP: snag list (D-45) and handover file (D-46).', reports: 'Reports: daily, weekly and monthly MIS with photos.',
+  sops: 'SOP library: every workflow and SOP with detailed steps; Delegation of Authority thresholds.', documents: 'Document register: all 56 formats with step-by-step procedure.',
+  masters: 'Masters: users, roles & access, templates, checklists.', settings: 'Settings: logo, company details, quotation format and extra fields.',
+};
+
+/* ---------- detailed SOP page ---------- */
+const sopAll = () => SOP.workflows.concat(SOP_BIL);
+const sopKey = (w, s) => `${w.ent}|${w.n}|${s.name}`;
+const sopSlug = k => btoa(unescape(encodeURIComponent(k))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+const sopUnslug = s => { try { return decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))); } catch (x) { return ''; } };
+function sopFind(k) { for (const w of sopAll()) for (const s of w.sops) if (sopKey(w, s) === k) return { w, s, x: SOPX[k] || { r: [], d: [], s: [], k: [], t: [] } }; return null; }
+function sopText(k) { const f = sopFind(k); if (!f) return ''; const { w, s, x } = f; return `${s.name} (${w.ent === 'EPC' ? 'Matri Globe EPC' : 'Vardan in-house'}, WF ${w.n} ${w.title})\nObjective: ${s.objective}\nTrigger: ${s.trigger}\nResponsible: ${s.resp}\nApproval: ${s.approval}\nSteps:\n${s.steps.map((t, i) => { const d = x.s[i] || []; return `${i + 1}. ${t}${d.length ? ` — who: ${d[0]}; when: ${d[1]}; in the software: ${d[2]}` : ''}`; }).join('\n')}\nRecords: ${s.records}\nFormats: ${(x.d || []).join(', ')}\nEscalation: ${s.escalation}\nKPIs: ${(x.k || []).join('; ')}\nWatch-outs: ${(x.t || []).join(' ')}`; }
+function sopPage(slug) {
+  const k = sopUnslug(slug); const f = sopFind(k); if (!f) return head('SOP not found', '') + '<div class="empty">This SOP could not be found. <a href="#sops">Back to the SOP library</a></div>';
+  const { w, s, x } = f; const sec = (id, t, body) => `<section class="sopsec" id="sx-${id}"><h3>${t}</h3>${body}</section>`;
+  const roles = [...new Set((x.s || []).map(r => r[0]))];
+  const ctl = (x.d || []).flatMap(c => { const d = SOP.docs.find(y => y.code === c); return d ? d.ctl.slice(0, 2).map(t => [c, t]) : []; });
+  const others = w.sops.filter(y => y.name !== s.name);
+  return `<div class="sopnav-top"><a href="#sops" class="backlnk">← SOP library</a></div>` + head(e(s.name), `${w.ent === 'EPC' ? 'Part B · Matri Globe Turnkey (EPC)' : 'Part A · Vardan Buildcon (in-house)'} · WF ${e(String(w.n))} ${e(w.title)}`, `${(x.r || []).slice(0, 2).map(r => `<a class="btn ${r === x.r[0] ? 'pri' : ''}" href="#${r}">Open ${e(TITLES[r] || r)}</a>`).join('')}<button class="btn" data-act="askSop" data-k="${e(k)}">Ask about this SOP</button>`) +
+    `<div class="soplayout"><nav class="soptoc" aria-label="Sections">${[['at', 'At a glance'], ['flow', 'Process flow'], ['steps', 'Step-by-step'], ['roles', 'Roles'], ['records', 'Records & formats'], ['esc', 'Timelines & escalation'], ['ctl', 'Controls & KPIs'], ['rel', 'Related']].map(([a, t]) => `<a href="javascript:void 0" data-act="sopGo" data-v="${a}">${t}</a>`).join('')}</nav><div class="sopbody">` +
+    sec('at', 'At a glance', `<dl class="kv"><dt>Objective</dt><dd>${e(s.objective)}</dd><dt>When it starts</dt><dd>${e(s.trigger)}</dd><dt>Responsible</dt><dd>${e(s.resp)}</dd><dt>Approves</dt><dd>${e(s.approval)}</dd><dt>Done in the software</dt><dd>${(x.r || []).map(r => `<a href="#${r}">${e(TITLES[r] || r)}</a>`).join(' · ') || '—'}</dd></dl>`) +
+    sec('flow', 'Process flow', `<div class="sopflow">${s.steps.map((t, i) => `<div class="sf"><span class="sfn">${i + 1}</span><div><b>${e(t)}</b>${x.s[i] ? `<span class="sfw">${e(x.s[i][0])}</span>` : ''}</div></div>`).join('<i class="sfa" aria-hidden="true">↓</i>')}</div>`) +
+    sec('steps', 'Step-by-step — who, when and how', `<ol class="sopsteps">${s.steps.map((t, i) => { const d = x.s[i]; return `<li><div class="ss-h"><b>${e(t)}</b></div>${d ? `<div class="ss-g"><div><span class="code">WHO</span>${e(d[0])}</div><div><span class="code">WHEN</span>${e(d[1])}</div><div class="ss-how"><span class="code">HOW IN THE SOFTWARE</span>${e(d[2])}</div></div>` : ''}</li>`; }).join('')}</ol>`) +
+    sec('roles', 'Roles', `<div class="row" style="gap:6px;flex-wrap:wrap">${roles.map(r => `<span class="pill info">${e(r)}</span>`).join('') || '<span class="muted">See responsible / approves above.</span>'}</div><p class="sm muted" style="margin-top:8px">Full responsibility split per project: <a href="#raci">RACI matrix</a>. Approval limits: SOP library → Delegation of Authority.</p>`) +
+    sec('records', 'Records & formats', `<p>${e(s.records)}</p><div class="stack" style="gap:6px">${(x.d || []).map(c => { const d = SOP.docs.find(y => y.code === c); return d ? `<div class="spread"><span><b>${e(c)}</b> ${e(d.name)} <span class="sm muted">· ${e(d.owner)} · ${e(d.freq)}</span></span><button class="btn sm" data-act="doc" data-code="${c}">Format & procedure</button></div>` : ''; }).join('')}</div>`) +
+    sec('esc', 'Timelines & escalation', `${rule('<b>Escalation.</b> ' + e(s.escalation))}<ul class="sm">${(x.s || []).map((d, i) => `<li><b>Step ${i + 1}</b> — ${e(d[1])} (${e(d[0])})</li>`).join('')}</ul>`) +
+    sec('ctl', 'Controls & KPIs', `<div class="grid g2"><div><span class="code">CONTROL POINTS</span><ul class="sm">${ctl.map(([c, t]) => `<li>${e(t)} <span class="muted">(${c})</span></li>`).join('') || '<li>Approval before the next step; records filed the same day.</li>'}${(x.t || []).map(t => `<li><b>${e(t)}</b></li>`).join('')}</ul></div><div><span class="code">KPIs</span><ul class="sm">${(x.k || []).map(t => `<li>${e(t)}</li>`).join('') || '<li>—</li>'}</ul></div></div>`) +
+    sec('rel', 'Related', `<div class="row" style="gap:6px;flex-wrap:wrap">${others.map(y => `<a class="btn sm" href="#sop-${sopSlug(sopKey(w, y))}">${e(y.name)} →</a>`).join('')}<a class="btn sm" href="#sops">All SOPs</a></div><p class="sm muted" style="margin-top:8px">Workflow: ${w.flow.map(e).join(' → ')}</p>`) +
+    `</div></div>`;
+}
+/* library cards and every other "sop" button open the full page */
+const sopHref = (ent, n, name) => '#sop-' + sopSlug(ent + '|' + n + '|' + name);
+const _vSopsX = V.sops;
+V.sops = () => { let s = _vSopsX().replace('Part B · Matri Globe Turnkey (EPC) · 12', 'Part B · Matri Globe Turnkey (EPC) · 13');
+  const q = (S.sopQ || '').toLowerCase(); const w = SOP_BIL;
+  if ((S.sopEnt || 'EPC') === 'EPC' && (!q || JSON.stringify(w).toLowerCase().includes(q) || JSON.stringify(SOPX['EPC|10A|RA Billing from Verified Quantities SOP']).toLowerCase().includes(q)))
+    s += card(`<span class="code">WF ${w.n}</span> ${e(w.title)} <span class="pill info">billing</span>`, `<p class="muted" style="margin:0 0 10px">${e(w.purpose)}</p><div class="flow">${w.flow.map(f => `<span>${e(f)}</span>`).join('')}</div><dl class="kv" style="margin-top:12px"><dt>Responsibility</dt><dd>${e(w.resp)}</dd><dt>Approval</dt><dd>${e(w.approval)}</dd><dt>Key documents</dt><dd>${e(w.docs)}</dd></dl><div class="row" style="margin-top:12px">${w.sops.map(x => `<button class="btn sm" data-act="sop" data-ent="${w.ent}" data-n="${w.n}" data-s="${e(x.name)}">${e(x.name)} →</button>`).join('')}</div>`);
+  return s.replace(/(<button class="btn sm") (data-act="sop")/g, '$1 title="Open the detailed SOP" $2'); };
+Object.assign(ACT15, {
+  sop: d => { location.hash = sopHref(d.ent, d.n, d.s); },
+  sopGo: d => { const el = document.getElementById('sx-' + d.v); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+});
+
+/* ================= Ask assistant: answers from the SOPs, the software guide and live project data ================= */
+const CHAT = { open: false, msgs: [], busy: false, ab: null, sm: undefined };
+try { const m = JSON.parse(localStorage.getItem('pm-chat') || '[]'); if (Array.isArray(m)) CHAT.msgs = m.filter(x => x && x.role && typeof x.text === 'string').slice(-30); } catch (x) { CHAT.msgs = []; }
+const chatSave = () => { try { localStorage.setItem('pm-chat', JSON.stringify(CHAT.msgs.slice(-30).map(m => ({ role: m.role, text: m.text, src: m.src || [], via: m.via || '' })))); } catch (x) { /* storage unavailable */ } };
+
+/* ---------- knowledge index (SOPs, formats, screens) ---------- */
+const KB_STOP = new Set('a an the to of in on for and or is are be by with how do does did i we my our what which who whom when where why can could should would will this that these those it its at from as into after before about there their them me you your us any all if then than so not no yes please tell show give explain need want get done doing make made us via per also has have had was were been being'.split(' '));
+const KB_SYN = { bill: 'billing', bills: 'billing', billed: 'billing', invoice: 'billing invoicing', invoices: 'billing invoicing', ra: 'billing', dpr: 'progress daily', diary: 'progress daily', mb: 'measurement', ncr: 'conformance', ncrs: 'conformance', vo: 'variation', vos: 'variation', change: 'variation', changes: 'variation', wo: 'work order', po: 'purchase order', quote: 'quotation', quotes: 'quotation', approve: 'approval', approved: 'approval', approver: 'approval', approves: 'approval', verify: 'verification', verified: 'verification', verifies: 'verification', punch: 'snag', snags: 'snag', accident: 'incident', injury: 'incident', ppe: 'safety', cube: 'testing', cubes: 'testing', test: 'testing', tests: 'testing', subcontractor: 'contractor', subcontractors: 'contractor', labor: 'labour', timeline: 'schedule', timelines: 'schedule', inquiry: 'enquiry', lead: 'enquiry', leads: 'enquiry', receivable: 'collection', receivables: 'collection', outstanding: 'collection', dlp: 'defect liability', warranty: 'defect', reconcile: 'reconciliation', material: 'material indent', pour: 'checklist quality', inspection: 'checklist quality', drawing: 'drawing design', drawings: 'drawing design', estimate: 'costing boq', margin: 'costing margin', rates: 'rate', baseline: 'baseline schedule', occupancy: 'completion', oc: 'occupancy completion', gfc: 'drawing design', kickoff: 'mobilization', mobilisation: 'mobilization', vendor: 'contractor', empanel: 'empanelment', pf: 'statutory compliance', esi: 'statutory compliance' };
+const kbStem = t => t.length > 5 && t.endsWith('ing') ? t.slice(0, -3) : t.length > 4 && t.endsWith('ed') ? t.slice(0, -2) : t.length > 4 && t.endsWith('es') ? t.slice(0, -2) : t.length > 3 && t.endsWith('s') ? t.slice(0, -1) : t;
+const kbTok = s => String(s).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(t => t && t.length > 1 && !KB_STOP.has(t)).flatMap(t => { const sy = KB_SYN[t]; return [kbStem(t)].concat(sy ? sy.split(' ').map(kbStem) : []); });
+let KB = null;
+function kb() {
+  if (KB) return KB; KB = [];
+  sopAll().forEach(w => w.sops.forEach(s => { const k = sopKey(w, s); const x = SOPX[k] || {}; KB.push({ type: 'sop', id: k, ent: w.ent, title: s.name, sub: (w.ent === 'EPC' ? 'Matri Globe EPC' : 'Vardan in-house') + ' · WF ' + w.n + ' ' + w.title, text: [w.title, w.purpose, s.objective, s.trigger, s.resp, s.approval, s.records, s.escalation, ...s.steps, ...(x.s || []).flat(), ...(x.k || []), ...(x.t || [])].join(' '), link: '#sop-' + sopSlug(k) }); }));
+  SOP.docs.forEach(d => KB.push({ type: 'doc', id: d.code, title: d.code + ' ' + d.name, sub: d.owner + ' · ' + d.freq, text: [d.name, d.purpose, d.owner, d.checker, d.rec, d.esc, ...d.steps.map(s => s.t + ' ' + s.b.join(' ') + ' ' + s.r), ...d.ctl].join(' '), link: '#doc-' + d.code }));
+  Object.entries(APPGUIDE).forEach(([k, t]) => KB.push({ type: 'guide', id: k, title: TITLES[k] || k, sub: 'Screen in the software', text: (TITLES[k] || k) + ' ' + t, link: '#' + k }));
+  const df = {}; KB.forEach(x => { x.tt = new Set(kbTok(x.title)); x.tc = {}; kbTok(x.text + ' ' + x.title).forEach(t => x.tc[t] = (x.tc[t] || 0) + 1); Object.keys(x.tc).forEach(t => df[t] = (df[t] || 0) + 1); }); KB.df = df; return KB;
+}
+function kbSearch(q, n = 6, type) {
+  const K = kb(); const qt = [...new Set(kbTok(q))]; if (!qt.length) return []; const N = K.length;
+  const sc = K.filter(x => !type || x.type === type).map(x => { let s = 0; qt.forEach(t => { const idf = Math.log(1 + N / (K.df[t] || 0.5)); if (x.tt.has(t)) s += 3 * idf; if (x.tc[t]) s += idf * Math.min(3, x.tc[t]); }); if (x.type === 'sop') s *= x.ent === S.ent ? 1.5 : 1; if (x.type === 'guide') s *= 0.9; return { x, s }; }).filter(r => r.s > 0).sort((a, b) => b.s - a.s);
+  return sc.slice(0, n);
+}
+
+/* ---------- live data the assistant can read (only what this user can see) ---------- */
+const stageName = p => (STAGES[p.stage] || {})[p.ent === 'INH' ? 'inh' : 't'] || '';
+const projLink = p => '#project-' + p.id.toLowerCase();
+function findProj(q) {
+  const ql = ' ' + String(q).toLowerCase().replace(/[^a-z0-9 -]/g, ' ') + ' '; let best = null, bs = 0;
+  projs().forEach(p => { let s = 0; if (ql.includes(' ' + p.id.toLowerCase() + ' ') || ql.includes(p.code.toLowerCase())) s += 10; const words = (p.short + ' ' + p.name).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !KB_STOP.has(w) && !/^(floor|floors|block|building|project|office|wing|phase|new|works?)$/.test(w)); [...new Set(words)].forEach(w => { if (ql.includes(' ' + w + ' ') || ql.includes(' ' + w.slice(0, 5))) s += 2; }); if (s > bs) { bs = s; best = p; } });
+  return bs >= 2 ? best : null;
+}
+const tryV = (f, d) => { try { return f(); } catch (x) { return d; } };
+function dProjects() { return projs().map(p => ({ id: p.id, code: p.code, name: p.short, client: p.client, stage: stageName(p), contract_value: inr(p.value), planned_pct: p.plan, actual_pct: p.act, wbs_progress_pct: S.wbs[p.id] ? +wbsPct(S, p.id).toFixed(1) : null, end: p.end, forecast_end: p.fend, pm: p.pm, link: projLink(p) })); }
+function dApprovals() { return S.approvals.filter(a => a.status === 'Pending' && entOk(a.pid ? P(a.pid) : null)).map(a => ({ id: a.id, what: a.t, project: a.pid ? pname(a.pid) : '', with_role: approvalRole(a), mine: approvalRole(a) === S.role, requested: a.on, due: a.due || '', amount: a.amt ? inr(a.amt) : '' })).sort((a, b) => (b.mine - a.mine) || String(a.due).localeCompare(String(b.due))); }
+function dAlerts() { return alerts().map(a => ({ severity: a.sev, project: a.pid ? pname(a.pid) : '', issue: a.m, goes_to: a.to, rule: a.r, format: a.doc })).slice(0, 15); }
+function dVerif() { if (typeof mbInit === 'function') tryV(mbInit); return projs().map(p => { const l = tryV(() => pendLines(p.id), []); return { project: p.short, pending_lines: l.length, oldest_dpr: l[0] ? l[0].d.date : '' }; }).filter(x => x.pending_lines); }
+function dEnquiries() { if (S.ent !== 'EPC') return []; return S.enquiries.map(q => { enqInit(q); return { id: q.id, client: q.client, work: q.work, value: inr(q.value), stage: ENQ_STAGES[q.stg] || '', status: q.won ? 'Won' : q.lost ? 'Lost' : q.status, link: '#enq-' + enqKey(q) }; }); }
+function dBilling(p) {
+  const ps = p ? [p] : projs();
+  return ps.map(p => { const ra = (S.raBills || []).filter(b => b.pid === p.id).map(b => ({ bill: b.id, status: b.status, net_payable: tryV(() => inr(billTotals(b).net), '') })); const cb = S.clientBills.filter(b => b.pid === p.id); const out = cb.reduce((s, b) => s + Math.max(0, (b.certAmt || 0) - (b.recAmt || 0)), 0);
+    const held = tryV(() => S.contracts[p.id] ? billCalc(p.id, TODAY).held.length : 0, 0);
+    return { project: p.short, ra_bills_in_app: ra, client_bills: cb.length, outstanding_certified: inr(out), held_lines_now: held, link: '#billing' }; });
+}
+function dProject(p) {
+  return Object.assign(dProjects().find(x => x.id === p.id) || {}, { scope: p.scope, location: p.loc, alerts: alerts().filter(a => a.pid === p.id).slice(0, 6).map(a => a.sev + ': ' + a.m), approvals_pending: dApprovals().filter(a => a.project === p.short).map(a => a.what + ' (with ' + a.with_role + ')'), open_ncrs: S.ncrs.filter(n => n.pid === p.id && !n.closed).length, dpr_lines_awaiting_verification: tryV(() => { if (typeof mbInit === 'function') mbInit(); return pendLines(p.id).length; }, 0), last_dpr: (S.dprs.filter(d => d.pid === p.id).slice(-1)[0] || {}).date || 'none', billing: dBilling(p)[0] });
+}
+
+/* ---------- tools for Claude ---------- */
+const CHAT_TOOLS = [
+  { name: 'search_knowledge', description: 'Search the company SOP library (43 SOPs), the 56 document formats and the software screen guide. Returns the best matches with ids and links. Use this first for any "how do I / who / process / procedure" question.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }, execute: ({ query }) => kbSearch(query || '', 8).map(({ x }) => ({ type: x.type, id: x.id, title: x.title, where: x.sub, link: x.link })) },
+  { name: 'get_sop', description: 'Full detail of one SOP by its id from search_knowledge (format "ENT|workflow|SOP name"): objective, trigger, every step with who / when / how in the software, records, escalation, KPIs.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }, execute: ({ id }) => { const t = sopText(id); if (!t) throw new Error('No SOP with that id — use search_knowledge first'); chatSrc(id); return { text: t, link: '#sop-' + sopSlug(id) }; } },
+  { name: 'get_document', description: 'Step-by-step procedure of a document format by code, e.g. D-08 (DPR) or S-07 (incident report).', inputSchema: { type: 'object', properties: { code: { type: 'string' } }, required: ['code'] }, execute: ({ code }) => { const d = SOP.docs.find(x => x.code.toLowerCase() === String(code).trim().toLowerCase()); if (!d) throw new Error('Unknown document code'); chatSrc('doc:' + d.code); return { code: d.code, name: d.name, owner: d.owner, checker: d.checker, frequency: d.freq, purpose: d.purpose, steps: d.steps.map(s => s.t + ' — ' + s.r + ', ' + s.w + (s.b.length ? ' (' + s.b.join('; ') + ')' : '')), record: d.rec, escalation: d.esc, controls: d.ctl, link: '#doc-' + d.code }; } },
+  { name: 'software_guide', description: 'What each screen of the software does and its route for links. Pass a screen id, or nothing for the full list.', inputSchema: { type: 'object', properties: { screen: { type: 'string' } } }, execute: ({ screen } = {}) => screen && APPGUIDE[screen] ? { screen, title: TITLES[screen], does: APPGUIDE[screen], link: '#' + screen, you_can_open: canSee(screen) } : Object.entries(APPGUIDE).map(([k, t]) => ({ screen: k, title: TITLES[k], does: t, link: '#' + k })) },
+  { name: 'list_projects', description: 'Projects the current user can see, with stage, contract value, planned vs actual progress, end and forecast end dates.', inputSchema: { type: 'object', properties: {} }, execute: () => dProjects() },
+  { name: 'project_status', description: 'Live status of one project (by name, code or id): stage, progress, alerts, pending approvals, open NCRs, DPR lines awaiting verification, billing.', inputSchema: { type: 'object', properties: { project: { type: 'string' } }, required: ['project'] }, execute: ({ project }) => { const p = P(String(project).toUpperCase()) || findProj(project); if (!p || !entOk(p)) throw new Error('Project not found for this user — call list_projects'); chatSrc('proj:' + p.id); return dProject(p); } },
+  { name: 'pending_approvals', description: 'Approvals waiting in the inbox; "mine" marks those waiting for the current user\'s role.', inputSchema: { type: 'object', properties: {} }, execute: () => { chatSrc('route:approvals'); return dApprovals(); } },
+  { name: 'alerts_now', description: 'Current alerts and escalations raised from the SOP rules.', inputSchema: { type: 'object', properties: {} }, execute: () => { chatSrc('route:alerts'); return dAlerts(); } },
+  { name: 'verification_queue', description: 'DPR lines waiting for PM – Civil verification, by project.', inputSchema: { type: 'object', properties: {} }, execute: () => { chatSrc('route:mb'); return dVerif(); } },
+  { name: 'enquiries', description: 'Pre-construction enquiries (EPC account) with stage and status.', inputSchema: { type: 'object', properties: {} }, execute: () => { chatSrc('route:precon'); return dEnquiries(); } },
+  { name: 'billing_status', description: 'RA bills by project (status, net payable), certified amount outstanding and quantities held from billing. Optional project.', inputSchema: { type: 'object', properties: { project: { type: 'string' } } }, execute: ({ project } = {}) => { chatSrc('route:billing'); const p = project ? (P(String(project).toUpperCase()) || findProj(project)) : null; return dBilling(p && entOk(p) ? p : null); } },
+];
+let CHAT_CUR = null; // assistant message being written
+function chatSrc(s) { if (CHAT_CUR && !CHAT_CUR.src.includes(s)) CHAT_CUR.src.push(s); }
+function chatScreen() { return route.startsWith('sop-') ? 'SOP page: ' + (sopUnslug(route.slice(4)).split('|')[2] || '') + ' (id ' + sopUnslug(route.slice(4)) + ')' : route.startsWith('project-') ? 'Project page ' + pname(route.slice(8).toUpperCase()) : route.startsWith('enq-') ? 'Enquiry workspace ' + route.slice(4) : (TITLES[route] || route); }
+function chatInstr() {
+  const u = curUser();
+  return `You are the help assistant inside "Project Management", the construction project software of ${ACCT[S.ent].n} (${S.ent === 'EPC' ? 'EPC / turnkey contracting' : 'in-house real-estate development'}). Answer only from the tools: the company SOP library, document formats, the software guide and the live data. Never invent SOP steps, screens, buttons, numbers or people.
+Signed-in user: ${u.name} (${S.role}). Today: ${TODAY}. They are on: ${chatScreen()}.
+How to answer:
+- Look things up with the tools before answering; for a procedure, call search_knowledge and then get_sop.
+- Be short and practical. For a process give numbered steps, each with who, when, and where in the software (screen → tab → button).
+- Link screens and SOPs with markdown links using only the link values the tools return, e.g. [Billing & collections](#billing).
+- For data questions, give the figures from the tools and say which project they belong to.
+- If the tools do not cover it, say so plainly and suggest the closest SOP or screen.
+- Plain text with **bold**, numbered or "-" lists only; no tables, no headings.`;
+}
+
+/* ---------- offline answer (no Claude on this device: the PWA, or a refusal) ---------- */
+function sopStepsMd(k, only) {
+  const f = sopFind(k); if (!f) return ''; const { w, s, x } = f; const L = [];
+  if (only == null) L.push(`**${s.name}** — ${w.ent === 'EPC' ? 'Matri Globe EPC' : 'Vardan in-house'}, WF ${w.n} ${w.title}`, s.objective, `**Starts when:** ${s.trigger}`);
+  s.steps.forEach((t, i) => { if (only != null && i !== only) return; const d = x.s[i]; L.push(`${i + 1}. **${t}**${d ? ` — ${d[0]}, ${d[1]}. In the software: ${d[2]}` : ''}`); });
+  if (only == null) L.push(`**Approves:** ${s.approval}`, `**Escalation:** ${s.escalation}`);
+  L.push(`[Open the full SOP](#sop-${sopSlug(k)})`); return L.join('\n');
+}
+function offlineAnswer(q, ctxK) {
+  const ql = q.toLowerCase(); const how = /\bhow (do|does|did|can|could|should|would|to)\b|\bhow (is|are) (a|an|the)\b.*\b(done|prepared|raised|approved|calculated|made|certified|verified|released)\b|process|procedure|\bsteps?\b|\bsop\b|who (approves|checks|prepares|verifies|signs|certifies)|explain|walk me|guide me|what should|what do i do|where do i|what happens|next step|responsib|\brule|policy/.test(ql);
+  const out = [], src = []; const p = findProj(q);
+  const stepM = ql.match(/step\s*(\d+)/);
+  if (ctxK && /\bthis\b|walk me|^explain|step\s*\d|^who (approves|checks|prepares|verifies|signs)\??$/.test(ql) && !/approv\w* (pending|waiting)|pending|waiting/.test(ql)) { src.push(ctxK); return { text: sopStepsMd(ctxK, stepM ? +stepM[1] - 1 : null), src }; }
+  if (!how && /(pending|waiting|outstanding|open|my)\b.{0,25}approv|approv\w*.{0,25}(pending|waiting|queue|inbox|for me)|inbox|to approve|my queue|waiting for me/.test(ql)) { const a = dApprovals(); const mine = a.filter(x => x.mine); src.push('route:approvals'); out.push(a.length ? `**${mine.length} approval${mine.length === 1 ? '' : 's'} waiting for you (${S.role})**, ${a.length} pending in all.` : 'Nothing is pending approval right now.'); (mine.length ? mine : a).slice(0, 6).forEach(x => out.push(`- ${x.what}${x.project ? ' · ' + x.project : ''} · with ${x.with_role}${x.due ? ' · due ' + x.due : ''}`)); out.push('[Open the Approvals inbox](#approvals)'); }
+  else if (!how && /verif|measurement book|\bmb\b|unverified/.test(ql) && /pending|waiting|how many|queue|left|unverified|status|which|list/.test(ql)) { const v = dVerif(); src.push('route:mb'); out.push(v.length ? `**${v.reduce((s, x) => s + x.pending_lines, 0)} DPR lines** are waiting for PM – Civil verification:` : 'No DPR lines are waiting for verification.'); v.forEach(x => out.push(`- ${x.project}: ${x.pending_lines} line${x.pending_lines === 1 ? '' : 's'}${x.oldest_dpr ? ', oldest DPR ' + x.oldest_dpr : ''}`)); out.push('Lines must be verified within 48 hours of the DPR. [Open Verification & MB](#mb)'); }
+  else if (!how && /alert|escalat|overdue|risk|critical|red flag/.test(ql)) { const a = dAlerts().filter(x => !p || x.project === p.short); src.push('route:alerts'); out.push(a.length ? `**${a.length} alert${a.length === 1 ? '' : 's'}${p ? ' on ' + p.short : ''}** — most serious first:` : 'No alerts right now.'); a.slice(0, 6).forEach(x => out.push(`- **${x.severity}** ${x.project ? x.project + ': ' : ''}${x.issue} → ${x.goes_to}`)); out.push('[Open Alerts & escalations](#alerts)'); }
+  else if (!how && /enquir|pipeline|tender|\bbids?\b/.test(ql)) { const en = dEnquiries(); src.push('route:precon'); if (!en.length) out.push('Enquiries are kept in the Matri Globe (EPC) account.'); else { out.push(`**${en.filter(x => x.status !== 'Won' && x.status !== 'Lost').length} open enquiries** of ${en.length}:`); en.filter(x => x.status !== 'Won' && x.status !== 'Lost').slice(0, 8).forEach(x => out.push(`- [${x.client}](${x.link}) · ${x.work} · ${x.value} · ${x.stage}`)); } out.push('[Open Pre-construction](#precon)'); }
+  else if (!how && /bill|invoice|receivable|outstanding|collection|payment/.test(ql) && (p || /status|how much|outstanding|pending|due|latest|current|held/.test(ql))) { const b = dBilling(p); src.push('route:billing'); b.forEach(x => { out.push(`**${x.project}** — certified outstanding ${x.outstanding_certified}${x.held_lines_now ? `, ${x.held_lines_now} line(s) held from billing (variation / NCR)` : ''}`); x.ra_bills_in_app.slice(-3).forEach(r => out.push(`- ${r.bill}: ${r.status}${r.net_payable ? ' · net ' + r.net_payable : ''}`)); }); out.push('[Open Billing & collections](#billing)'); }
+  else if (p && !how) { const d = dProject(p); src.push('proj:' + p.id); out.push(`**${p.short}** (${p.code}) — ${d.stage}`, `Progress: planned ${d.planned_pct}% · actual ${d.actual_pct}%${d.wbs_progress_pct != null ? ` · WBS ${d.wbs_progress_pct}%` : ''}. Ends ${d.end}${d.forecast_end && d.forecast_end !== d.end ? `, forecast ${d.forecast_end}` : ''}.`, `Open NCRs: ${d.open_ncrs} · DPR lines awaiting verification: ${d.dpr_lines_awaiting_verification} · last DPR: ${d.last_dpr}`); if (d.approvals_pending.length) out.push('**Waiting for approval:**', ...d.approvals_pending.slice(0, 4).map(x => '- ' + x)); if (d.alerts.length) out.push('**Alerts:**', ...d.alerts.slice(0, 4).map(x => '- ' + x)); out.push(`[Open the project](${projLink(p)})`); }
+  if (out.length) return { text: out.join('\n'), src };
+  const hits = kbSearch(q, 5); if (ctxK && (!hits.length || hits[0].s < 2.5)) return { text: sopStepsMd(ctxK, stepM ? +stepM[1] - 1 : null), src: [ctxK] }; if (!hits.length || hits[0].s < 2.5) return { text: 'I could not find that in the SOP library or the software guide. Try naming the activity — for example "RA bill", "DPR", "NCR", "rate analysis", "variation", "snag list" — or a project name.', src: [], miss: true };
+  let top = hits[0].x; if (top.type !== 'sop') { const so = hits.find(h => h.x.type === 'sop' && h.s >= hits[0].s * 0.7); if (so) { top = so.x; hits.splice(hits.indexOf(so), 1); hits.unshift(so); } } src.push(top.type === 'sop' ? top.id : top.type === 'doc' ? 'doc:' + top.id : 'route:' + top.id);
+  if (top.type === 'sop') out.push(sopStepsMd(top.id));
+  else if (top.type === 'doc') { const d = SOP.docs.find(x => x.code === top.id); out.push(`**${d.code} ${d.name}** — owner ${d.owner}, checked by ${d.checker}, ${d.freq}.`, d.purpose, ...d.steps.map((s, i) => `${i + 1}. **${s.t}** — ${s.r}, ${s.w}`), `**Escalation:** ${d.esc}`, `[Open the format & procedure](#doc-${d.code})${DOCROUTE[d.code] ? ` · [Open ${TITLES[DOCROUTE[d.code]]}](#${DOCROUTE[d.code]})` : ''}`); }
+  else out.push(`**${top.title}** — ${APPGUIDE[top.id]}`, `[Open ${top.title}](#${top.id})`);
+  const rel = hits.slice(1).filter(h => h.s > hits[0].s * 0.45).slice(0, 3); if (rel.length) out.push('**Also relevant:** ' + rel.map(h => `[${h.x.title}](${h.x.link})`).join(' · '));
+  return { text: out.join('\n'), src };
+}
+
+/* ---------- formatting (escaped; only in-app # links) ---------- */
+function chatMd(t) {
+  const inl = s => e(s).replace(/\[([^\]]+)\]\((#[A-Za-z0-9_:\-]+)\)/g, '<a href="$2" class="clink">$1</a>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  const L = String(t || '').split('\n'); let h = '', list = null;
+  const close = () => { if (list) { h += `</${list}>`; list = null; } };
+  L.forEach(l => { const ol = l.match(/^\s*(\d+)[.)]\s+(.*)/), ul = l.match(/^\s*[-*•]\s+(.*)/);
+    if (ol) { if (list !== 'ol') { close(); h += `<ol start="${ol[1]}">`; list = 'ol'; } h += `<li>${inl(ol[2])}</li>`; }
+    else if (ul) { if (list !== 'ul') { close(); h += '<ul>'; list = 'ul'; } h += `<li>${inl(ul[1])}</li>`; }
+    else if (!l.trim()) close();
+    else { close(); h += `<p>${inl(l.replace(/^#+\s*/, ''))}</p>`; } });
+  close(); return h;
+}
+function srcChip(s) {
+  if (s.startsWith('doc:')) { const d = SOP.docs.find(x => x.code === s.slice(4)); return d ? `<a href="#doc-${d.code}" class="clink chip">${e(d.code)} ${e(d.name)}</a>` : ''; }
+  if (s.startsWith('route:')) { const r = s.slice(6); return `<a href="#${r}" class="clink chip">${e(TITLES[r] || r)}</a>`; }
+  if (s.startsWith('proj:')) { const p = P(s.slice(5)); return p ? `<a href="${projLink(p)}" class="clink chip">${e(p.short)}</a>` : ''; }
+  const f = sopFind(s); return f ? `<a href="#sop-${sopSlug(s)}" class="clink chip">${e(f.s.name)}</a>` : '';
+}
+
+/* ---------- panel ---------- */
+function chatCtx() { return route.startsWith('sop-') ? sopUnslug(route.slice(4)) : null; }
+function chatChips() {
+  const k = chatCtx(); if (k) return ['Walk me through this SOP', 'Who approves this?', 'Where do I do step 1 in the software?'];
+  const r = route.startsWith('enq-') ? 'precon' : route.startsWith('project-') ? 'projects' : route;
+  const by = { billing: ['How do I prepare an RA bill?', 'Why is quantity held from billing?', 'What is the billing status?'], mb: ['Which DPR lines are waiting for verification?', 'How do I verify a DPR line?', 'How are milestones certified?'], precon: ['How do I send rate analysis for approval?', 'What happens after the quotation is approved?', 'Show open enquiries'], diary: ['How do I fill the DPR?', 'What if I miss the 48-hour window?', 'How are hindrances recorded?'], quality: ['How do I raise an NCR?', 'What is the cube testing procedure?', 'How does an NCR hold billing?'], safety: ['How do I report an incident?', 'What is the safety induction process?', 'Monthly safety audit steps'], approvals: ['What is pending my approval?', 'Who approves a variation?', 'What are the approval limits?'] };
+  const P1 = projs()[0];
+  return by[r] || ['What is pending my approval?', 'How do I prepare an RA bill?', P1 ? `How is ${P1.short} doing?` : 'Show my projects', 'How do I raise an NCR?'];
+}
+function chatEls() {
+  let fab = document.getElementById('askfab');
+  if (!fab) { fab = document.createElement('button'); fab.id = 'askfab'; fab.type = 'button'; fab.className = 'askfab'; fab.dataset.act = 'chatOpen'; fab.setAttribute('aria-label', 'Ask the assistant'); fab.innerHTML = '<span class="spark" aria-hidden="true">✦</span><b>Ask</b>'; document.body.appendChild(fab); }
+  let pn = document.getElementById('askpanel');
+  if (!pn) { pn = document.createElement('aside'); pn.id = 'askpanel'; pn.className = 'askpanel'; pn.setAttribute('role', 'dialog'); pn.setAttribute('aria-label', 'Ask assistant'); pn.hidden = true; document.body.appendChild(pn);
+    pn.addEventListener('keydown', ev => { if (ev.target.id === 'askin' && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); chatSend(); } if (ev.key === 'Escape') { ev.stopPropagation(); chatOpen(false); } });
+    pn.addEventListener('input', ev => { if (ev.target.id === 'askin') { ev.target.style.height = 'auto'; ev.target.style.height = Math.min(120, ev.target.scrollHeight) + 'px'; } });
+    pn.addEventListener('click', ev => { const a = ev.target.closest('a.clink'); if (!a) return; const h = a.getAttribute('href'); if (h.startsWith('#doc-')) { ev.preventDefault(); docDrawer(h.slice(5)); } if (matchMedia('(max-width:820px)').matches) chatOpen(false); }); }
+  return { fab, pn };
+}
+function chatPaint(keepInput) {
+  const { fab, pn } = chatEls(); fab.hidden = CHAT.open || !ACCT[S.ent]; document.body.classList.toggle('askon', CHAT.open); pn.hidden = !CHAT.open; if (!CHAT.open) return;
+  const inp = document.getElementById('askin'); const val = keepInput && inp ? inp.value : ''; const k = chatCtx(); const f = k && sopFind(k);
+  const mode = CHAT.sm ? '<span class="pill good">Claude</span>' : CHAT.sm === null ? '<span class="pill" title="Claude is not available on this device — answers come from the SOP library and your data">Offline search</span>' : '';
+  const msgs = CHAT.msgs.map(m => m.role === 'user' ? `<div class="cm u"><div class="cb">${e(m.text)}</div></div>` : `<div class="cm a ${m.err ? 'err' : ''}"><div class="cb">${m.text ? chatMd(m.text) : `<span class="typing" aria-label="Thinking"><i></i><i></i><i></i></span> <span class="sm muted">${m.busyTxt || 'Looking up SOPs and project data…'}</span>`}${m.note ? `<p class="sm muted">${e(m.note)}</p>` : ''}${(m.src || []).length && m.text ? `<div class="csrc"><span class="code">SOURCES</span>${m.src.map(srcChip).join('')}</div>` : ''}</div></div>`).join('');
+  pn.innerHTML = `<header class="askh"><div><b>Ask</b> ${mode}<small>${f ? 'About: ' + e(f.s.name) : 'Answers from the SOPs, the software guide and your live data'}</small></div><div class="row">${CHAT.msgs.length ? '<button class="btn sm" data-act="chatClear" title="Start a new conversation">New</button>' : ''}<button class="x" data-act="chatClose" aria-label="Close assistant">×</button></div></header>
+  <div class="askb" id="askb">${CHAT.msgs.length ? msgs : `<div class="askhello"><div class="spark big" aria-hidden="true">✦</div><b>Hi ${e(curUser().name.split(' ').slice(-1)[0])}, what do you need to do?</b><p class="sm muted">Ask how a process works, who approves what, where something is done in the software, or about a project's status, approvals, verification and bills.</p></div>`}</div>
+  <div class="askf">${CHAT.busy ? '' : `<div class="chips">${chatChips().map(c => `<button type="button" class="chip" data-act="chatChip" data-q="${e(c)}">${e(c)}</button>`).join('')}</div>`}<div class="askrow"><textarea id="askin" rows="1" placeholder="${f ? 'Ask about this SOP…' : 'Ask about a process, a project or the software…'}" aria-label="Your question">${e(val)}</textarea>${CHAT.busy ? '<button class="btn" data-act="chatStop">Stop</button>' : '<button class="btn pri" data-act="chatSend" aria-label="Send">Send</button>'}</div></div>`;
+  const b = document.getElementById('askb'); b.scrollTop = b.scrollHeight;
+}
+window.chatSync = () => { chatEls().fab.hidden = CHAT.open || !ACCT[S.ent]; if (CHAT.open) chatPaint(true); };
+async function chatSampler() { if (CHAT.sm !== undefined) return CHAT.sm; try { CHAT.sm = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (x) { CHAT.sm = null; } return CHAT.sm; }
+function chatOpen(on) { CHAT.open = on; chatPaint(); if (on) { const i = document.getElementById('askin'); if (i && !matchMedia('(max-width:820px)').matches) i.focus(); if (CHAT.sm === undefined) chatSampler().then(() => { if (CHAT.open) chatPaint(true); }); } }
+const CHAT_ERR = { rate_limited: 'Claude\'s usage limit is reached for now', not_granted: 'Claude access for this page is off', sampling_disabled: 'Claude is not available for this account', prompt_too_large: 'The conversation is too long — press New' };
+async function chatSend(text) {
+  const inp = document.getElementById('askin'); const q = String(text != null ? text : inp ? inp.value : '').trim(); if (!q || CHAT.busy) return;
+  CHAT.msgs.push({ role: 'user', text: q }); const a = { role: 'assistant', text: '', src: [] }; CHAT.msgs.push(a); CHAT.busy = true; chatPaint();
+  const ctxK = chatCtx(); const sm = await chatSampler();
+  if (sm) {
+    CHAT_CUR = a; const ab = CHAT.ab = new AbortController();
+    const hist = []; CHAT.msgs.slice(-11, -1).filter(m => m.text && !m.err).forEach(m => { const last = hist[hist.length - 1]; if (last && last.role === m.role) last.content += '\n' + m.text; else hist.push({ role: m.role, content: m.text }); });
+    while (hist.length && hist[0].role !== 'user') hist.shift(); if (!hist.length || hist[hist.length - 1].role !== 'user') hist.push({ role: 'user', content: q });
+    hist[0].content = chatInstr() + (ctxK ? `\nThe user is looking at SOP id "${ctxK}" — use get_sop with this id for questions about "this SOP".` : '') + '\n\n---\n' + hist[0].content;
+    try { const r = await sm(hist, { tools: CHAT_TOOLS, modelTier: 'default', cache: false, signal: ab.signal, onText: ({ text }) => { a.text = text; const b = document.getElementById('askb'); if (b) { const el = b.lastElementChild && b.lastElementChild.querySelector('.cb'); if (el) { el.innerHTML = chatMd(text); b.scrollTop = b.scrollHeight; } } } }); a.text = r.text || a.text; a.via = 'claude'; if (r.truncated) a.note = 'The answer was cut short — ask a narrower question.'; }
+    catch (x) { const c = x && x.code; if (c === 'aborted' || ab.signal.aborted) { a.text = a.text || 'Stopped.'; } else { const o = offlineAnswer(q, ctxK); a.text = o.text; a.src = o.src; a.via = 'offline'; a.note = (CHAT_ERR[c] || 'Claude could not answer just now') + ' — this answer is from the SOP library search.'; if (c === 'not_granted' || c === 'sampling_disabled') CHAT.sm = null; } }
+    CHAT_CUR = null; CHAT.ab = null;
+  } else { await new Promise(r => setTimeout(r, 250)); const o = offlineAnswer(q, ctxK); a.text = o.text; a.src = o.src; a.via = 'offline'; }
+  if (!a.text) { a.text = 'No answer came back — try again.'; a.err = true; }
+  CHAT.busy = false; chatSave(); chatPaint();
+}
+Object.assign(ACT15, {
+  chatOpen: () => chatOpen(true), chatClose: () => chatOpen(false), chatSend: () => chatSend(), chatChip: d => chatSend(d.q),
+  chatStop: () => { if (CHAT.ab) CHAT.ab.abort(); },
+  chatClear: () => { if (CHAT.busy) return; CHAT.msgs = []; chatSave(); chatPaint(); },
+  askSop: d => { chatOpen(true); chatSend('Walk me through this SOP'); },
+});
+
 /* ================= shell, routing, actions ================= */
 const NAV = [
   ['Overview', '#3B82F6', [['dashboard', 'Dashboard'], ['status', 'Status board'], ['approvals', 'Approvals'], ['alerts', 'Alerts & escalations'], ['activity', 'Activity log']]],
@@ -4496,18 +5064,18 @@ const NAV = [
 const SECOF = Object.fromEntries(NAV.flatMap(g => g[2].map(([k]) => [k, [g[0], g[1]]])));
 const TITLES = Object.fromEntries(NAV.flatMap(g => g[2]).map(([k, t]) => [k, t]));
 let route = 'dashboard';
-function parseRoute() { const h = (location.hash || '').replace('#', ''); route = h && (V[h] || /^project-p\d$/.test(h) || /^enq-\w+$/.test(h)) ? h : 'dashboard'; }
+function parseRoute() { const h = (location.hash || '').replace('#', ''); route = h && (V[h] || /^project-p\d$/.test(h) || /^enq-\w+$/.test(h) || /^sop-[\w-]+$/.test(h)) ? h : 'dashboard'; }
 function render() {
   const lp = document.getElementById('acct'); if (!ACCT[S.ent]) { lp.hidden = false; lp.innerHTML = landing(); document.getElementById('app').hidden = true; return; } lp.hidden = true; document.getElementById('app').hidden = false; syncUser();
   if (S.pf !== 'ALL' && !entOk(P(S.pf))) S.pf = 'ALL'; if (route.startsWith('project-') && !entOk(P(route.slice(8).toUpperCase()))) { route = 'projects'; }
   const al = alerts(); const myq = pendingFor(S.role).length;
-  document.getElementById('nav').innerHTML = `<div class="brand"><div class="mark" style="background:${ACCT[S.ent].c}">${ACCT[S.ent].m}</div><div><b>Project Management</b><small>${ACCT[S.ent].n}</small></div></div><button class="acctsw" data-act="switchAcct">⇄ Switch account</button>` + NAV.map(([g, col, items]) => [g, col, items.filter(([k]) => canSee(k))]).filter(x => x[2].length).map(([g, col, items]) => { const isOn = k => route === k || (k === 'projects' && route.startsWith('project-')) || (k === 'precon' && route.startsWith('enq-')); const here = items.some(([k]) => isOn(k)); const open = here || (S.navG || {})[g] || g === 'Overview'; const cnt = items.reduce((n, [k]) => n + (k === 'approvals' ? myq : k === 'alerts' ? al.filter(a => a.sev === 'critical').length : 0), 0); return `<div class="ng ${open ? 'open' : ''}"><h6 style="--g:${col}" data-act="navg" data-g="${g}" role="button" tabindex="0" aria-expanded="${open}">${g}${!open && cnt ? `<span class="cnt">${cnt}</span>` : ''}<i class="chev" aria-hidden="true">›</i></h6><div class="ngi">` + items.map(([k, t, c]) => `<a href="#${k}" style="--g:${col}" class="${isOn(k) ? 'on' : ''}"><span>${t}</span>${k === 'approvals' && myq ? `<span class="cnt">${myq}</span>` : k === 'alerts' ? `<span class="cnt">${al.filter(a => a.sev === 'critical').length}</span>` : k === 'mb' && mbPendN() ? `<span class="cnt">${mbPendN()}</span>` : ''}</a>`).join('') + '</div></div>'; }).join('') + `<a href="#" data-act="reset" class="navreset"><span>Reset demo data</span></a>`;
-  const title = route.startsWith('project-') ? 'Project' : route.startsWith('enq-') ? 'Enquiry workspace' : TITLES[route];
-  const sec_ = SECOF[route.startsWith('project-') ? 'projects' : route.startsWith('enq-') ? 'precon' : route] || ['Overview', '#3B82F6']; window.SECNAME = sec_[0]; document.getElementById('app').style.setProperty('--sec', sec_[1]);
+  document.getElementById('nav').innerHTML = `<div class="brand"><div class="mark" style="background:${ACCT[S.ent].c}">${ACCT[S.ent].m}</div><div><b>Project Management</b><small>${ACCT[S.ent].n}</small></div></div><button class="acctsw" data-act="switchAcct">⇄ Switch account</button>` + NAV.map(([g, col, items]) => [g, col, items.filter(([k]) => canSee(k))]).filter(x => x[2].length).map(([g, col, items]) => { const isOn = k => route === k || (k === 'projects' && route.startsWith('project-')) || (k === 'precon' && route.startsWith('enq-')) || (k === 'sops' && route.startsWith('sop-')); const here = items.some(([k]) => isOn(k)); const open = here || (S.navG || {})[g] || g === 'Overview'; const cnt = items.reduce((n, [k]) => n + (k === 'approvals' ? myq : k === 'alerts' ? al.filter(a => a.sev === 'critical').length : 0), 0); return `<div class="ng ${open ? 'open' : ''}"><h6 style="--g:${col}" data-act="navg" data-g="${g}" role="button" tabindex="0" aria-expanded="${open}">${g}${!open && cnt ? `<span class="cnt">${cnt}</span>` : ''}<i class="chev" aria-hidden="true">›</i></h6><div class="ngi">` + items.map(([k, t, c]) => `<a href="#${k}" style="--g:${col}" class="${isOn(k) ? 'on' : ''}"><span>${t}</span>${k === 'approvals' && myq ? `<span class="cnt">${myq}</span>` : k === 'alerts' ? `<span class="cnt">${al.filter(a => a.sev === 'critical').length}</span>` : k === 'mb' && mbPendN() ? `<span class="cnt">${mbPendN()}</span>` : ''}</a>`).join('') + '</div></div>'; }).join('') + `<a href="#" data-act="reset" class="navreset"><span>Reset demo data</span></a>`;
+  const title = route.startsWith('project-') ? 'Project' : route.startsWith('enq-') ? 'Enquiry workspace' : route.startsWith('sop-') ? 'SOP' : TITLES[route];
+  const sec_ = SECOF[route.startsWith('project-') ? 'projects' : route.startsWith('enq-') ? 'precon' : route.startsWith('sop-') ? 'sops' : route] || ['Overview', '#3B82F6']; window.SECNAME = sec_[0]; document.getElementById('app').style.setProperty('--sec', sec_[1]);
   document.getElementById('top').innerHTML = `<div class="crumb"><button class="btn sm menu" data-act="menu" aria-label="Menu">☰</button>${e(title)}</div><div class="ctx"><span class="acctchip" style="--ac:${ACCT[S.ent].c}"><b>${ACCT[S.ent].m}</b>${ACCT[S.ent].n}</span><label for="userSel">User</label><select id="userSel" data-user="1" title="Signed-in user · role">${userOpts()}</select><span class="today">Mon ${fd(TODAY)} · ${nowHM()}</span><span class="demo">Demo data</span></div>`;
   const w = document.getElementById('work'); const st = w.scrollTop;
-  const rk = route.startsWith('project-') ? 'projects' : route.startsWith('enq-') ? 'precon' : route;
-  w.innerHTML = `<div class="wrap">${!canSee(rk) ? noAccess(rk) : route.startsWith('project-') ? V.project(route.slice(8)) : route.startsWith('enq-') ? V.enq(route.slice(4)) : V[route]()}</div>`; mobileChrome(route, myq);
+  const rk = route.startsWith('project-') ? 'projects' : route.startsWith('enq-') ? 'precon' : route.startsWith('sop-') ? 'sops' : route;
+  w.innerHTML = `<div class="wrap">${!canSee(rk) ? noAccess(rk) : route.startsWith('project-') ? V.project(route.slice(8)) : route.startsWith('enq-') ? V.enq(route.slice(4)) : route.startsWith('sop-') ? sopPage(route.slice(4)) : V[route]()}</div>`; mobileChrome(route, myq); if (window.chatSync) chatSync();
   if (render.keep) w.scrollTop = st; else w.scrollTop = 0; render.keep = false;
   document.getElementById('app').classList.remove('navopen');
 }
