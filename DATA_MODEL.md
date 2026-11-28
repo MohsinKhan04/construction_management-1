@@ -1,0 +1,113 @@
+# Project Management — data model for the shared database
+
+The app currently keeps all data in each browser's `localStorage` under the key `siteledger-demo-v9`, as one JSON object `S`. **Settings → Data for the shared database → Export all data (JSON)** downloads that object as `{ format, version, exported, by, data }`. Each collection below becomes one table (or document collection) in the shared database.
+
+**Conventions**
+
+- Every list record has an `id` string, which is the primary key. Exceptions: `drawings` uses `no` + `pid`; `units` uses `no` + `pid`; `ts` uses `wid` + `date`.
+- `pid` is the project id (`P1`, `P2`…) and points to `projects.id`.
+- `ent` is the account: `EPC` = Matri Globe Turnkey, `INH` = Vardan Buildcon. A project's account is `projects.ent`.
+- Dates are `YYYY-MM-DD` strings. Timestamps are `YYYY-MM-DD HH:MM` in local time (IST).
+- Amounts are in rupees as plain numbers.
+- "By project → list" means an object keyed by `pid` whose values are lists. It should become a table with a `pid` column.
+
+## Core
+
+| Collection | Holds | Key fields |
+|---|---|---|
+| `projects` | Projects of both accounts | id, code, name, short, ent, client, loc, scope, value, vars, stage (0–9), start, end, fend (forecast end), plan, act (%), pm, se, margin, retentionPct |
+| `users` | Sign-ins (one per person) | id, name, email, phone, role, ents[], scope (all / loc / proj), locs[], pids[], mods[] (override), active |
+| `roleAcc` | Modules each role may open | role → [module keys] |
+| `approvals` | One workflow table for every approval | id, kind (cr, indent, pour, rates, quote, boqfinal, rabill, baseline, cbill, cs, vendor, resched, rebase…), ref (record it approves), pid, t (title), amt, role (approver), rule, from, on, at, due, status (Pending / Approved / Returned), by, decAt, remark |
+| `audit` | Activity log | t, who, what, pid, type |
+| `doa` | Delegation of Authority thresholds | minMargin, contractMD, raBillMD, variationMD, compStmt, indentTol, scheduleSlipMD, stockTol, retention, tds, advRecovery |
+| `settings` | Company letterhead and quotation format per account | ent → company, address, gstin, logo, terms… |
+| `team` | Named people per project role | pid → {PPH, PMCOM, PMCIV, SE, …} |
+
+## Pre-construction and contract
+
+| Collection | Holds | Key fields |
+|---|---|---|
+| `enquiries` | Enquiry workspace | id, client, work, value, stg (0–8), status, items[] (BOQ lines with drawing qty, check, rate analysis), docs[], queries[], mails[], quote versions, log[] |
+| `rateLib`, `rateP` | Rate analysis library and parameters | code, name, unit, analysis rows |
+| `contracts` | Contract BOQ baseline per project | pid → quoteNo, value, items[] (no, desc, unit, qty, rate, wbs, method, tol, ms[]), gst, retention, tds, mobAdv, base {v, locked, hist[]} |
+
+## Planning
+
+| Collection | Holds | Key fields |
+|---|---|---|
+| `wbsT` | WBS templates | id, name, type, els[] (c, n, lvl, w, sd, days), days |
+| `wbs` | Project WBS | pid → els[] (c, n, lvl, w, qty, unit, ps, pe, days, rev…), start, end |
+| `wbsLog` | WBS and timeline changes | at, pid, c, type, what, by, reason |
+| `acts` | Schedule activities | pid → [id, n, loc, bs, bf (baseline), as, af (actual / forecast), pc, crit, ms] |
+| `actRes` | **New.** Resource and cost loading per activity | pid → actId → {lab (crew/day), eq, cost} |
+| `lookahead`, `tasks`, `raci`, `raciT` | Look-ahead, tasks, RACI | per screen |
+
+## Site execution
+
+| Collection | Holds | Key fields |
+|---|---|---|
+| `dprs` | Daily progress reports | id, pid, date, acts[] (a, n, wbs, u, plan, act, vs = verification status, q0), lab[] (t, c, plan, pres), mats[], iss[] (material issue slips), photos / imgs[], hind, status, sub |
+| `hindrances` | Hindrance register (D-10) | id, pid, h, party, act, from, to |
+| `checklists`, `clMaster`, `tests`, `ncrs` | Quality (D-25 to D-28) | ncrs: id, pid, wbs, d, sev, resp, closed, cost |
+| `safety`, `incidents`, `permits` | Safety (S-01 to S-09) | per register |
+| `crs`, `vos`, `rfis`, `drawings` | Changes, variations, RFIs, drawing register | drawings: no, pid, t, rev, gfc, tr, iss, ack, wd |
+| `submittals` | **New.** Material / make / shop-drawing approvals | id, pid, type, item, spec, make, wbs, to, date, due, rev, status, hist[] (v, at, by, st, rm) |
+| `equip` | **New.** Equipment register | id, pid, name, type, reg, own (Owned / Hired), vendor, rate, basis (hour / day / month), svcEvery, meter, lastSvc, status, fuel |
+| `eqLog` | **New.** Daily equipment log | id, eid → equip.id, pid, date, open, close, hrs, idle, fuel, op, work, rm |
+| `eqMaint` | **New.** Services and breakdowns | id, eid, pid, date, type, d, down (h), cost, status |
+| `workers` | **New.** Worker register | id, pid, name, trade, con (contractor), rate (₹/day), uan, active |
+| `ts` | **New.** Daily timesheet | wid → workers.id, date, st (P / A / H), hrs, ot |
+| `compliance` | Contractor statutory compliance (S-10) | con, lic, pf, esi, reg, status |
+| `snags`, `hfile`, `dlp` | Handover and DLP | per register |
+
+## Procurement
+
+| Collection | Holds | Key fields |
+|---|---|---|
+| `mm` | Material master per project | pid → [item, unit, rate, allow (wastage %), open, min, wbs, vendor] |
+| `indents` | Indents (D-19) | id, pid, item, qty, unit, need, status, po |
+| `rfqs` | **New.** Requests for quotation | id, pid, item, spec, qty, unit, need, due, vendors[], quotes {vendor: {rate, days, terms, at}}, status, cs, po, ind |
+| `cs` | Comparative statements (D-20) | id, pid, item, qty, quotes [[vendor, rate]×3], rec, reason, appr, rfq |
+| `pos` | Purchase orders (D-21) | id, pid, vendor, item, qty, unit, rate, ind, due, status |
+| `grns` | Goods receipts (D-22) | id, pid, po, sup, item, qc, qr, sd, acc |
+| `stock`, `recon`, `boqBal`, `physRatio` | Stock and reconciliation | per register |
+| `vendors` | **New.** Vendor and subcontractor master | id, name, type, trades[], city, contact, phone, email, gst, docs {gst, pan, bank, lic}, status, since, review, rating {q, t, p, s}, notes |
+
+## Billing, cost and accounts
+
+| Collection | Holds | Key fields |
+|---|---|---|
+| `budget`, `fac` | Budget vs actual (D-03/04) | pid → [head, budget, committed, actual] |
+| `raBills` | RA bills from verified quantities | id, pid, no, from, to, lines[] (i, qty, cq), status (Draft → With PM – Civil → With PM – Commercial → Submitted to client → Certified → Paid), log[] |
+| `clientBills` | Client bills and collections (D-30/34) | id, pid, period, sub, amt, cert, certAmt, due, rec, recAmt |
+| `subWO`, `contractorBills` | Subcontractor work orders and MB-based bills | id, pid, con, lines[], ded {ret, tds, cess, adv, mat}, status |
+| `tallyMap` | **New.** Ledger name mapping to Tally | ledger → {as, grp} |
+| `reports` | **New.** Saved report-builder definitions | id, name, ent, by, at, cfg {ds, cols[], pid, from, to, q, grp, sort, dir} |
+
+Accounting vouchers are **not stored**. They are calculated from `clientBills`, `contractorBills`, `grns` + `pos`, `equip` + `eqLog`, `demands` and `receipts`, so keep those tables as the source.
+
+## Sales & CRM (Vardan)
+
+| Collection | Holds | Key fields |
+|---|---|---|
+| `units` | Unit inventory | pid → [no, floor, type, carpet, rate, park, facing, status (Available / Hold / Booked / Agreement / Registered / Not released), bid] |
+| `leads` | Lead pipeline | id, date, name, phone, src, pid, need, budget, stage, next, owner, notes |
+| `bookings` | Bookings | id, pid, unit, cust, phone, email, date, value, agr (agreement date), src, plan (CLP), loan |
+| `demands` | Demand letters | id, bid → bookings.id, stage (index in the payment plan), date, amt, gst, due |
+| `receipts` | Customer receipts | id, bid, date, amt, mode, ref |
+| `salesCfg` | GST %, RERA bank account, days to pay | gst, bank, due |
+
+The construction-linked payment plan (`CLP` in the code) links each stage to a WBS group and a % complete. A stage counts as reached only from **PM – Civil-verified** progress.
+
+## Files
+
+| Collection | Holds | Key fields |
+|---|---|---|
+| `files` | **New.** File register with versions | id, pid, cat, name, ref, vers[] (v, at, by, note, size, type, fname) |
+
+File bytes are kept in the browser's IndexedDB (database `pm-files`, store `blobs`, key `fileId|version`). They should move to object storage with the same key. The JSON export carries only the register, not the file contents.
+
+## UI-only keys (do not need tables)
+
+`role`, `uid`, `ent`, `pf`, and every `*Tab`, `*Q`, `*From`, `*To`, `navG`, `rb`, `sopEnt`, `sopQ`… are per-user screen state. The `accV*`, `mbV`, `b2V`, `b3V` and `v` keys are migration flags.
