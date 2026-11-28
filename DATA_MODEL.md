@@ -16,7 +16,7 @@ The app currently keeps all data in each browser's `localStorage` under the key 
 | Collection | Holds | Key fields |
 |---|---|---|
 | `projects` | Projects of both accounts | id, code, name, short, ent, client, loc, scope, value, vars, stage (0–9), start, end, fend (forecast end), plan, act (%), pm, se, margin, retentionPct |
-| `users` | Sign-ins (one per person) | id, name, email, phone, role, ents[], scope (all / loc / proj), locs[], pids[], mods[] (override), active |
+| `users` | Sign-ins (one per person) | id, login (user ID), pw {salt, hash — SHA-256}, mustChange, lastLogin, name, email, phone, role, ents[], scope (all / loc / proj), locs[], pids[], mods[] (modules for this user), active |
 | `roleAcc` | Modules each role may open | role → [module keys] |
 | `approvals` | One workflow table for every approval | id, kind (cr, indent, pour, rates, quote, boqfinal, rabill, baseline, cbill, cs, vendor, resched, rebase…), ref (record it approves), pid, t (title), amt, role (approver), rule, from, on, at, due, status (Pending / Approved / Returned), by, decAt, remark |
 | `audit` | Activity log | t, who, what, pid, type |
@@ -99,6 +99,15 @@ Accounting vouchers are **not stored**. They are calculated from `clientBills`, 
 | `salesCfg` | GST %, RERA bank account, days to pay | gst, bank, due |
 
 The construction-linked payment plan (`CLP` in the code) links each stage to a WBS group and a % complete. A stage counts as reached only from **PM – Civil-verified** progress.
+
+## Attendance (GPS punch-in)
+
+| Collection | Holds | Key fields |
+|---|---|---|
+| `sites` | Site and office locations | id, pid (or null for an office), ent, name, lat, lng, r (allowed radius in metres) |
+| `punches` | Punch in / out | id, uid → users.id, date, in {t, lat, lng, acc, site, dist, ok, src (gps / none), acc2 (accepted by)}, out {…}, note |
+
+On the server, check passwords and issue sessions there. The browser should never receive the password hashes.
 
 ## Files
 
