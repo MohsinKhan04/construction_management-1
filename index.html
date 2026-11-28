@@ -366,6 +366,18 @@ table.anl tr.net td{background:var(--sec);color:#fff;font:700 15px var(--f-displ
 .tkin{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);max-width:100%}
 .tkmeas{display:flex;align-items:center;gap:4px;flex-wrap:nowrap}.tkmeas span{color:var(--muted);font-size:12px}
 @media (max-width:820px){.tktrades{flex-wrap:nowrap;overflow-x:auto}.tkchip{flex:none}}
+/* ---------- cleaner layout ---------- */
+.ptabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 18px;overflow-x:auto;scrollbar-width:none}.ptabs::-webkit-scrollbar{display:none}
+.ptabs button{all:unset;cursor:pointer;white-space:nowrap;padding:10px 14px;font-weight:600;font-size:14px;color:var(--muted);border-bottom:2.5px solid transparent;margin-bottom:-1px;display:inline-flex;gap:6px;align-items:center}
+.ptabs button.on{color:var(--ink);border-bottom-color:var(--sec)}.ptabs button:hover{color:var(--ink)}
+.ptabs button i{font-style:normal;font-size:11px;min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:9px;background:var(--bad);color:#fff;padding:0 4px}
+.ptab-body>.kpis{margin-bottom:16px}
+.snap{display:flex;flex-direction:column;gap:2px}.snap-r{display:grid;grid-template-columns:140px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2,var(--line))}.snap-r span{color:var(--muted);font-size:13px}.snap-r b{font-size:14px;font-weight:600}
+.snap-t{padding-top:10px;display:flex;flex-direction:column;gap:6px}.bad-t{color:var(--bad);font-weight:600}
+.ng>h6{cursor:pointer;display:flex;align-items:center;gap:6px;user-select:none}.ng>h6 .chev{margin-left:auto;font-style:normal;transition:transform .15s;opacity:.6;font-size:15px}.ng.open>h6 .chev{transform:rotate(90deg)}
+.ng>h6 .cnt{margin-left:4px}.ng .ngi{display:none}.ng.open .ngi{display:block}
+.navreset{opacity:.55;margin-top:14px;font-size:12px}
+.compactal .alert .r{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}.compactal .alert .m{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* ---------- phone app shell (desktop untouched) ---------- */
 html,body{margin:0}
 .app[hidden],#acct[hidden]{display:none!important}
@@ -402,6 +414,12 @@ html,body{margin:0}
   .tlin{font-size:14px!important}
   .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}.tabs button{white-space:nowrap;flex:none}
   .tbl{-webkit-overflow-scrolling:touch}
+  .kpis{display:flex!important;overflow-x:auto;gap:10px;scroll-snap-type:x mandatory;scrollbar-width:none;margin-left:-2px;padding:2px}.kpis::-webkit-scrollbar{display:none}
+  .kpis>*{flex:0 0 46%;scroll-snap-align:start;min-width:150px}
+  .ptabs{position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:20;background:var(--bg,#eef1f4);margin:0 -16px 14px;padding:0 12px}
+  .head .acts,.head>div:last-child .btn{font-size:14px}
+  .snap-r{grid-template-columns:110px 1fr auto}
+  .life{overflow-x:auto;flex-wrap:nowrap}
   .tbl>table:not(.mstack){min-width:560px}
   .landing{padding-block:max(28px,env(safe-area-inset-top,0px)) 32px;gap:20px}
   /* tables → cards */
@@ -429,6 +447,12 @@ html,body{margin:0}
   table.mstack td .tkmeas input{width:72px!important;min-height:38px}
   table.mstack td .bar{max-width:none}
   table.mstack tr.click{cursor:pointer}
+  table.mfold tbody tr:not(.mx) td:nth-child(n+4){display:none}
+  table.mfold tbody tr{position:relative;cursor:pointer}
+  table.mfold tbody tr:not(.mx)::after{content:'More details ▾';display:block;font-size:12px;color:var(--sec);font-weight:600;padding-top:4px}
+  table.mfold tbody tr.mx::after{content:'Less ▴';display:block;font-size:12px;color:var(--sec);font-weight:600;padding-top:4px}
+  .ph .eyebrow{display:none}.ph h1{font-size:23px;margin:0 0 4px}
+  .ph p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 10px}
   .scrim.center .modal .bd .tbl{margin:0 -4px}
   .scrim.center .modal table.mstack tbody{padding:4px 0}
   .scrim{z-index:55}
@@ -1217,7 +1241,7 @@ V.dashboard = () => {
       { t: 'Handover', f: p => `${fds(p.end)}${p.fend > p.end ? `<div class="sm" style="color:var(--bad)">fcst +${diff(p.end, p.fend)} d</div>` : ''}` },
       { t: 'Status', f: p => statusChips(p) },
     ], ps, { click: p => `data-href="#project-${p.id.toLowerCase()}"` }), `<a class="btn sm" href="#projects">All projects</a>`, true) +
-    card('Escalations raised by SOP rules', `${al.slice(0, 7).map(alertRow).join('')}`, `<a class="btn sm" href="#alerts">View all ${al.length}</a>`, true)}</div>` +
+    card('Escalations raised by SOP rules', `<div class="compactal">${al.slice(0, 4).map(alertRow).join('')}</div>`, `<a class="btn sm" href="#alerts">View all ${al.length}</a>`, true)}</div>` +
     `<div class="grid g3">${card('Pending approvals', pendingList(S.approvals.filter(a => a.status === 'Pending' && entOk(a.pid ? P(a.pid) : null)).slice(0, 5)), `<a class="btn sm" href="#approvals">Inbox</a>`, true)}
      ${card('Site today', `<div class="stack">${act.filter(p => S.safety[p.id]).map(p => { const s = S.safety[p.id]; const d = S.dprs.filter(x => x.pid === p.id).slice(-1)[0]; const lab = d ? d.lab.reduce((a, l) => a + l.pres, 0) : 0; return `<div class="spread"><div><b>${e(p.short)}</b><div class="sm muted">${lab} workers on last DPR · ${s.permits} permits active · ${s.safeDays} safe days</div></div>${d ? pill('DPR ' + fds(d.date), d.date >= addDays(TODAY, -2) ? 'good' : 'bad') : ''}</div>`; }).join('')}</div>`, `<a class="btn sm" href="#diary">Site diary</a>`)}
      ${card('Cash position – EPC billing', (() => { const bills = byP(S.clientBills); const billed = bills.reduce((s, b) => s + b.certAmt, 0), got = bills.reduce((s, b) => s + b.recAmt, 0); const bands = ['Not due', '0–30', '31–60', '61–90', '>90'].map(b => [b, bills.reduce((s, x) => { const a = ageBand(x); return s + (a && a.band === b ? a.bal : 0); }, 0)]); const mx = Math.max(...bands.map(b => b[1]), 1); return `<div class="spread" style="margin-bottom:12px"><div><div class="code">CERTIFIED</div><b>${inr(billed)}</b></div><div><div class="code">COLLECTED</div><b>${inr(got)}</b></div><div><div class="code">COLLECTION</div><b>${pct(got / billed * 100)}</b></div></div>` + hbars(bands.map(([b, v]) => [b === 'Not due' ? 'Not yet due' : b + ' days overdue', v, mx, b === '>90' ? 'bad' : b === '61–90' || b === '31–60' ? 'warn' : 'accent', inr(v)])); })(), `<a class="btn sm" href="#billing">Billing</a>`)}</div>`;
@@ -1255,15 +1279,16 @@ V.project = id => {
   const sel = S.stageSel && S.stageSel[p.id] != null ? S.stageSel[p.id] : p.stage; const st = STAGES[sel];
   const wfs = SOP.workflows.filter(w => w.ent === p.ent && (p.ent === 'EPC' ? st.epcWf : st.inhWf).includes(w.n));
   const g = (S.gates[p.id] || [])[sel]; const r = rag(p); const acts = S.acts[p.id];
-  return head(e(p.name), `${p.code} · ${ENT[p.ent]} · ${e(p.client)} · ${e(p.scope)}`, `<a class="btn" href="#reports" data-act="repFor" data-pid="${p.id}">Reports</a><button class="btn pri" data-act="newDpr" data-pid="${p.id}">+ DPR</button>`) +
-    `<div class="kpis">${kpi('Contract / budget value', inr(p.value), p.vars ? '+' + inr(p.vars) + ' approved variations' : 'no variations')}${kpi('Physical progress', p.act + '%', 'plan ' + p.plan + '% · SPI ' + (p.plan ? (p.act / p.plan).toFixed(2) : '—'), ragTone[r])}${kpi('Handover', fds(p.fend), p.fend > p.end ? 'baseline ' + fds(p.end) + ' (+' + diff(p.end, p.fend) + ' d)' : 'on baseline', p.fend > p.end ? 'warn' : 'good')}${kpi('Margin at costing', p.margin != null ? p.margin + '%' : 'Own project', p.margin != null && p.margin < S.doa.minMargin ? 'below ' + S.doa.minMargin + '% – MD approved' : p.ent === 'INH' ? 'capital at risk' : 'within policy', p.margin != null && p.margin < S.doa.minMargin ? 'warn' : '')}${kpi('Team', e(p.pm), 'PM · SE ' + e(p.se))}</div>` +
-    statusStrip(p) + card('Project lifecycle — estimation to handover', `<div class="life">${STAGES.map((s, i) => `<div class="st ${i < p.stage ? 'done' : i === p.stage ? 'cur' : ''} ${i === sel ? 'sel' : ''}" data-act="stage" data-pid="${p.id}" data-i="${i}" role="button" tabindex="0"><div class="n">${String(i + 1).padStart(2, '0')} ${i < p.stage ? '✓' : i === p.stage ? '● now' : ''}</div><div class="t">${e(p.ent === 'INH' ? s.inh : s.t)}</div></div>`).join('')}</div>
+  const H = head(e(p.name), `${p.code} · ${ENT[p.ent]} · ${e(p.client)} · ${e(p.scope)}`, `<a class="btn" href="#reports" data-act="repFor" data-pid="${p.id}">Reports</a><button class="btn pri" data-act="newDpr" data-pid="${p.id}">+ DPR</button>`);
+    const KP = `<div class="kpis">${kpi('Contract / budget value', inr(p.value), p.vars ? '+' + inr(p.vars) + ' approved variations' : 'no variations')}${kpi('Physical progress', p.act + '%', 'plan ' + p.plan + '% · SPI ' + (p.plan ? (p.act / p.plan).toFixed(2) : '—'), ragTone[r])}${kpi('Handover', fds(p.fend), p.fend > p.end ? 'baseline ' + fds(p.end) + ' (+' + diff(p.end, p.fend) + ' d)' : 'on baseline', p.fend > p.end ? 'warn' : 'good')}${kpi('Margin at costing', p.margin != null ? p.margin + '%' : 'Own project', p.margin != null && p.margin < S.doa.minMargin ? 'below ' + S.doa.minMargin + '% – MD approved' : p.ent === 'INH' ? 'capital at risk' : 'within policy', p.margin != null && p.margin < S.doa.minMargin ? 'warn' : '')}${kpi('Team', e(p.pm), 'PM · SE ' + e(p.se))}</div>`;
+    const SS = statusStrip(p); const LC = card('Project lifecycle — estimation to handover', `<div class="life">${STAGES.map((s, i) => `<div class="st ${i < p.stage ? 'done' : i === p.stage ? 'cur' : ''} ${i === sel ? 'sel' : ''}" data-act="stage" data-pid="${p.id}" data-i="${i}" role="button" tabindex="0"><div class="n">${String(i + 1).padStart(2, '0')} ${i < p.stage ? '✓' : i === p.stage ? '● now' : ''}</div><div class="t">${e(p.ent === 'INH' ? s.inh : s.t)}</div></div>`).join('')}</div>
       <div class="grid g21" style="margin-top:16px"><div class="stack">${wfs.map(w => `<div><div class="spread"><b style="font-family:var(--f-display);font-size:15px">${e(w.title)}</b><span class="code">${p.ent === 'EPC' ? 'Part B' : 'Part A'} · WF ${w.n}</span></div><p class="sm muted" style="margin:4px 0 8px">${e(w.purpose)}</p><div class="flow">${w.flow.map(f => `<span>${e(f)}</span>`).join('')}</div><div class="row sm" style="margin-top:8px">${w.sops.map(s => `<button class="btn sm" data-act="sop" data-ent="${w.ent}" data-n="${w.n}" data-s="${e(s.name)}">${e(s.name)}</button>`).join('')}</div></div>`).join('<hr style="border:0;border-top:1px solid var(--line2);margin:4px 0">')}</div>
       <div class="stack"><div class="rule"><b>Stage gate</b><br>${e(p.ent === 'INH' ? st.inhGate : st.gate)}<div style="margin-top:8px">${sel < p.stage ? pill('Passed ' + (g ? fd(g.date) + ' · ' + g.by : ''), 'good') : sel === p.stage ? pill('In progress', 'info') : pill('Not started')}</div></div>
       <div><div class="code" style="margin-bottom:6px">DOCUMENTS IN THIS STAGE</div><div class="stack" style="gap:4px">${st.docs.map(c => { const d = SOP.docs.find(x => x.code === c); return `<div class="spread sm">${docLink(c)} <span style="flex:1;margin-left:8px">${e(d ? d.name : c)}</span><span class="muted">${e(d ? d.owner.replace('Project Manager', 'PM') : '')}</span></div>`; }).join('')}</div></div>
-      ${sel === p.stage && p.stage < 9 ? `<button class="btn pri" data-act="advance" data-pid="${p.id}">Pass gate → ${e(p.ent === 'INH' ? STAGES[sel + 1].inh : STAGES[sel + 1].t)}</button>` : ''}</div></div>`) +
-    (acts ? `<div class="grid g21">${card('Baseline vs forecast schedule (D-05)', gantt(acts), pill('Baseline R0 · locked'), true)}${card('S-curve – planned vs actual', scurve(p, 420, 240) + `<div class="stack sm" style="margin-top:12px">${['Masonry', 'MEP'].length ? '' : ''}<div class="spread"><span class="muted">Critical activities late</span><b>${acts.filter(a => a.crit && a.pc < 100 && diff(a.bf, a.af) > 3).length}</b></div><div class="spread"><span class="muted">Open NCRs</span><b>${S.ncrs.filter(n => n.pid === p.id && !n.closed).length}</b></div><div class="spread"><span class="muted">Open RFIs</span><b>${S.rfis.filter(n => n.pid === p.id && n.status === 'Open').length}</b></div><div class="spread"><span class="muted">CRs pending</span><b>${S.crs.filter(n => n.pid === p.id && !/Approved|Closed|Returned/.test(n.status)).length}</b></div></div>`)}</div>` : '') +
-    projContractCard(p) + projWbsCard(p) + projTaskCard(p) + raciTeamCard(p) + card('Escalations on this project', alerts().filter(a => a.pid === p.id).map(alertRow).join('') || '<div class="empty">No open escalations.</div>', '', true);
+      ${sel === p.stage && p.stage < 9 ? `<button class="btn pri" data-act="advance" data-pid="${p.id}">Pass gate → ${e(p.ent === 'INH' ? STAGES[sel + 1].inh : STAGES[sel + 1].t)}</button>` : ''}</div></div>`);
+    const SC = (acts ? `<div class="grid g21">${card('Baseline vs forecast schedule (D-05)', gantt(acts), pill('Baseline R0 · locked'), true)}${card('S-curve – planned vs actual', scurve(p, 420, 240) + `<div class="stack sm" style="margin-top:12px">${['Masonry', 'MEP'].length ? '' : ''}<div class="spread"><span class="muted">Critical activities late</span><b>${acts.filter(a => a.crit && a.pc < 100 && diff(a.bf, a.af) > 3).length}</b></div><div class="spread"><span class="muted">Open NCRs</span><b>${S.ncrs.filter(n => n.pid === p.id && !n.closed).length}</b></div><div class="spread"><span class="muted">Open RFIs</span><b>${S.rfis.filter(n => n.pid === p.id && n.status === 'Open').length}</b></div><div class="spread"><span class="muted">CRs pending</span><b>${S.crs.filter(n => n.pid === p.id && !/Approved|Closed|Returned/.test(n.status)).length}</b></div></div>`)}</div>` : '');
+    const ESC = card('Escalations on this project', alerts().filter(a => a.pid === p.id).map(alertRow).join('') || '<div class="empty">No open escalations.</div>', '', true);
+    return projPage(p, { H, KP, SS, LC, SC, ESC });
 };
 
 const enqTable = () => table([
@@ -3830,6 +3855,40 @@ function seedTko(q) {
 const _enqTabBodyT = enqTabBody;
 enqTabBody = function (q, tab, lock) { const b = _enqTabBodyT(q, tab, lock); if (tab !== 'check' || !q.items.length) return b; if (q.id === 'ENQ/26-27/037') seedTko(q); return b + tkoCard(q, q.stg >= 4 || !!q.boqFinal); };
 
+/* ================= cleaner layout: tabbed project page, collapsible menu ================= */
+const PTABS = [['overview', 'Overview'], ['schedule', 'Schedule'], ['wbs', 'WBS & tasks'], ['commercial', 'Contract & billing'], ['lifecycle', 'Lifecycle & SOP'], ['team', 'Team']];
+function projSnapshot(p) {
+  const d = S.dprs.filter(x => x.pid === p.id).slice(-1)[0];
+  const tk = (S.tasks || []).filter(t => t.pid === p.id && t.status !== 'Done').sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 4);
+  const ap = S.approvals.filter(a => a.pid === p.id && a.status === 'Pending');
+  const ncr = (S.ncrs || []).filter(n => n.pid === p.id && !n.closed).length;
+  const ph = !d ? 0 : Array.isArray(d.photos) ? d.photos.length : (+d.photos || (d.pics || []).length || 0);
+  const row = (l, v, h) => `<div class="snap-r"><span>${l}</span><b>${v}</b>${h ? `<a class="lnk sm" href="${h}">open</a>` : ''}</div>`;
+  return card('This week at a glance', `<div class="snap">
+    ${row('Last DPR', d ? `${fds(d.date)} · ${d.lab.reduce((a, l) => a + (+l.pres || 0), 0)} workers · ${ph} photo${ph === 1 ? '' : 's'}` : 'None yet', '#diary')}
+    ${row('Approvals waiting', ap.length ? ap.length + ' · ' + ap.map(a => a.id).slice(0, 3).join(', ') : 'None', ap.length ? '#approvals' : '')}
+    ${row('Open NCRs', ncr || 'None', ncr ? '#quality' : '')}
+    <div class="snap-t"><span class="code">NEXT TASKS</span>${tk.length ? tk.map(t => `<div class="spread sm"><span>${e(t.t || t.title || t.n || '')}</span><span class="${t.due < TODAY ? 'bad-t' : 'muted'}">${t.due ? fds(t.due) : ''}</span></div>`).join('') : '<div class="sm muted">No open tasks.</div>'}</div></div>`);
+}
+function projPage(p, P_) {
+  S.pTab = S.pTab || {}; const tab = S.pTab[p.id] || 'overview';
+  const esc = alerts().filter(a => a.pid === p.id).length; const late = (S.tasks || []).filter(t => t.pid === p.id && t.status !== 'Done' && t.due && t.due < TODAY).length;
+  const badge = k => k === 'overview' && esc ? `<i>${esc}</i>` : k === 'wbs' && late ? `<i>${late}</i>` : '';
+  const tabs = `<div class="ptabs" role="tablist">${PTABS.map(([k, t]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="pTab" data-pid="${p.id}" data-v="${k}">${t}${badge(k)}</button>`).join('')}</div>`;
+  const body = tab === 'overview' ? P_.KP + P_.SS + `<div class="grid g2">${projSnapshot(p)}${P_.ESC}</div>`
+    : tab === 'schedule' ? (P_.SC || card('Schedule', `<div class="empty">No activity schedule for this project yet — the WBS timeline is on <a href="#wbs" data-act="pfTo" data-pid="${p.id}">Project WBS</a>.</div>`))
+    : tab === 'wbs' ? projWbsCard(p) + projTaskCard(p)
+    : tab === 'commercial' ? projContractCard(p) || card('Contract', '<div class="empty">No contract linked to this project.</div>')
+    : tab === 'lifecycle' ? P_.LC
+    : raciTeamCard(p);
+  return P_.H + tabs + `<div class="ptab-body">${body}</div>`;
+}
+const ACT15 = {
+  pTab: d => { S.pTab = S.pTab || {}; S.pTab[d.pid] = d.v; rerender(); const w = document.getElementById('work'); if (w) w.scrollTop = 0; },
+  navg: d => { S.navG = S.navG || {}; S.navG[d.g] = !document.querySelector(`.ng h6[data-g="${d.g}"]`).parentElement.classList.contains('open'); rerender(); },
+  pfTo: d => { S.pf = d.pid; },
+};
+
 /* ================= installable app (PWA) + mobile app shell; desktop layout unchanged ================= */
 let PWA_PROMPT = null;
 const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -3887,11 +3946,14 @@ function labelTables(root) {
   (root || document).querySelectorAll('table:not([data-lb])').forEach(t => {
     t.setAttribute('data-lb', '1'); if (t.closest('.qdoc') || t.matches('.racc,.raci,.qmeta,.qkv')) return;
     const hs = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim()); if (!hs.length) return;
-    t.classList.add('mstack');
+    t.classList.add('mstack'); const rows = t.querySelectorAll('tbody tr'); if (rows.length > 5 && hs.length > 4 && !t.closest('.modal')) t.classList.add('mfold');
     t.querySelectorAll('tbody tr').forEach(tr => { let i = 0; [...tr.children].forEach(td => { if (td.colSpan > 1) { td.classList.add('mspan'); i += td.colSpan; return; } if (hs[i]) { td.setAttribute('data-label', hs[i]); if (td.childNodes.length && !(td.childNodes.length === 1 && td.firstChild.nodeType === 1 && td.firstChild.classList.contains('mv'))) { const w = document.createElement('div'); w.className = 'mv'; while (td.firstChild) w.appendChild(td.firstChild); td.appendChild(w); } } i++; }); });
   });
 }
 try { new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) labelTables(); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (x) {}
+
+/* phones: long lists show 3 lines per card; tap a card to see all its fields */
+document.addEventListener('click', ev => { if (!matchMedia('(max-width:820px)').matches) return; const tr = ev.target.closest && ev.target.closest('table.mfold tbody tr'); if (!tr || ev.target.closest('a,button,input,select,textarea,label') || tr.classList.contains('click')) return; tr.classList.toggle('mx'); }, true);
 
 /* ================= shell, routing, actions ================= */
 const NAV = [
@@ -3913,7 +3975,7 @@ function render() {
   const lp = document.getElementById('acct'); if (!ACCT[S.ent]) { lp.hidden = false; lp.innerHTML = landing(); document.getElementById('app').hidden = true; return; } lp.hidden = true; document.getElementById('app').hidden = false; syncUser();
   if (S.pf !== 'ALL' && !entOk(P(S.pf))) S.pf = 'ALL'; if (route.startsWith('project-') && !entOk(P(route.slice(8).toUpperCase()))) { route = 'projects'; }
   const al = alerts(); const myq = pendingFor(S.role).length;
-  document.getElementById('nav').innerHTML = `<div class="brand"><div class="mark" style="background:${ACCT[S.ent].c}">${ACCT[S.ent].m}</div><div><b>Project Management</b><small>${ACCT[S.ent].n}</small></div></div><button class="acctsw" data-act="switchAcct">⇄ Switch account</button>` + NAV.map(([g, col, items]) => [g, col, items.filter(([k]) => canSee(k))]).filter(x => x[2].length).map(([g, col, items]) => `<h6 style="--g:${col}">${g}</h6>` + items.map(([k, t, c]) => `<a href="#${k}" style="--g:${col}" class="${route === k || (k === 'projects' && route.startsWith('project-')) || (k === 'precon' && route.startsWith('enq-')) ? 'on' : ''}"><span>${t}</span>${k === 'approvals' && myq ? `<span class="cnt">${myq}</span>` : k === 'alerts' ? `<span class="cnt">${al.filter(a => a.sev === 'critical').length}</span>` : c ? `<span class="code">${c}</span>` : ''}</a>`).join('')).join('') + `<h6>Demo</h6><a href="#" data-act="reset"><span>Reset demo data</span></a>`;
+  document.getElementById('nav').innerHTML = `<div class="brand"><div class="mark" style="background:${ACCT[S.ent].c}">${ACCT[S.ent].m}</div><div><b>Project Management</b><small>${ACCT[S.ent].n}</small></div></div><button class="acctsw" data-act="switchAcct">⇄ Switch account</button>` + NAV.map(([g, col, items]) => [g, col, items.filter(([k]) => canSee(k))]).filter(x => x[2].length).map(([g, col, items]) => { const isOn = k => route === k || (k === 'projects' && route.startsWith('project-')) || (k === 'precon' && route.startsWith('enq-')); const here = items.some(([k]) => isOn(k)); const open = here || (S.navG || {})[g] || g === 'Overview'; const cnt = items.reduce((n, [k]) => n + (k === 'approvals' ? myq : k === 'alerts' ? al.filter(a => a.sev === 'critical').length : 0), 0); return `<div class="ng ${open ? 'open' : ''}"><h6 style="--g:${col}" data-act="navg" data-g="${g}" role="button" tabindex="0" aria-expanded="${open}">${g}${!open && cnt ? `<span class="cnt">${cnt}</span>` : ''}<i class="chev" aria-hidden="true">›</i></h6><div class="ngi">` + items.map(([k, t, c]) => `<a href="#${k}" style="--g:${col}" class="${isOn(k) ? 'on' : ''}"><span>${t}</span>${k === 'approvals' && myq ? `<span class="cnt">${myq}</span>` : k === 'alerts' ? `<span class="cnt">${al.filter(a => a.sev === 'critical').length}</span>` : ''}</a>`).join('') + '</div></div>'; }).join('') + `<a href="#" data-act="reset" class="navreset"><span>Reset demo data</span></a>`;
   const title = route.startsWith('project-') ? 'Project' : route.startsWith('enq-') ? 'Enquiry workspace' : TITLES[route];
   const sec_ = SECOF[route.startsWith('project-') ? 'projects' : route.startsWith('enq-') ? 'precon' : route] || ['Overview', '#3B82F6']; window.SECNAME = sec_[0]; document.getElementById('app').style.setProperty('--sec', sec_[1]);
   document.getElementById('top').innerHTML = `<div class="crumb"><button class="btn sm menu" data-act="menu" aria-label="Menu">☰</button>${e(title)}</div><div class="ctx"><span class="acctchip" style="--ac:${ACCT[S.ent].c}"><b>${ACCT[S.ent].m}</b>${ACCT[S.ent].n}</span><label for="userSel">User</label><select id="userSel" data-user="1" title="Signed-in user · role">${userOpts()}</select><span class="today">Mon ${fd(TODAY)} · ${nowHM()}</span><span class="demo">Demo data</span></div>`;
@@ -4050,7 +4112,7 @@ const ACT = window.ACT = {
   proposal: () => { const b = boqCalc(); const q = S.enquiries.find(x => x.id === S.boq.ref); q.status = 'Quoted'; q.quote = 'Q-26-034'; q.quoteVal = Math.round(b.price); q.stage = 3; log('Proposal Q-26-034 sent – ' + inr(b.price)); toast('Proposal Q-26-034 for ' + inr(b.price) + ' recorded in D-01 (validity 30 days)'); rerender(); },
   copyRep: () => { const el = document.getElementById('sheet'); if (!el) return; const txt = el.innerText; const ok = () => toast('Report text copied — paste into email or WhatsApp'); try { navigator.clipboard.writeText(txt).then(ok, () => { selectEl(el); toast('Text selected — press Ctrl/Cmd + C'); }); } catch (x) { selectEl(el); toast('Text selected — press Ctrl/Cmd + C'); } },
 };
-Object.assign(ACT, ACT2, ACT3, ACT4, ACT5, ACT6, ACT7, ACT8, ACT9, ACT10a, ACT10, ACT11, ACT12, ACT13, ACT14);
+Object.assign(ACT, ACT2, ACT3, ACT4, ACT5, ACT6, ACT7, ACT8, ACT9, ACT10a, ACT10, ACT11, ACT12, ACT13, ACT14, ACT15);
 function selectEl(el) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
 document.addEventListener('click', ev => {
   const a = ev.target.closest('[data-act]'); if (a) { if (a.tagName === 'A' && a.getAttribute('href') === '#') ev.preventDefault(); if (a.tagName === 'INPUT') { ACT[a.dataset.act] && ACT[a.dataset.act](a.dataset); return; } if (a.tagName === 'SELECT') return; ACT[a.dataset.act] && ACT[a.dataset.act](a.dataset); return; }
