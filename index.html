@@ -2171,6 +2171,7 @@ function enqTabBody(q, tab, lock) {
         { t: 'Diff', num: 1, f: i => i.drgQty != null && i.qty ? (() => { const d = (i.drgQty - i.qty) / (i.qty || 1) * 100; return `<span style="color:${Math.abs(d) > 2 ? 'var(--bad)' : 'inherit'}">${d >= 0 ? '+' : ''}${d.toFixed(1)}%</span>`; })() : '' },
         { t: 'Check', f: i => lock ? pill(i.chk, /OK/.test(i.chk) ? 'good' : i.chk === 'Pending' ? '' : 'warn') : `<select data-qi="${k}|${q.items.indexOf(i)}|chk" aria-label="Check status">${['Pending', 'OK', 'Qty mismatch', 'Not in drawing', 'Missing in BOQ', 'OK (revised)'].map(s => `<option ${s === i.chk ? 'selected' : ''}>${s}</option>`).join('')}</select>` },
         { t: 'Remark', f: i => lock ? e(i.remark || '') : `<input type="text" value="${e(i.remark || '')}" data-qi="${k}|${q.items.indexOf(i)}|remark" aria-label="Remark">` },
+        { t: 'Client query', f: i => qBtn(q, i, lock) },
       ], q.items, { empty: 'Upload the client BOQ first.' }), lock ? pill('BOQ finalised ' + (q.boqFinal ? fdt(q.boqFinal.at) : '') + ' — locked', 'good') : `<button class="btn sm" data-act="autoChk" data-k="${k}">Auto-check quantities (±2%)</button><button class="btn sm" data-act="addMissing" data-k="${k}">+ Item in drawing, missing in BOQ</button><button class="btn sm pri" data-act="raiseQ" data-k="${k}">Raise queries for exceptions</button>`, true);
   }
   if (tab === 'queries') {
@@ -3809,7 +3810,7 @@ function tkoCard(q, lock) {
       { t: 'Drawing qty', num: 1, f: x => x.direct && !lock ? `${inp(x, 'qty', 80)} <span class="sm">${e(x.unit)}</span>` : `<b>${tkQty(x).toLocaleString('en-IN')}</b> <span class="sm">${e(x.unit)}</span>` },
       { t: 'BOQ item', f: x => opts(x) },
       { t: 'BOQ qty', num: 1, f: x => { const s = tkStatus(q, x); return s[4] ? `${(+s[4].qty).toLocaleString('en-IN')}${s[3] !== tkQty(x) ? `<div class="sm muted">take-off total ${s[3].toLocaleString('en-IN')}</div>` : ''}` : '—'; } },
-      { t: 'Result', f: x => { const s = tkStatus(q, x); return pill(s[0], s[1]) + (s[2] != null && s[0] !== 'Matches BOQ' ? `<div class="sm" style="color:var(--bad)">${s[2] >= 0 ? '+' : ''}${s[2].toFixed(1)}%</div>` : ''); } },
+      { t: 'Result', f: x => { const s = tkStatus(q, x); return pill(s[0], s[1]) + (s[2] != null && s[0] !== 'Matches BOQ' ? `<div class="sm" style="color:var(--bad)">${s[2] >= 0 ? '+' : ''}${s[2].toFixed(1)}%</div>` : '') + (s[0] !== 'Matches BOQ' ? `<div style="margin-top:4px">${qBtnT(q, x, lock)}</div>` : ''); } },
       { t: '', f: x => lock ? '' : `<button class="x" data-act="tkDel" data-k="${k}" data-id="${x.id}" aria-label="Remove line">×</button>` },
     ], rows) : `<div class="empty" style="padding:18px">No ${tr === 'All' ? '' : tr.toLowerCase() + ' '}take-off lines yet. Add the quantities measured from the drawings — they are compared with the BOQ automatically.</div>`),
     lock ? pill('BOQ finalised — take-off locked', 'good') : `<button class="btn sm pri" data-act="tkAdd" data-k="${k}" data-v="${tr === 'All' ? 'Plumbing' : tr}">+ Add ${tr === 'All' ? '' : tr.toLowerCase() + ' '}quantity</button>${q.tko.length ? `<button class="btn sm" data-act="tkApply" data-k="${k}">Apply take-off to BOQ check →</button>` : ''}<span class="sm muted">Lines matched to a BOQ item are summed and compared (±2%). Lines not in the BOQ can be added as “Missing in BOQ” items for a client query.</span>`, true);
@@ -3918,6 +3919,43 @@ enqTabBody = function (q, tab, lock) {
   return (q.stg >= 2 ? boqSignoff(q) : '') + nav + hint + body;
 };
 ACT15.chkSub = d => { S.chkSub = S.chkSub || {}; S.chkSub[d.k] = d.v; rerender(); };
+
+/* raise a client query straight from a BOQ check row (or a take-off line) */
+function qText(q, i) {
+  const u = i.unit || ''; const ref = i.drg ? ' (drawing ' + i.drg + ')' : '';
+  return i.chk === 'Qty mismatch' ? `Item ${i.no} – ${i.desc}: BOQ shows ${i.qty} ${u}, the drawings${ref} give ${i.drgQty ?? '?'} ${u}. Please confirm the quantity to be quoted.`
+    : i.chk === 'Missing in BOQ' ? `${i.desc}: shown in the drawings${ref}${i.drgQty ? ' (' + i.drgQty + ' ' + u + ')' : ''} but not in the BOQ. Please confirm whether it is in our scope and the quantity to be quoted.`
+    : i.chk === 'Not in drawing' ? `Item ${i.no} – ${i.desc}: we could not find this in the drawings received. Please share the drawing / location, or confirm it can be deleted.`
+    : `Item ${i.no} – ${i.desc}: please clarify the specification / quantity (${i.qty} ${u}).`;
+}
+const qOf = (q, no) => q.queries.find(x => x.item === no);
+function qBtn(q, i, lock) {
+  const k = enqKey(q); const ex = qOf(q, i.no);
+  if (ex) return `<button class="btn sm" data-act="qGo" data-k="${k}">${e(ex.id)} · ${e(ex.status)} →</button>`;
+  if (lock) return '';
+  const need = !/OK|Pending/.test(i.chk);
+  return `<button class="btn sm ${need ? 'pri' : ''}" data-act="qRaise" data-k="${k}" data-i="${q.items.indexOf(i)}">Raise query</button>`;
+}
+function qBtnT(q, x, lock) {
+  const k = enqKey(q); const it = tkItem(q, x); const ex = it && qOf(q, it.no);
+  if (ex) return `<button class="btn sm" data-act="qGo" data-k="${k}">${e(ex.id)} · ${e(ex.status)} →</button>`;
+  return lock ? '' : `<button class="btn sm pri" data-act="qRaiseT" data-k="${k}" data-id="${x.id}">Raise query</button>`;
+}
+function qModal(q, item, text, after) {
+  const k = enqKey(q);
+  modal('Raise client query · item ' + e(item), rule('The query goes to the <b>Client queries & mail</b> tab, where all open queries are sent to the client in one mail.') + fields([{ k: 'item', l: 'BOQ item no.', v: item }, { k: 'q', l: 'Query', type: 'textarea', v: text, req: 1, w: 1 }]),
+    f => { const id = 'Q' + (q.queries.length + 1); q.queries.push({ id, item: f.item, q: f.q, status: 'Open', raised: TODAY + ' ' + nowHM() }); if (after) after(id); if (q.stg === 2) q.stg = 3; elog(q, `Query ${id} raised on item ${f.item}`); S.enqTab = S.enqTab || {}; S.enqTab[k] = 'queries'; toast(id + ' added — review and send the mail to the client'); }, 'Raise query & open queries');
+}
+Object.assign(ACT15, {
+  qGo: d => { S.enqTab = S.enqTab || {}; S.enqTab[d.k] = 'queries'; rerender(); },
+  qRaise: d => { const q = enqByKey(d.k); const i = q.items[+d.i]; qModal(q, i.no, qText(q, i)); },
+  qRaiseT: d => {
+    const q = enqByKey(d.k); const x = q.tko.find(y => y.id === d.id); const s = tkStatus(q, x); const it = s[4];
+    const txt = s[0] === 'Qty mismatch' && it ? `Item ${it.no} – ${it.desc}: BOQ shows ${it.qty} ${it.unit}, our take-off from the drawings${x.drg ? ' (' + x.drg + ')' : ''} gives ${s[3]} ${x.unit}. Please confirm the quantity to be quoted.`
+      : `${x.trade}: ${x.desc}${x.loc ? ' at ' + x.loc : ''} — ${tkQty(x)} ${x.unit} as per drawing ${x.drg || ''}, not found in the BOQ. Please confirm whether it is in our scope.`;
+    qModal(q, it ? it.no : x.trade + ' – ' + x.desc.slice(0, 30), txt);
+  },
+});
 
 /* ================= installable app (PWA) + mobile app shell; desktop layout unchanged ================= */
 let PWA_PROMPT = null;
