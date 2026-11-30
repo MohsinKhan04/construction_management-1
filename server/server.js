@@ -10,7 +10,11 @@ const ROOT = path.resolve(process.env.STATIC_DIR || path.join(__dirname, '..'));
 const SESSION_HOURS = Math.min(72, Math.max(1, +(process.env.SESSION_HOURS || 12)));
 const TRUST_PROXY = process.env.TRUST_PROXY === '1' || !!process.env.RAILWAY_ENVIRONMENT;
 const MAX_BODY = 30 * 1024 * 1024, MAX_AUTH_BODY = 16 * 1024;
-const LOCK_FAILS = 5, LOCK_MIN = 15, IP_FAILS = 30;
+/* Wrong passwords: by default there is no waiting time — a user can try again at once (LOCK_MINUTES=0).
+   Set LOCK_MINUTES (e.g. 15) on Railway to lock a user after LOCK_FAILS wrong passwords.
+   IP_FAILS stops automated password guessing from one network; a person typing never reaches it. */
+const envInt = (k, d, lo, hi) => { const v = parseInt(process.env[k], 10); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+const LOCK_FAILS = envInt('LOCK_FAILS', 5, 1, 100), LOCK_MIN = envInt('LOCK_MINUTES', 0, 0, 1440), IP_FAILS = envInt('IP_FAILS', 200, 10, 100000);
 const ADMIN_ONLY = new Set(['roleAcc', 'doa']);
 const FORBIDDEN = new Set(['users', 'sessions', '__proto__', 'constructor', 'prototype']);
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_]{0,48}$/;
@@ -63,11 +67,15 @@ R['GET /api/health'] = async (req, res) => { await db.query('SELECT 1 AS ok'); s
 R['POST /api/login'] = async (req, res) => {
   const b = await readBody(req, MAX_AUTH_BODY); const login = str(b.login, 80).trim().toLowerCase(); const pw = str(b.password, 200); const ip = ipOf(req);
   if (!login || !pw) return fail(res, 400, 'Enter the user ID and password.');
-  if (await ipBlocked(ip)) { await authLog(req, login, null, 'login-ip-blocked', false); return fail(res, 429, 'Too many failed sign-ins from this network. Try again in 15 minutes.'); }
+  if (await ipBlocked(ip)) { await authLog(req, login, null, 'login-ip-blocked', false); return fail(res, 429, 'Too many failed sign-ins from this network in a short time. Try again in a few minutes.'); }
   const r = await db.query(`SELECT ${USER_COLS}, pw_hash, failed, (locked_until > now()) AS locked FROM users WHERE lower(login) = $1 OR lower(coalesce(email, '')) = $1 LIMIT 1`, [login]); const u = r[0];
   const ok = await checkPw(pw, u ? u.pw_hash : DUMMY_HASH);
-  if (u && u.locked) { await authLog(req, login, u.id, 'login-locked', false); return fail(res, 423, `This user is locked after ${LOCK_FAILS} wrong passwords. Try again in ${LOCK_MIN} minutes or ask the administrator.`); }
-  if (!u || !ok || !u.active) { await ipFail(ip); if (u) await db.query(`UPDATE users SET failed = CASE WHEN failed + 1 >= $2 THEN 0 ELSE failed + 1 END, locked_until = CASE WHEN failed + 1 >= $2 THEN now() + make_interval(mins => $3::int) ELSE locked_until END WHERE id = $1 RETURNING id`, [u.id, LOCK_FAILS, LOCK_MIN]); await authLog(req, login, u && u.id, u && !u.active ? 'login-inactive' : 'login-failed', false); return fail(res, 401, 'The user ID or password is not correct.'); }
+  if (u && u.locked && LOCK_MIN > 0) { await authLog(req, login, u.id, 'login-locked', false); return fail(res, 423, `This user is locked after ${LOCK_FAILS} wrong passwords. Try again in ${LOCK_MIN} minutes or ask the administrator.`); }
+  if (!u || !ok || !u.active) { await ipFail(ip); let lockedNow = false;
+    if (u) { const lockOn = LOCK_MIN > 0; const q = await db.query(`UPDATE users SET failed = CASE WHEN $4::boolean AND failed + 1 >= $2 THEN 0 ELSE failed + 1 END, locked_until = CASE WHEN $4::boolean AND failed + 1 >= $2 THEN now() + make_interval(mins => $3::int) ELSE NULL END WHERE id = $1 RETURNING (locked_until IS NOT NULL) AS locked`, [u.id, LOCK_FAILS, LOCK_MIN, lockOn ? 'true' : 'false']); lockedNow = !!(q[0] && q[0].locked) && u.active && !ok; }
+    await authLog(req, login, u && u.id, u && !u.active ? 'login-inactive' : lockedNow ? 'login-failed-locked' : 'login-failed', false);
+    if (lockedNow) return fail(res, 423, `That was the ${LOCK_FAILS}th wrong password. This user is locked for ${LOCK_MIN} minutes, or ask the administrator to reset the password.`);
+    return fail(res, 401, 'The user ID or password is not correct.'); }
   await db.query('UPDATE users SET failed = 0, locked_until = NULL, last_login = now() WHERE id = $1 RETURNING id', [u.id]);
   const ck = await newSession(req, res, u); await authLog(req, login, u.id, 'login', true);
   send(res, 200, { user: pubUser(u), mustChange: !!u.must_change, admin: await isAdmin(u) }, { 'Set-Cookie': ck });

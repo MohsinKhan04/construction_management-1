@@ -71,13 +71,14 @@ test('admin creates, edits, resets a user; deactivated user is signed out', asyn
   r = await call(A, 'PUT', '/api/users/' + id, { active: false }); assert.strictEqual(r.b.user.active, false);
   r = await call(X, 'GET', '/api/me'); assert.strictEqual(r.s, 401, 'session removed');
   r = await call(X, 'POST', '/api/login', { login: 'qe1', password: t }); assert.strictEqual(r.s, 401, 'inactive user cannot sign in');
-  r = await call(A, 'POST', '/api/users/U6/reset', {}); assert.strictEqual(r.s, 200); assert.ok(r.b.tempPassword);
+  r = await call(A, 'POST', '/api/users/U6/reset', {}); assert.strictEqual(r.s, 200); assert.ok(r.b.tempPassword); temp.se2 = r.b.tempPassword;
   r = await call(S, 'GET', '/api/me'); assert.strictEqual(r.s, 401, 'reset ends the old sessions');
   r = await call(A, 'GET', '/api/users'); assert.ok(!r.t.includes('scrypt') && !r.t.includes('pw_hash') && !r.t.includes('salt'));
 });
-test('brute force: user locks after 5 wrong passwords', async () => {
-  const J = jar(); for (let i = 0; i < 5; i++) await call(J, 'POST', '/api/login', { login: 'akulkarni', password: 'Wrong' + i + 'xx' });
-  const r = await call(J, 'POST', '/api/login', { login: 'akulkarni', password: 'SiteWork2026' }); assert.strictEqual(r.s, 423);
+test('wrong passwords: no waiting time by default (LOCK_MINUTES=0), right password works at once', async () => {
+  const J = jar(); for (let i = 0; i < 7; i++) { const w = await call(J, 'POST', '/api/login', { login: 'akulkarni', password: 'Wrong' + i + 'xx' }); assert.strictEqual(w.s, 401); }
+  const r = await call(J, 'POST', '/api/login', { login: 'akulkarni', password: temp.se2 }); assert.strictEqual(r.s, 200, 'not locked');
+  const lg = await call(A, 'GET', '/api/logs?kind=auth&limit=20'); assert.ok(lg.b.rows.filter(x => x.event === 'login-failed' && x.login === 'akulkarni').length >= 7, 'every wrong password is logged');
 });
 test('SQL injection in login and logs is harmless', async () => {
   let r = await call(jar(), 'POST', '/api/login', { login: "admin' OR '1'='1", password: "x' OR '1'='1" }); assert.strictEqual(r.s, 401);
