@@ -1,0 +1,86 @@
+# Shared database: Neon + Railway
+
+The app now has its own server (`server/`). Railway runs the server; Neon holds the database.
+
+```
+ Phones / laptops ──https──▶ Railway: node server/server.js ──TLS──▶ Neon PostgreSQL
+   (index.html)               serves the app + /api                 all data, users, logs
+```
+
+When the app is opened from the Railway address, it signs in on the server, loads everything from the database and saves every change back within a second. Opened any other way (the Claude artifact, a file on your computer), it keeps working on that browser only, exactly as before.
+
+## 1. Create the database on Neon
+
+1. Sign in at neon.tech and choose **New project**. Pick the region closest to your Railway region, for example AWS Asia Pacific (Mumbai or Singapore).
+2. Open **Connect**. Copy the connection string. It looks like `postgresql://neondb_owner:…@ep-…-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require`.
+3. You do not need to create any tables. The server creates them the first time it starts (`server/schema.sql`).
+
+## 2. Point Railway at it
+
+1. Push this repository to GitHub (main branch). Railway sees `package.json` and runs `npm install`, then `npm start`.
+2. In Railway, open the service and go to **Variables**. Add:
+   - `DATABASE_URL`: the Neon connection string from step 1.
+   - `ADMIN_INITIAL_PASSWORD`: a first password for the administrator. It needs 8 or more characters with a letter and a number, and must not contain "admin". It is used only once, while the database has no users.
+3. Redeploy. In **Deploy logs** you should see `First administrator created …` and `Project Management server on port …`.
+4. Under **Settings → Networking**, make sure the service has a public domain. Railway gives HTTPS automatically.
+
+## 3. First sign-in and loading the data
+
+1. Open the Railway address. Sign in with user ID `admin` and the `ADMIN_INITIAL_PASSWORD`.
+2. You are asked to choose a new password. From now on only the hash of it is stored.
+3. The database is empty, so you see **Load the first data**. Choose one:
+   - **Upload the data in this browser**: use this if you have already been working in the app on this device.
+   - **Start from the demo data**: use this for a fresh start.
+4. A list of every user with a temporary password is shown once. Download it (CSV), give each person their own user ID and password, then delete the file. Each person must set their own password at first sign-in.
+
+Have data on another device? On that device, go to **Settings → Data for the shared database → Export all data (JSON)**. Then, on the device you will sign in from, use **Import data…** before step 3.
+
+## 4. Running from now on
+
+- **Saving:** every change is saved to Neon about a second after it is made. The top bar shows *Saving… / Saved / Offline — will retry*. If the connection drops, changes stay on the device and are sent when it comes back.
+- **Other people's changes:** these appear within 20 seconds, or straight away when you return to the tab. Two people editing different records of the same list (two DPRs, two indents) never overwrite each other. The server merges them record by record.
+- **Users:** the administrator adds and edits users in **Masters → Users**. A new user or **Reset password** shows a temporary password once. Resetting signs that person out everywhere. Deactivating a user signs them out at once.
+- **Logs:** go to **Settings → Server logs**. *Sign-ins* covers every sign-in, failed sign-in and lock-out. *Data changes* records who changed which list, when and from which IP. *Activity* is the app's activity log, stamped with the real signed-in user.
+
+## How passwords and data are protected
+
+| What | How |
+|---|---|
+| Passwords | Hashed on the server with scrypt and a random salt per user. The plain password is never stored, and the hash never leaves the server; no API response contains it. |
+| Sessions | A random 256-bit token in an HttpOnly, SameSite=Strict, Secure cookie. Scripts on the page cannot read it. The database keeps only its SHA-256. Sign-ins expire after 12 hours. |
+| Guessing passwords | 5 wrong passwords lock that user for 15 minutes. 30 failures from one IP block that IP for 15 minutes. |
+| Forged requests from other sites | Every change must carry the app's own header, a matching Origin and a JSON body. Cookies are SameSite=Strict. |
+| SQL injection | Every query uses parameters. Tested with injected user IDs and query strings. |
+| Who may do what | Sign-in is required for all data. Users, role access (`roleAcc`) and approval limits (`doa`) can be changed only by the MD or a user with the Masters module. A user cannot change their own role or switch to another role. |
+| Files on the server | Only the app files are served (`index.html`, `sw.js`, manifest, icons). `server/`, `.env` and everything else return 404. |
+| Database connection | TLS with certificate checking (Neon requires it). |
+| Browser headers | Content-Security-Policy, X-Frame-Options DENY, nosniff, HSTS on HTTPS, and a strict referrer policy. |
+
+Per-module screens (who can open DPRs, bills and so on) are still controlled by the app, as before. The server enforces sign-in and administrator-only data, and records who made every change, so nothing can be changed anonymously.
+
+## Testing it yourself
+
+The tests need a new, empty PostgreSQL database, either a Neon branch or a local one:
+
+```
+npm install
+DATABASE_URL="postgresql://…/empty_test_db?sslmode=require" npm test
+```
+
+The test run covers 23 checks. They include sign-in, forced password change, lock-out, CSRF, SQL injection, path traversal, oversized uploads, two users saving at once and incremental sync. Do not run the tests against your live database: they create test users.
+
+## Run on your own computer (VS Code)
+
+```
+npm install
+cp .env.example .env              # then fill in DATABASE_URL and ADMIN_INITIAL_PASSWORD
+node --env-file=.env server/server.js
+```
+
+Open http://localhost:3000 (`--env-file` needs Node 20 or newer). After changing anything in `src/`, rebuild with `npm run build` (needs Python 3).
+
+## Backups
+
+Neon keeps point-in-time history: **Branches → Restore** lets you go back to any moment in the retention window. For your own copy, an admin can use **Settings → Export all data (JSON)** at any time.
+
+File attachments (drawings, PDFs) are still kept in each browser. Only their register is in the database. Moving the files themselves to cloud storage is the next step if you need them shared.

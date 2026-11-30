@@ -1,0 +1,96 @@
+'use strict';
+/* End-to-end API and security tests against a real PostgreSQL.
+   Use a NEW, EMPTY database (it creates the first admin): PM_DB_DRIVER=psql DATABASE_URL=postgres://…/empty_test_db node --test test/*.test.js */
+const test = require('node:test'); const assert = require('node:assert'); const { spawn } = require('child_process'); const path = require('path');
+const PORT = 3900 + Math.floor(Math.random() * 90); const BASE = `http://127.0.0.1:${PORT}`; let srv, log = '';
+const jar = () => ({ c: '' });
+async function call(j, method, p, body, extra = {}) { const h = Object.assign({ 'Content-Type': 'application/json', 'X-PM': '1' }, extra); if (j && j.c) h.Cookie = j.c; const r = await fetch(BASE + p, { method, headers: h, body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)) }); const sc = r.headers.get('set-cookie'); if (j && sc) j.c = sc.split(';')[0]; const t = await r.text(); let b; try { b = JSON.parse(t); } catch (x) { b = t; } return { s: r.status, b, h: r.headers, t }; }
+test.before(async () => {
+  srv = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), ADMIN_INITIAL_PASSWORD: 'FirstBoss2026', STATIC_DIR: process.env.STATIC_DIR || path.join(__dirname, '..') }) });
+  srv.stdout.on('data', d => log += d); srv.stderr.on('data', d => log += d);
+  for (let i = 0; i < 60; i++) { try { const r = await fetch(BASE + '/api/health'); if (r.ok) return; } catch (x) { /* starting */ } await new Promise(r => setTimeout(r, 250)); }
+  throw new Error('server did not start: ' + log);
+});
+test.after(() => { srv.kill(); });
+const A = jar(), S = jar(), X = jar();
+let temp = {};
+test('health', async () => { const r = await call(null, 'GET', '/api/health'); assert.strictEqual(r.s, 200); assert.strictEqual(r.h.get('x-frame-options'), 'DENY'); assert.ok(r.h.get('content-security-policy').includes("frame-ancestors 'none'")); });
+test('not signed in → 401 on data', async () => { for (const [m, p] of [['GET', '/api/state'], ['GET', '/api/me'], ['POST', '/api/sync'], ['GET', '/api/users'], ['GET', '/api/logs?kind=auth']]) { const r = await call(null, m, p, m === 'POST' ? {} : undefined); assert.ok([401, 403].includes(r.s), m + ' ' + p + ' ' + r.s); } });
+test('wrong password, then admin first sign-in must change password', async () => {
+  let r = await call(A, 'POST', '/api/login', { login: 'admin', password: 'nope1234' }); assert.strictEqual(r.s, 401); assert.ok(!A.c);
+  r = await call(A, 'POST', '/api/login', { login: 'ADMIN', password: 'FirstBoss2026' }); assert.strictEqual(r.s, 200); assert.strictEqual(r.b.mustChange, true); assert.ok(/HttpOnly/.test(r.h.get('set-cookie')) && /SameSite=Strict/.test(r.h.get('set-cookie')));
+  assert.ok(!JSON.stringify(r.b).includes('scrypt'), 'hash must not leak');
+  r = await call(A, 'GET', '/api/state'); assert.strictEqual(r.s, 403, 'data blocked until password changed');
+  r = await call(A, 'POST', '/api/password', { current: 'FirstBoss2026', next: 'short' }); assert.strictEqual(r.s, 400);
+  r = await call(A, 'POST', '/api/password', { current: 'FirstBoss2026', next: 'myadmin2026' }); assert.strictEqual(r.s, 400, 'password containing the user ID is refused');
+  r = await call(A, 'POST', '/api/password', { current: 'FirstBoss2026', next: 'Strong#Pass2026' }); assert.strictEqual(r.s, 200);
+  r = await call(A, 'GET', '/api/me'); assert.strictEqual(r.s, 200); assert.strictEqual(r.b.mustChange, false); assert.strictEqual(r.b.admin, true);
+});
+test('CSRF: writes need the app header and same origin', async () => {
+  let r = await call(A, 'POST', '/api/sync', { patches: {} }, { 'X-PM': '' }); assert.strictEqual(r.s, 403);
+  r = await call(A, 'POST', '/api/sync', { patches: {} }, { Origin: 'https://evil.example' }); assert.strictEqual(r.s, 403);
+  r = await call(A, 'POST', '/api/sync', 'patches=1', { 'Content-Type': 'application/x-www-form-urlencoded' }); assert.strictEqual(r.s, 415);
+});
+test('bootstrap loads data and creates users with temporary passwords', async () => {
+  let r = await call(A, 'GET', '/api/state'); assert.strictEqual(r.b.empty, true); assert.ok(Array.isArray(r.b.users));
+  const data = { projects: [{ id: 'P1', name: 'Hospital' }], dprs: [{ id: 'D1', pid: 'P1', qty: 5 }], audit: [{ t: '2026-11-16 09:00', who: 'Director', what: 'Start' }], wbs: { P1: { els: [1] } }, doa: { minMargin: 12 }, roleAcc: { 'Site Engineer': ['diary'], 'MD': ['masters'] }, v: 9, users: [{ id: 'HACK' }] };
+  r = await call(A, 'POST', '/api/bootstrap', { data, users: [{ id: 'U6', login: 'akulkarni', name: 'A. Kulkarni', role: 'Site Engineer', ents: ['EPC'], scope: 'proj', pids: ['P1'] }, { id: 'U1', login: 'admin', name: 'dup', role: 'MD' }, { id: 'U9', login: "x'; DROP TABLE users;--", name: 'Inj', role: 'Accounts' }] });
+  assert.strictEqual(r.s, 200, JSON.stringify(r.b)); assert.ok(r.b.created.find(c => c.login === 'akulkarni')); temp.se = r.b.created.find(c => c.login === 'akulkarni').tempPassword;
+  assert.ok(r.b.created.find(c => c.login === 'xdroptableusers--'), 'injection text is stripped to a safe user ID');
+  r = await call(A, 'POST', '/api/bootstrap', { data }); assert.strictEqual(r.s, 409, 'second bootstrap refused');
+  r = await call(A, 'GET', '/api/state'); assert.deepStrictEqual(r.b.data.projects, data.projects); assert.ok(!('users' in r.b.data), 'users never stored as a collection');
+  assert.ok(!r.t.includes('scrypt$'), 'no password hash in state');
+});
+test('site engineer: sign in, forced change, no admin access', async () => {
+  let r = await call(S, 'POST', '/api/login', { login: 'akulkarni', password: temp.se }); assert.strictEqual(r.s, 200); assert.strictEqual(r.b.mustChange, true);
+  r = await call(S, 'POST', '/api/password', { current: temp.se, next: 'SiteWork2026' }); assert.strictEqual(r.s, 200);
+  for (const [m, p, b] of [['GET', '/api/users'], ['POST', '/api/users', { login: 'evil', name: 'E', role: 'MD' }], ['PUT', '/api/users/U6', { role: 'MD' }], ['POST', '/api/users/U1/reset', {}], ['GET', '/api/logs?kind=auth']]) { r = await call(S, m, p, b); assert.strictEqual(r.s, 403, m + ' ' + p); }
+  r = await call(S, 'POST', '/api/sync', { patches: { roleAcc: { kind: 'key', set: { 'Site Engineer': ['*'] } } } }); assert.strictEqual(r.s, 403, 'admin-only collection');
+  r = await call(S, 'POST', '/api/sync', { patches: { users: { kind: 'val', val: [] } } }); assert.strictEqual(r.s, 400, 'users collection not writable');
+  r = await call(S, 'POST', '/api/sync', { patches: { 'x;drop': { kind: 'val', val: 1 } } }); assert.strictEqual(r.s, 400);
+});
+test('two users change the same list at the same time — nothing is lost', async () => {
+  const pa = { dprs: { kind: 'id', up: [{ r: { id: 'D2', pid: 'P1', qty: 1, by: 'admin' }, i: 0 }] } };
+  const pb = { dprs: { kind: 'id', up: [{ r: { id: 'D3', pid: 'P1', qty: 2, by: 'se' }, i: 1 }, { r: { id: 'D1', pid: 'P1', qty: 7 }, i: -1 }] }, audit: { kind: 'set', add: [{ t: '2026-11-16 10:00', who: 'A. Kulkarni (Site Engineer)', what: "DPR <script>alert(1)</script> submitted", pid: 'P1', type: 'DPR' }], front: true } };
+  const [ra, rb] = await Promise.all([call(A, 'POST', '/api/sync', { patches: pa }), call(S, 'POST', '/api/sync', { patches: pb })]); assert.strictEqual(ra.s, 200); assert.strictEqual(rb.s, 200);
+  const r = await call(A, 'GET', '/api/state'); const ids = r.b.data.dprs.map(d => d.id).sort(); assert.deepStrictEqual(ids, ['D1', 'D2', 'D3']); assert.strictEqual(r.b.data.dprs.find(d => d.id === 'D1').qty, 7);
+  assert.strictEqual(r.b.data.audit[0].who, 'A. Kulkarni (Site Engineer)');
+});
+test('incremental pull returns only changed collections', async () => {
+  const r1 = await call(A, 'GET', '/api/state'); const have = Object.assign({}, r1.b.versions, { __users: r1.b.usersVer });
+  const r2 = await call(A, 'GET', '/api/state?have=' + encodeURIComponent(JSON.stringify(have))); assert.deepStrictEqual(Object.keys(r2.b.data), []); assert.ok(!r2.b.users);
+  await call(S, 'POST', '/api/sync', { patches: { ncrs: { kind: 'id', up: [{ r: { id: 'N1' }, i: 0 }] } } });
+  const r3 = await call(A, 'GET', '/api/state?have=' + encodeURIComponent(JSON.stringify(have))); assert.deepStrictEqual(Object.keys(r3.b.data), ['ncrs']);
+});
+test('admin creates, edits, resets a user; deactivated user is signed out', async () => {
+  let r = await call(A, 'POST', '/api/users', { login: 'qe1', name: 'Q. Engineer', role: 'Quality Engineer', ents: ['EPC'] }); assert.strictEqual(r.s, 200); const t = r.b.tempPassword; const id = r.b.user.id; assert.ok(/^Pm#/.test(t));
+  r = await call(A, 'POST', '/api/users', { login: 'QE1', name: 'Dup', role: 'Accounts' }); assert.strictEqual(r.s, 409, 'duplicate user ID (case-insensitive)');
+  r = await call(X, 'POST', '/api/login', { login: 'qe1', password: t }); assert.strictEqual(r.s, 200);
+  r = await call(A, 'PUT', '/api/users/' + id, { mods: ['dashboard', 'quality'] }); assert.deepStrictEqual(r.b.user.mods, ['dashboard', 'quality']);
+  r = await call(A, 'PUT', '/api/users/U1', { role: 'Accounts' }); assert.strictEqual(r.s, 400, 'admin cannot demote self');
+  r = await call(A, 'PUT', '/api/users/' + id, { active: false }); assert.strictEqual(r.b.user.active, false);
+  r = await call(X, 'GET', '/api/me'); assert.strictEqual(r.s, 401, 'session removed');
+  r = await call(X, 'POST', '/api/login', { login: 'qe1', password: t }); assert.strictEqual(r.s, 401, 'inactive user cannot sign in');
+  r = await call(A, 'POST', '/api/users/U6/reset', {}); assert.strictEqual(r.s, 200); assert.ok(r.b.tempPassword);
+  r = await call(S, 'GET', '/api/me'); assert.strictEqual(r.s, 401, 'reset ends the old sessions');
+  r = await call(A, 'GET', '/api/users'); assert.ok(!r.t.includes('scrypt') && !r.t.includes('pw_hash') && !r.t.includes('salt'));
+});
+test('brute force: user locks after 5 wrong passwords', async () => {
+  const J = jar(); for (let i = 0; i < 5; i++) await call(J, 'POST', '/api/login', { login: 'akulkarni', password: 'Wrong' + i + 'xx' });
+  const r = await call(J, 'POST', '/api/login', { login: 'akulkarni', password: 'SiteWork2026' }); assert.strictEqual(r.s, 423);
+});
+test('SQL injection in login and logs is harmless', async () => {
+  let r = await call(jar(), 'POST', '/api/login', { login: "admin' OR '1'='1", password: "x' OR '1'='1" }); assert.strictEqual(r.s, 401);
+  r = await call(A, 'GET', "/api/logs?kind=auth&limit=5;DROP%20TABLE%20users"); assert.strictEqual(r.s, 200); r = await call(A, 'GET', '/api/users'); assert.ok(r.b.users.length >= 3);
+});
+test('logs record sign-ins, changes and activity', async () => {
+  const a = await call(A, 'GET', '/api/logs?kind=auth'); assert.ok(a.b.rows.some(x => x.event === 'login-failed') && a.b.rows.some(x => x.event === 'password-changed'));
+  const c = await call(A, 'GET', '/api/logs?kind=change'); assert.ok(c.b.rows.some(x => x.collection === 'dprs' && x.ref === 'D3'));
+  const v = await call(A, 'GET', '/api/logs?kind=activity'); assert.ok(v.b.rows.some(x => /DPR/.test(x.what)));
+});
+test('static files: app served, source and secrets are not', async () => {
+  for (const p of ['/server/server.js', '/src/app.js', '/.env', '/../package.json', '/%2e%2e/server/db.js', '/DATA_MODEL.md', '/.git/config']) { const r = await call(null, 'GET', p); assert.strictEqual(r.s, 404, p); }
+  const r = await call(null, 'GET', '/'); assert.strictEqual(r.s, 200); assert.ok(/text\/html/.test(r.h.get('content-type')));
+});
+test('oversized request is rejected', async () => { const r = await call(A, 'POST', '/api/login', { login: 'a'.repeat(20000), password: 'x' }); assert.strictEqual(r.s, 413); });
+test('logout ends the session', async () => { let r = await call(A, 'POST', '/api/logout', {}); assert.strictEqual(r.s, 200); r = await call(A, 'GET', '/api/me'); assert.strictEqual(r.s, 401); });

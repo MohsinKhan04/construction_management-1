@@ -714,6 +714,7 @@ body.erp #gsq{width:250px}body.erp .chain .lnk{text-decoration:none;font-size:in
 .nuout{margin-left:auto}
 .isswarn{color:var(--warn);font-size:11px;margin-top:2px;white-space:nowrap}
 </style>
+<style>.syncst{font-size:12px;color:var(--muted);margin-right:8px;white-space:nowrap}.syncst.saving{color:var(--warn,#b26a00)}.syncst.offline,.syncst.error{color:var(--bad)}.syncst.saved::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--good,#2e7d32);margin-right:5px;vertical-align:1px}</style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
 <script>
@@ -5995,6 +5996,196 @@ function raToClientBills() { (S.raBills || []).filter(b => /Certified|Paid/.test
 
 /* ---------- Vardan: units are released for sale once the project passes the RERA / launch gate ---------- */
 (() => { const ps = window.projSync; window.projSync = only => { if (S.units) Object.entries(S.units).forEach(([pid, U]) => { const p = P(pid); if (p && p.stage >= 6) { const n = U.filter(u => u.status === 'Not released').length; if (n) { U.forEach(u => { if (u.status === 'Not released') u.status = 'Available'; }); log(`${p.short}: ${n} units released for sale (launch gate passed)`, pid, 'Sales'); } } }); return ps(only); }; })();
+
+const PMM = (() => {
+
+/* Record-level merge shared by the server and the app (the app embeds the same code).
+   A patch describes what one user changed in one collection since their last sync, so
+   changes from different users to different records never overwrite each other. */
+function canon(x) {
+  if (Array.isArray(x)) return '[' + x.map(canon).join(',') + ']';
+  if (x && typeof x === 'object') return '{' + Object.keys(x).sort().map(k => JSON.stringify(k) + ':' + canon(x[k])).join(',') + '}';
+  return JSON.stringify(x === undefined ? null : x);
+}
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+function kindOf(v) {
+  if (Array.isArray(v)) return v.length && v.every(x => isObj(x) && x.id !== undefined && x.id !== null) ? 'id' : 'set';
+  if (isObj(v)) return 'key';
+  return 'val';
+}
+function diff(base, cur) {
+  const k = kindOf(cur);
+  if (k === 'id' && (base === undefined || (Array.isArray(base) && (!base.length || kindOf(base) === 'id')))) {
+    const bm = new Map((base || []).map(x => [String(x.id), canon(x)]));
+    const up = [], seen = new Set();
+    cur.forEach((x, i) => { const id = String(x.id); seen.add(id); if (bm.get(id) !== canon(x)) up.push({ r: x, i: bm.has(id) ? -1 : i }); });
+    const rm = [...bm.keys()].filter(id => !seen.has(id));
+    return up.length || rm.length ? { kind: 'id', up, rm } : null;
+  }
+  if (Array.isArray(cur) && (base === undefined || Array.isArray(base))) {
+    const cnt = new Map(); (base || []).forEach(x => { const c = canon(x); cnt.set(c, (cnt.get(c) || 0) + 1); });
+    const add = [], addIdx = [];
+    cur.forEach((x, i) => { const c = canon(x); const n = cnt.get(c) || 0; if (n > 0) cnt.set(c, n - 1); else { add.push(x); addIdx.push(i); } });
+    const rm = []; cnt.forEach((n, c) => { for (let j = 0; j < n; j++) rm.push(c); });
+    const front = addIdx.length > 0 && addIdx.every((v, j) => v === j);
+    return add.length || rm.length ? { kind: 'set', add, rm, front } : null;
+  }
+  if (k === 'key' && (base === undefined || isObj(base))) {
+    const set = {}, del = []; const b = base || {};
+    Object.keys(cur).forEach(key => { if (!(key in b) || canon(b[key]) !== canon(cur[key])) set[key] = cur[key]; });
+    Object.keys(b).forEach(key => { if (!(key in cur)) del.push(key); });
+    return Object.keys(set).length || del.length ? { kind: 'key', set, del } : null;
+  }
+  return canon(base) === canon(cur) ? null : { kind: 'val', val: cur };
+}
+function applyPatch(cur, p) {
+  switch (p.kind) {
+    case 'val': return p.val === undefined ? null : p.val;
+    case 'id': {
+      const rm = new Set((p.rm || []).map(String));
+      const arr = (Array.isArray(cur) ? cur : []).filter(x => !(isObj(x) && x.id != null && rm.has(String(x.id))));
+      const pos = new Map(); arr.forEach((x, i) => { if (isObj(x) && x.id != null) pos.set(String(x.id), i); });
+      const front = [], back = [];
+      (p.up || []).forEach(u => { if (!u || !isObj(u.r) || u.r.id == null) return; const k = String(u.r.id); if (pos.has(k)) arr[pos.get(k)] = u.r; else { (u.i === 0 ? front : back).push(u.r); pos.set(k, -1); } });
+      return front.concat(arr, back);
+    }
+    case 'set': {
+      const arr = (Array.isArray(cur) ? cur : []).slice();
+      (p.rm || []).forEach(c => { const i = arr.findIndex(x => canon(x) === c); if (i >= 0) arr.splice(i, 1); });
+      const add = Array.isArray(p.add) ? p.add : [];
+      return p.front ? add.concat(arr) : arr.concat(add);
+    }
+    case 'key': {
+      const o = isObj(cur) ? Object.assign({}, cur) : {};
+      Object.entries(p.set || {}).forEach(([k, v]) => { if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') o[k] = v; });
+      (p.del || []).forEach(k => { delete o[k]; });
+      return o;
+    }
+    default: throw new Error('bad patch kind');
+  }
+}
+
+
+return { canon, kindOf, diff, applyPatch };
+})();
+/* ================= Shared database: sign-in on the server, load from the database, push every change =================
+   Used automatically when the app is served by server/server.js (it answers /api/health).
+   Opened any other way (Claude preview, a plain file), the app keeps working on this browser only. */
+const SYNC = { mode: 'checking', me: null, admin: false, ready: false, empty: false, base: {}, last: {}, ver: {}, usersVer: '', usersBase: {}, busy: false, timer: null, pullT: null, status: '', fails: 0, boot: null, curPw: '' };
+const UI_KEYS = new Set(['role', 'ent', 'pf', 'uid', 'navG', 'sopEnt', 'sopQ', 'rb', 'billP', 'billFrom', 'atDate', 'lgFrom', 'lgTo', 'lgLed', 'vType', 'vQ', 'fileCat', 'fileQ', 'enqQ', 'enqF']);
+const syncable = k => k !== 'users' && !UI_KEYS.has(k) && !/Tab2?$/.test(k) && /^[A-Za-z][A-Za-z0-9_]{0,48}$/.test(k);
+const cloneJ = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
+async function api(path, body, method) {
+  const r = await fetch('/api' + path, { method: method || (body !== undefined ? 'POST' : 'GET'), credentials: 'same-origin', cache: 'no-store', headers: body !== undefined ? { 'Content-Type': 'application/json', 'X-PM': '1' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await r.json(); } catch (x) { j = null; }
+  if (!r.ok) { const er = new Error((j && j.error) || ('Server error ' + r.status)); er.status = r.status; throw er; } return j;
+}
+/* ---------- detect the server ---------- */
+(async () => {
+  if (!/^https?:$/.test(location.protocol) || /claude|anthropic/.test(location.hostname)) { SYNC.mode = 'local'; return; }
+  try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 5000); const r = await fetch('/api/health', { signal: c.signal, cache: 'no-store' }); clearTimeout(t); const j = r.ok ? await r.json() : null; SYNC.mode = j && j.app === 'project-management' ? 'server' : 'local'; } catch (x) { SYNC.mode = 'local'; }
+  if (SYNC.mode === 'server') { try { const me = await api('/me'); await signedInServer(me); } catch (x) { SYNC.me = null; } }
+  render();
+})();
+const srvUser = u => ({ id: u.id, login: u.login, name: u.name, email: u.email, phone: u.phone, role: u.role, ents: u.ents || [], scope: u.scope || 'all', locs: u.locs || [], pids: u.pids || [], mods: u.mods || null, active: u.active, mustChange: u.mustChange, lastLogin: u.lastLogin ? u.lastLogin.slice(0, 16).replace('T', ' ') : '', srv: 1 });
+const USER_KEYS = ['name', 'email', 'phone', 'role', 'ents', 'scope', 'locs', 'pids', 'mods', 'active'];
+const userSig = u => PMM.canon(USER_KEYS.map(k => u[k] === undefined ? null : u[k]));
+function setUsers(list) { S.users = list.map(srvUser); SYNC.usersBase = {}; S.users.forEach(u => { SYNC.usersBase[u.id] = userSig(u); }); S.users.forEach(u => { if (u.role && u.name) PEOPLE[u.role] = PEOPLE[u.role] || u.name; }); }
+async function signedInServer(me) {
+  SYNC.me = me.user; SYNC.admin = !!me.admin; if (me.mustChange) { S.users = [srvUser(me.user)]; AUTH.step = 'change'; AUTH.pend = me.user.id; return; }
+  AUTH.step = 'login'; AUTH.mem = { uid: me.user.id, at: Date.now() }; await loadState(true);
+}
+async function loadState(full) {
+  const st = await api('/state'); SYNC.empty = st.empty; SYNC.ver = st.versions || {}; SYNC.usersVer = st.usersVer || '';
+  if (st.empty) { if (st.users) setUsers(st.users); SYNC.ready = false; return; }
+  const keep = {}; ['ent', 'pf', 'navG', 'sopEnt'].forEach(k => { if (S && S[k] !== undefined) keep[k] = S[k]; });
+  S = Object.assign({}, keep, st.data); if (st.users) setUsers(st.users);
+  SYNC.base = {}; SYNC.last = {}; Object.keys(st.data).forEach(k => { SYNC.base[k] = cloneJ(st.data[k]); SYNC.last[k] = JSON.stringify(st.data[k]); });
+  const me = S.users.find(u => u.id === SYNC.me.id) || srvUser(SYNC.me); S.uid = me.id; S.role = me.role; PEOPLE[me.role] = me.name; if (!S.ent || !(me.ents || []).includes(S.ent)) S.ent = (me.ents || []).length === 1 ? me.ents[0] : null;
+  SYNC.ready = true; saveLocal(); startPull();
+}
+/* ---------- screens while signing in ---------- */
+const syncScreen = (title, body) => `<div class="login"><div class="lcard"><div class="lbrand"><div class="mark">PM</div><div><b>Project Management</b><small>Matri Globe Turnkey · Vardan Buildcon</small></div></div><h1>${title}</h1>${body}</div></div>`;
+function bootHtml() {
+  if (SYNC.boot && SYNC.boot.created) return syncScreen('Database ready', `<p class="sm">The data is now in the shared database. These users were created with temporary passwords — give each person their own; they must change it at first sign-in. <b>This list is shown only once.</b></p><div class="tbl"><table><thead><tr><th>User ID</th><th>Name</th><th>Role</th><th>Temporary password</th></tr></thead><tbody>${SYNC.boot.created.map(c => `<tr><td><code>${e(c.login)}</code></td><td>${e(c.name)}</td><td class="sm">${e(c.role)}</td><td><code>${e(c.tempPassword)}</code></td></tr>`).join('')}</tbody></table></div><button class="btn" data-act="syncBootCsv">Download list (CSV)</button><button class="btn pri lbtn" data-act="syncBootDone">Open the app</button>`);
+  if (!SYNC.admin) return syncScreen('The database is empty', `<p class="sm">The administrator has not loaded the company data yet. Ask the administrator (MD) to sign in first.</p><button class="btn lbtn" data-act="signOut">Sign out</button>`);
+  const n = (S.projects || []).length;
+  return syncScreen('Load the first data', `<p class="sm">The shared database is empty. Choose what to put in it — this is done once. Every user listed under Masters → Users gets a temporary password.</p>${SYNC.boot && SYNC.boot.err ? `<p class="lerr" role="alert">${e(SYNC.boot.err)}</p>` : ''}<button class="btn pri lbtn" data-act="syncBoot" data-v="local" ${SYNC.boot && SYNC.boot.busy ? 'disabled' : ''}>Upload the data in this browser (${n} projects)</button><button class="btn lbtn" data-act="syncBoot" data-v="demo" ${SYNC.boot && SYNC.boot.busy ? 'disabled' : ''}>Start from the demo data</button><button class="btn lbtn" data-act="signOut">Sign out</button>`);
+}
+const _gateLocal = window.authGate;
+window.authGate = () => {
+  if (SYNC.mode === 'local') return _gateLocal();
+  const lp = document.getElementById('acct'); const show = h => { lp.hidden = false; lp.innerHTML = h; document.getElementById('app').hidden = true; const f = document.getElementById('askfab'); if (f) f.hidden = true; return true; };
+  if (SYNC.mode === 'checking') return show(syncScreen('Connecting…', '<p class="sm muted">Connecting to the company server.</p>'));
+  if (!SYNC.me || AUTH.step === 'change') { const h = loginHtml().replace(/<details class="ldemo">[\s\S]*?<\/details>/, '').replace('Forgot your password? Ask the administrator (MD) to reset it in Masters → Users.', 'Forgot your password? Ask the administrator to reset it. Passwords are kept only as secure hashes on the server.'); show(h); setTimeout(() => { const f = document.getElementById(AUTH.step === 'change' ? 'np1' : (AUTH.lastId ? 'lpw' : 'lid')); if (f) f.focus(); }, 0); return true; }
+  if (SYNC.empty || (SYNC.boot && SYNC.boot.created)) return show(bootHtml());
+  if (!SYNC.ready) return show(syncScreen('Loading…', '<p class="sm muted">Loading company data.</p>'));
+  AUTH.mem = { uid: SYNC.me.id, at: Date.now() }; return _gateLocal(); // same role lock as before, with the user the server signed in
+};
+document.addEventListener('submit', async ev => {
+  if (SYNC.mode !== 'server') return; const id = ev.target.id; if (id !== 'loginform' && id !== 'pwform') return; ev.preventDefault(); ev.stopImmediatePropagation();
+  const btn = ev.target.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+  try {
+    if (id === 'loginform') { const login = document.getElementById('lid').value.trim(), pw = document.getElementById('lpw').value; AUTH.lastId = login; const me = await api('/login', { login, password: pw }); AUTH.err = ''; SYNC.curPw = me.mustChange ? pw : ''; await signedInServer(me); location.hash = '#dashboard'; }
+    else { const a = document.getElementById('np1').value, b = document.getElementById('np2').value; if (a !== b) throw new Error('The two passwords do not match.'); await api('/password', { current: SYNC.curPw, next: a }); SYNC.curPw = ''; AUTH.err = ''; const me = await api('/me'); await signedInServer(me); toast('Password saved'); }
+  } catch (x) { AUTH.err = x.message; } finally { if (btn) btn.disabled = false; }
+  render();
+}, true);
+/* ---------- push: what changed since the last sync, per record ---------- */
+function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (x) { /* storage full or blocked — the server copy is what counts */ } }
+save = (orig => function () { if (SYNC.mode === 'server') { saveLocal(); if (SYNC.ready) schedulePush(); return; } return orig.apply(this, arguments); })(save);
+function schedulePush(ms) { clearTimeout(SYNC.timer); SYNC.timer = setTimeout(push, ms == null ? 700 : ms); }
+function setStatus(s) { SYNC.status = s; const el = document.getElementById('syncst'); if (el) { el.textContent = { saving: 'Saving…', saved: 'Saved', offline: 'Offline — will retry', error: 'Not saved — retrying' }[s] || ''; el.className = 'syncst ' + s; } }
+async function push() {
+  if (!SYNC.ready || SYNC.busy) { if (SYNC.ready) schedulePush(1500); return; }
+  const patches = {}, sent = {};
+  Object.keys(S).filter(syncable).forEach(k => { const s = JSON.stringify(S[k]); if (s === SYNC.last[k]) return; const p = PMM.diff(SYNC.base[k], S[k]); if (!p) { SYNC.last[k] = s; return; } if (p.kind === 'val') p.base = SYNC.ver[k] || null; patches[k] = p; sent[k] = s; });
+  const userOps = []; (S.users || []).forEach(u => { if (!u || !u.id) return; const sig = userSig(u); if (!(u.id in SYNC.usersBase)) userOps.push(['new', u]); else if (SYNC.usersBase[u.id] !== sig) userOps.push(['upd', u]); });
+  if (!Object.keys(patches).length && !userOps.length) return;
+  SYNC.busy = true; setStatus('saving'); let changedByOthers = false;
+  try {
+    if (Object.keys(patches).length) { const r = await api('/sync', { patches });
+      Object.entries(r.results || {}).forEach(([k, res]) => { SYNC.ver[k] = res.version; SYNC.base[k] = cloneJ(res.data); const nowS = JSON.stringify(S[k]);
+        if (nowS === sent[k]) { const srvS = JSON.stringify(res.data); if (PMM.canon(res.data) !== PMM.canon(S[k])) { S[k] = cloneJ(res.data); changedByOthers = true; } SYNC.last[k] = res.conflict ? '' : srvS; if (res.conflict) S[k] = JSON.parse(sent[k]); } }); }
+    for (const [op, u] of userOps) { const body = {}; USER_KEYS.forEach(k => body[k] = u[k]); if (op === 'new') { body.login = u.login || String(u.name || 'user').toLowerCase().replace(/[^a-z]/g, '').slice(0, 14); body.id = u.id; const r = await api('/users', body); setUsersOne(r.user, u.id); modal('New user created', `<p>Give these to <b>${e(r.user.name)}</b>. The password is shown only now; it must be changed at first sign-in.</p><div class="kv2"><span>User ID</span><code>${e(r.user.login)}</code><span>Temporary password</span><code>${e(r.tempPassword)}</code></div>`, () => true, 'Done'); } else { const r = await api('/users/' + encodeURIComponent(u.id), body, 'PUT'); setUsersOne(r.user, u.id); } }
+    SYNC.fails = 0; setStatus('saved'); saveLocal(); if (changedByOthers && !document.querySelector('.scrim')) render();
+  } catch (x) { SYNC.fails++; if (x.status === 401) { SYNC.me = null; SYNC.ready = false; toast('Your session ended — sign in again; your changes are kept and will be saved.'); render(); } else { setStatus(x.status ? 'error' : 'offline'); if (x.status === 403 || x.status === 400) { toast('Not saved: ' + x.message); Object.keys(patches).forEach(k => { SYNC.last[k] = JSON.stringify(S[k]); }); userOps.forEach(([, u]) => { SYNC.usersBase[u.id] = userSig(u); }); } else schedulePush(Math.min(30000, 2000 * SYNC.fails)); } }
+  finally { SYNC.busy = false; }
+}
+function setUsersOne(su, oldId) { const i = S.users.findIndex(x => x.id === oldId); const nu = srvUser(su); if (i >= 0) S.users[i] = nu; else S.users.push(nu); delete SYNC.usersBase[oldId]; SYNC.usersBase[nu.id] = userSig(nu); }
+/* ---------- pull: other people's changes every 20 seconds ---------- */
+function startPull() { clearInterval(SYNC.pullT); SYNC.pullT = setInterval(pull, 20000); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SYNC.ready) pull(); });
+async function pull() {
+  if (!SYNC.ready || SYNC.busy || document.querySelector('.scrim')) return;
+  try { const have = Object.assign({}, SYNC.ver, { __users: SYNC.usersVer }); const st = await api('/state?have=' + encodeURIComponent(JSON.stringify(have))); let ch = false;
+    Object.entries(st.data || {}).forEach(([k, srv]) => { const local = JSON.stringify(S[k]); if (local === SYNC.last[k] || S[k] === undefined) { S[k] = cloneJ(srv); } else { const p = PMM.diff(SYNC.base[k], S[k]); S[k] = p ? PMM.applyPatch(cloneJ(srv), p) : cloneJ(srv); } SYNC.base[k] = cloneJ(srv); SYNC.last[k] = JSON.stringify(srv); SYNC.ver[k] = st.versions[k]; ch = true; });
+    if (st.users) { const keepMd = S.role; setUsers(st.users); ch = true; const me = S.users.find(u => u.id === SYNC.me.id); if (!me || !me.active) { SYNC.me = null; SYNC.ready = false; render(); return; } if (me.role !== 'MD') S.role = me.role; else S.role = keepMd; }
+    SYNC.usersVer = st.usersVer || SYNC.usersVer; Object.assign(SYNC.ver, st.versions || {});
+    if (ch) { saveLocal(); if (Object.keys(S).some(k => syncable(k) && JSON.stringify(S[k]) !== SYNC.last[k])) schedulePush(); if (!document.querySelector('.scrim') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) render(); }
+  } catch (x) { if (x.status === 401) { SYNC.me = null; SYNC.ready = false; render(); } else setStatus('offline'); }
+}
+window.addEventListener('beforeunload', ev => { if (SYNC.mode === 'server' && SYNC.ready && Object.keys(S).some(k => syncable(k) && JSON.stringify(S[k]) !== SYNC.last[k])) { push(); ev.preventDefault(); ev.returnValue = ''; } });
+/* local password logic is not used with the server */
+authInit = (orig => async () => SYNC.mode === 'server' ? false : orig())(authInit);
+/* ---------- actions ---------- */
+Object.assign(ACT15, {
+  syncBoot: async d => { if (SYNC.boot && SYNC.boot.busy) return; SYNC.boot = { busy: true }; render();
+    try { let src = S; if (d.v === 'demo') { const keep = S; S = seed(); seedAdmin(); src = S; S = keep; } if (!src.users) { seedAdmin(); src = S; } const data = {}; Object.keys(src).filter(syncable).forEach(k => data[k] = src[k]); const taken = new Set(['admin', SYNC.me.login].concat((src.users || []).map(u => u.login).filter(Boolean))); const users = (src.users || S.users || []).filter(u => u && u.name && u.role && u.id !== SYNC.me.id && u.login !== SYNC.me.login).map(u => { const o = { id: u.id, login: u.login || loginOf(u.name, taken) }; taken.add(o.login); USER_KEYS.forEach(k => o[k] = u[k]); return o; });
+      const r = await api('/bootstrap', { data, users }); SYNC.boot = { created: r.created }; await loadState(true); } catch (x) { SYNC.boot = { err: x.message }; }
+    render(); },
+  syncBootCsv: () => { const rows = [['User ID', 'Name', 'Role', 'Temporary password']].concat((SYNC.boot.created || []).map(c => [c.login, c.name, c.role, c.tempPassword])); saveFile('temporary_passwords.csv', new Blob([rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\r\n')], { type: 'text/csv' })); },
+  syncBootDone: () => { SYNC.boot = null; render(); },
+  srvLogs: async d => { try { const r = await api('/logs?kind=' + d.v + '&limit=200'); const cols = { auth: [['at', 'When'], ['login', 'User ID'], ['event', 'Event'], ['ok', 'OK'], ['ip', 'IP']], change: [['at', 'When'], ['user_name', 'User'], ['collection', 'Data'], ['op', 'Change'], ['ref', 'Record'], ['ip', 'IP']], activity: [['at', 'When'], ['who', 'Who'], ['what', 'What'], ['type', 'Type']] }[d.v];
+      drawer('Server log · ' + { auth: 'sign-ins', change: 'data changes', activity: 'activity' }[d.v], table(cols.map(([k, t]) => ({ t, f: x => k === 'at' ? `<span class="sm">${e(String(x.at).slice(0, 19))}</span>` : k === 'ok' ? (x.ok ? pill('Yes', 'good') : pill('No', 'bad')) : `<span class="sm">${e(x[k] == null ? '' : x[k])}</span>` })), r.rows)); } catch (x) { toast(x.message); } },
+});
+(() => { // sign out, password reset and the users screen go through the server
+  const so = ACT15.signOut; ACT15.signOut = async d => { if (SYNC.mode !== 'server') return so(d); try { await api('/logout', {}); } catch (x) { /* already signed out */ } SYNC.me = null; SYNC.ready = false; clearInterval(SYNC.pullT); try { localStorage.removeItem(KEY); } catch (x) { /* ignore */ } sessSet(null); AUTH.step = 'login'; closeOv(); render(); };
+  const pr = ACT15.pwReset; ACT15.pwReset = async d => { if (SYNC.mode !== 'server') return pr(d); try { const r = await api('/users/' + encodeURIComponent(d.id) + '/reset', {}); modal('Temporary password', `<p>Give these to the user. The password is shown only now; they must change it at first sign-in. Their open sessions were signed out.</p><div class="kv2"><span>User ID</span><code>${e(r.login)}</code><span>Temporary password</span><code>${e(r.tempPassword)}</code></div>`, () => true, 'Done'); } catch (x) { toast(x.message); } };
+})();
+/* status in the top bar + server logs in Settings */
+(() => { const ep = window.erpPost; window.erpPost = () => { if (ep) ep(); if (SYNC.mode !== 'server' || !SYNC.ready) return; const ctx = document.querySelector('#top .ctx'); if (ctx && !document.getElementById('syncst')) { ctx.insertAdjacentHTML('afterbegin', '<span id="syncst" class="syncst" role="status" aria-live="polite"></span>'); setStatus(SYNC.status || 'saved'); } }; })();
+(() => { const vs = V.settings; V.settings = () => vs() + (SYNC.mode === 'server' && SYNC.admin ? card('Server logs', `<p class="sm" style="margin:0 0 10px">Every sign-in, data change and activity is stored in the database with the user and time. Passwords are stored only as scrypt hashes and are never sent to the browser.</p><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" data-act="srvLogs" data-v="auth">Sign-ins</button><button class="btn" data-act="srvLogs" data-v="change">Data changes</button><button class="btn" data-act="srvLogs" data-v="activity">Activity</button></div>`) : SYNC.mode === 'local' ? card('Shared database', '<p class="sm" style="margin:0">This copy is not connected to the company server, so data stays in this browser. Open the app from the company web address to use the shared database.</p>') : ''); })();
 
 /* ================= Ask assistant: answers from the SOPs, the software guide and live project data ================= */
 const CHAT = { open: false, msgs: [], busy: false, ab: null, sm: undefined };

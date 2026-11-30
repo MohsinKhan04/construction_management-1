@@ -16,7 +16,7 @@ The app currently keeps all data in each browser's `localStorage` under the key 
 | Collection | Holds | Key fields |
 |---|---|---|
 | `projects` | Projects of both accounts | id, code, name, short, ent, client, loc, scope, value, vars, stage (0–9), start, end, fend (forecast end), plan, act (%), pm, se, margin, retentionPct |
-| `users` | Sign-ins (one per person) | id, login (user ID), pw {salt, hash — SHA-256}, mustChange, lastLogin, name, email, phone, role, ents[], scope (all / loc / proj), locs[], pids[], mods[] (modules for this user), active |
+| `users` | Sign-ins (one per person) | id, login (user ID), name, email, phone, role, ents[], scope (all / loc / proj), locs[], pids[], mods[] (modules for this user), active, mustChange, lastLogin. **On the server this is its own table; the password is kept only as an scrypt hash (`pw_hash`) and is never sent to the browser.** In the offline copy only, a local SHA-256 hash is kept in this browser. |
 | `roleAcc` | Modules each role may open | role → [module keys] |
 | `approvals` | One workflow table for every approval | id, kind (cr, indent, pour, rates, quote, boqfinal, rabill, baseline, cbill, cs, vendor, resched, rebase…), ref (record it approves), pid, t (title), amt, role (approver), rule, from, on, at, due, status (Pending / Approved / Returned), by, decAt, remark |
 | `audit` | Activity log | t, who, what, pid, type |
@@ -107,7 +107,7 @@ The construction-linked payment plan (`CLP` in the code) links each stage to a W
 | `sites` | Site and office locations | id, pid (or null for an office), ent, name, lat, lng, r (allowed radius in metres) |
 | `punches` | Punch in / out | id, uid → users.id, date, in {t, lat, lng, acc, site, dist, ok, src (gps / none), acc2 (accepted by)}, out {…}, note |
 
-On the server, check passwords and issue sessions there. The browser should never receive the password hashes.
+
 
 ## Files
 
@@ -120,3 +120,17 @@ File bytes are kept in the browser's IndexedDB (database `pm-files`, store `blob
 ## UI-only keys (do not need tables)
 
 `role`, `uid`, `ent`, `pf`, and every `*Tab`, `*Q`, `*From`, `*To`, `navG`, `rb`, `sopEnt`, `sopQ`… are per-user screen state. The `accV*`, `mbV`, `b2V`, `b3V` and `v` keys are migration flags.
+
+## On the server (PostgreSQL / Neon)
+
+`server/schema.sql` creates these tables. The server creates them by itself at start.
+
+| Table | Holds |
+|---|---|
+| `collections` | One row per collection above (`name`, `data` as JSONB, `version`, `updated_by`, `updated_at`) |
+| `users` | Sign-ins. `pw_hash` is scrypt (N=16384, r=8, p=1, 64-byte key, own random salt per user) |
+| `sessions` | Signed-in devices. Only the SHA-256 of the session token is stored; the token lives in an HttpOnly cookie |
+| `change_log` | Every data change: when, user, collection, what changed, record ids, IP |
+| `activity_log` | Every activity-log entry the app writes (the `audit` list), with the signed-in user |
+| `auth_log` | Every sign-in, failed sign-in, lock-out, password change and reset, user created or changed |
+| `ip_attempts` | Failed sign-ins per IP, for blocking guessing |

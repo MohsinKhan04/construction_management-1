@@ -1,2 +1,5 @@
-venvsrc/all.js
+venv/
+src/all.js
 src/siteledger.html
+.env
+node_modules/
