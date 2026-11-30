@@ -7,7 +7,7 @@ const NAV = [
   ['Commercial', '#EC4899', [['cost', 'Cost control', 'D-03·04'], ['billing', 'Billing & collections', 'D-30–35'], ['sales', 'Sales & CRM', 'Vardan'], ['ledger', 'Accounts & Tally', 'Vouchers']]],
   ['Close-out', '#06B6D4', [['handover', 'Handover & DLP', 'D-45·46']]],
   ['Reporting', '#F59E0B', [['reports', 'Reports', 'Daily · Weekly · MIS'], ['builder', 'Report builder', 'Custom']]],
-  ['Knowledge', '#6366F1', [['sops', 'SOP library'], ['documents', 'Document register', '56'], ['files', 'File library', 'Versions']]],
+  ['Knowledge', '#6366F1', [['sops', 'SOP library'], ['documents', 'Document register', '56'], ['files', 'File library', 'Versions'], ['support', 'Support & issues', 'Help desk']]],
   ['Admin', '#64748B', [['masters', 'Masters', 'Users · Roles'], ['settings', 'Settings', 'Logo · Format']]],
 ];
 const SECOF = Object.fromEntries(NAV.flatMap(g => g[2].map(([k]) => [k, [g[0], g[1]]])));

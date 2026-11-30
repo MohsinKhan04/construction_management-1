@@ -109,6 +109,14 @@ The construction-linked payment plan (`CLP` in the code) links each stage to a W
 
 
 
+## Support & issues
+
+| Collection | Holds | Key fields |
+|---|---|---|
+| `tickets` | Issues raised by the team | id, uid → users.id, by, role, ent, pid, mod (module key), type, pri (Low / Medium / High / Critical), title, desc, steps, page, at, upd, status (Open / In progress / Waiting for you / Resolved / Closed), asg (handled by), cause (root cause), res (resolution), resAt, closedAt, reopen (count), log[] (at, who, t, k = c comment / s status) |
+
+**Private per person on the server:** a user receives only the rows where `uid` is their own. The server stamps the owner and author on every change. It refuses any change to someone else's issue, to the history, to the resolution or root cause, and any deletion. Only the administrator (MD or Masters module) sees and manages all issues.
+
 ## Files
 
 | Collection | Holds | Key fields |

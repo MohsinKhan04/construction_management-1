@@ -94,4 +94,26 @@ test('static files: app served, source and secrets are not', async () => {
   const r = await call(null, 'GET', '/'); assert.strictEqual(r.s, 200); assert.ok(/text\/html/.test(r.h.get('content-type')));
 });
 test('oversized request is rejected', async () => { const r = await call(A, 'POST', '/api/login', { login: 'a'.repeat(20000), password: 'x' }); assert.strictEqual(r.s, 413); });
+test('support issues: each person sees and changes only their own; admin sees all', async () => {
+  const make = async (login, name) => { let r = await call(A, 'POST', '/api/users', { login, name, role: 'Site Engineer', ents: ['EPC'] }); assert.strictEqual(r.s, 200); const t = r.b.tempPassword; const J = jar(); await call(J, 'POST', '/api/login', { login, password: t }); r = await call(J, 'POST', '/api/password', { current: t, next: 'Helpdesk2026x' }); assert.strictEqual(r.s, 200); const me = await call(J, 'GET', '/api/me'); return { J, id: me.b.user.id, name }; };
+  const u1 = await make('sup1', 'Sup One'), u2 = await make('sup2', 'Sup Two');
+  const tk = (id, extra) => Object.assign({ id, title: 'T ' + id, type: 'Bug / error message', mod: 'diary', pri: 'High', desc: 'd', at: '2026-11-30 10:00', status: 'Open', log: [{ at: '2026-11-30 10:00', who: 'x', t: 'Raised the issue', k: 's' }] }, extra || {});
+  let r = await call(u1.J, 'POST', '/api/sync', { patches: { tickets: { kind: 'id', up: [{ r: tk('ISS-A1', { uid: 'U1', by: 'Forged', status: 'Resolved', cause: 'x' }), i: 0 }], rm: [] } } }); assert.strictEqual(r.s, 200);
+  let mine = r.b.results.tickets.data; assert.strictEqual(mine.length, 1); assert.strictEqual(mine[0].uid, u1.id, 'owner is stamped by the server'); assert.strictEqual(mine[0].by, 'Sup One'); assert.strictEqual(mine[0].status, 'Open', 'a user cannot create an issue as Resolved'); assert.ok(!mine[0].cause);
+  r = await call(u2.J, 'POST', '/api/sync', { patches: { tickets: { kind: 'id', up: [{ r: tk('ISS-B1'), i: 0 }], rm: [] } } }); assert.strictEqual(r.b.results.tickets.data.length, 1, 'u2 gets back only their own');
+  r = await call(u2.J, 'GET', '/api/state'); assert.deepStrictEqual(r.b.data.tickets.map(t => t.id), ['ISS-B1'], 'u2 never receives u1 issue'); assert.ok(!r.t.includes('ISS-A1'));
+  const a1 = JSON.parse(JSON.stringify(mine[0]));
+  r = await call(u2.J, 'POST', '/api/sync', { patches: { tickets: { kind: 'id', up: [{ r: Object.assign({}, a1, { title: 'hacked' }), i: -1 }], rm: [] } } }); assert.ok(r.b.results.tickets.denied, 'cannot change someone else\'s issue');
+  r = await call(u2.J, 'POST', '/api/sync', { patches: { tickets: { kind: 'id', up: [], rm: ['ISS-B1'] } } }); assert.ok(r.b.results.tickets.denied, 'cannot delete');
+  r = await call(u2.J, 'POST', '/api/sync', { patches: { tickets: { kind: 'val', val: [] } } }); assert.ok(r.b.results.tickets.denied, 'cannot replace the whole list');
+  const b1 = (await call(u2.J, 'GET', '/api/state')).b.data.tickets[0];
+  r = await call(u2.J, 'POST', '/api/sync', { patches: { tickets: { kind: 'id', up: [{ r: Object.assign({}, b1, { status: 'Resolved' }), i: -1 }], rm: [] } } }); assert.ok(r.b.results.tickets.denied, 'cannot resolve own issue');
+  r = await call(u2.J, 'POST', '/api/sync', { patches: { tickets: { kind: 'id', up: [{ r: Object.assign({}, b1, { log: [] }), i: -1 }], rm: [] } } }); assert.ok(r.b.results.tickets.denied, 'cannot erase history');
+  r = await call(u2.J, 'POST', '/api/sync', { patches: { tickets: { kind: 'id', up: [{ r: Object.assign({}, b1, { log: b1.log.concat([{ at: '2026-11-30 11:00', who: 'Director', t: 'more info', k: 'c' }]) }), i: -1 }], rm: [] } } }); assert.ok(!r.b.results.tickets.denied); assert.strictEqual(r.b.results.tickets.data[0].log[1].who, 'Sup Two', 'comment author is the signed-in person');
+  r = await call(A, 'GET', '/api/state'); assert.deepStrictEqual(r.b.data.tickets.map(t => t.id).sort(), ['ISS-A1', 'ISS-B1'], 'admin sees all');
+  const all = r.b.data.tickets; const ta = all.find(t => t.id === 'ISS-A1');
+  r = await call(A, 'POST', '/api/sync', { patches: { tickets: { kind: 'id', up: [{ r: Object.assign({}, ta, { status: 'Resolved', cause: 'Software bug — fixed', res: 'done' }), i: -1 }], rm: [] } } }); assert.ok(!r.b.results.tickets.denied); assert.strictEqual(r.b.results.tickets.data.length, 2);
+  const a2 = (await call(u1.J, 'GET', '/api/state')).b.data.tickets[0]; assert.strictEqual(a2.status, 'Resolved'); assert.strictEqual(a2.res, 'done');
+  r = await call(u1.J, 'POST', '/api/sync', { patches: { tickets: { kind: 'id', up: [{ r: Object.assign({}, a2, { status: 'Open', res: 'changed by user' }), i: -1 }], rm: [] } } }); const back = r.b.results.tickets.data[0]; assert.strictEqual(back.status, 'Open'); assert.strictEqual(back.reopen, 1, 'reopen counted'); assert.strictEqual(back.res, 'done', 'user cannot change the resolution');
+});
 test('logout ends the session', async () => { let r = await call(A, 'POST', '/api/logout', {}); assert.strictEqual(r.s, 200); r = await call(A, 'GET', '/api/me'); assert.strictEqual(r.s, 401); });

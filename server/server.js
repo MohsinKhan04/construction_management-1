@@ -17,6 +17,41 @@ const envInt = (k, d, lo, hi) => { const v = parseInt(process.env[k], 10); retur
 const LOCK_FAILS = envInt('LOCK_FAILS', 5, 1, 100), LOCK_MIN = envInt('LOCK_MINUTES', 0, 0, 1440), IP_FAILS = envInt('IP_FAILS', 200, 10, 100000);
 const ADMIN_ONLY = new Set(['roleAcc', 'doa']);
 const FORBIDDEN = new Set(['users', 'sessions', '__proto__', 'constructor', 'prototype']);
+/* Support & issues: each person may read and change only their own issues; the administrator sees all. */
+const PRIVATE = new Set(['tickets']);
+const SUP_STATUS = ['Open', 'In progress', 'Waiting for you', 'Resolved', 'Closed'];
+const SUP_EDIT = { title: 160, type: 60, mod: 40, pri: 20, pid: 40, desc: 4000, steps: 4000, page: 80 };
+const ownView = (name, data, u, admin) => !PRIVATE.has(name) || admin ? data : (Array.isArray(data) ? data.filter(t => t && typeof t === 'object' && t.uid === u.id) : []);
+function denied(msg) { return Object.assign(new Error(msg), { status: 403 }); }
+const logOk = l => l && typeof l === 'object' && typeof l.t === 'string';
+/* checks one person's change to their own issues and returns only what they are allowed to change */
+function guardTickets(cur, p, u) {
+  if (p.kind !== 'id') throw denied('Only the administrator can change issues this way.');
+  if ((p.rm || []).length) throw denied('Only the administrator can delete an issue.');
+  const list = Array.isArray(cur) ? cur : []; const up = [];
+  for (const x of (p.up || []).slice(0, 50)) {
+    const r = x && x.r; if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(r.id)) throw denied('Invalid issue.');
+    const old = list.find(t => t && t.id === r.id);
+    if (old && old.uid !== u.id) throw denied('You can change only your own issues.');
+    if (!old) { // new issue: stamped with the signed-in person; status always starts Open
+      const t = { id: r.id, uid: u.id, by: u.name, role: u.role, ent: str(r.ent, 10), at: str(r.at, 16), upd: str(r.at, 16), status: 'Open', asg: '', cause: '', res: '', reopen: 0 };
+      Object.entries(SUP_EDIT).forEach(([k, m]) => { t[k] = k === 'pid' ? (r.pid ? str(r.pid, m) : null) : str(r[k], m); });
+      t.log = [{ at: t.at, who: u.name, t: 'Raised the issue', k: 's' }]; up.push({ r: t, i: 0 }); continue;
+    }
+    const t = JSON.parse(JSON.stringify(old));
+    if (old.status === 'Open') Object.entries(SUP_EDIT).forEach(([k, m]) => { if (k in r) t[k] = k === 'pid' ? (r.pid ? str(r.pid, m) : null) : str(r[k], m); });
+    const ol = Array.isArray(old.log) ? old.log : [], nl = Array.isArray(r.log) ? r.log : [];
+    if (nl.length < ol.length || JSON.stringify(nl.slice(0, ol.length)) !== JSON.stringify(ol)) throw denied('The history of an issue cannot be changed.');
+    t.log = ol.concat(nl.slice(ol.length, ol.length + 20).filter(logOk).map(l => ({ at: str(l.at, 16), who: u.name, t: str(l.t, 2000), k: l.k === 's' ? 's' : 'c' })));
+    if (r.status !== old.status) {
+      const ok = SUP_STATUS.includes(r.status) && ((r.status === 'Closed' && old.status !== 'Closed') || (r.status === 'Open' && ['Resolved', 'Waiting for you'].includes(old.status)));
+      if (!ok) throw denied('Only the administrator can set an issue to ' + str(r.status, 30) + '.');
+      t.status = r.status; if (r.status === 'Closed') t.closedAt = str(r.closedAt || r.upd, 16); if (r.status === 'Open' && old.status === 'Resolved') { t.reopen = (old.reopen || 0) + 1; delete t.closedAt; }
+    }
+    t.upd = t.log.length ? t.log[t.log.length - 1].at : old.upd; up.push({ r: t, i: -1 });
+  }
+  return { kind: 'id', up, rm: [] };
+}
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_]{0,48}$/;
 const db = createDb(process.env.DATABASE_URL);
 
@@ -98,19 +133,21 @@ R['GET /api/state'] = async (req, res, u) => {
   const data = {}; const versions = {}; rows.forEach(r => versions[r.name] = +r.version);
   for (let i = 0; i < want.length; i += 20) { const part = await db.query('SELECT name, data FROM collections WHERE name = ANY($1::text[])', ['{' + want.slice(i, i + 20).map(n => '"' + n + '"').join(',') + '}']); part.forEach(r => data[r.name] = r.data); }
   const uv = (await db.query("SELECT coalesce(max(updated_at), 'epoch')::text AS v, count(*)::int AS n FROM users"))[0]; const usersVer = uv.v + '|' + uv.n;
+  const admin = await isAdmin(u); Object.keys(data).forEach(k => { data[k] = ownView(k, data[k], u, admin); });
   const out = { versions, data, usersVer, empty: rows.length === 0 }; if (have.__users !== usersVer) out.users = (await db.query(`SELECT ${USER_COLS} FROM users ORDER BY id`)).map(pubUser);
   send(res, 200, out);
 };
-async function saveCollection(name, patch, u) {
+async function saveCollection(name, patch, u, admin) {
   for (let attempt = 0; attempt < 6; attempt++) {
     const r = await db.query('SELECT data, version::text AS version FROM collections WHERE name = $1', [name]);
     const cur = r[0] ? r[0].data : undefined; const ver = r[0] ? r[0].version : null;
-    if (patch.kind === 'val' && patch.base != null && ver != null && String(patch.base) !== ver && kindOf(cur) === 'val') return { conflict: true, version: +ver, data: cur };
+    if (PRIVATE.has(name) && !admin) patch = guardTickets(cur, patch, u);
+    if (patch.kind === 'val' && patch.base != null && ver != null && String(patch.base) !== ver && kindOf(cur) === 'val') return { conflict: true, version: +ver, data: ownView(name, cur, u, admin) };
     const next = applyPatch(cur, patch); const js = JSON.stringify(next === undefined ? null : next);
     const w = ver == null
       ? await db.query('INSERT INTO collections (name, data, version, updated_by) VALUES ($1, $2::jsonb, 1, $3) ON CONFLICT (name) DO NOTHING RETURNING version::text AS version', [name, js, u.id])
       : await db.query('UPDATE collections SET data = $2::jsonb, version = version + 1, updated_at = now(), updated_by = $3 WHERE name = $1 AND version = $4::bigint RETURNING version::text AS version', [name, js, u.id, ver]);
-    if (w[0]) return { version: +w[0].version, data: next };
+    if (w[0]) return { version: +w[0].version, data: ownView(name, next, u, admin) };
   }
   throw Object.assign(new Error('Busy — try again'), { status: 409 });
 }
@@ -124,7 +161,7 @@ R['POST /api/sync'] = async (req, res, u) => {
     if (ADMIN_ONLY.has(name) && !admin) return fail(res, 403, `Only the administrator can change ${name}.`);
     const p = patches[name]; if (!validPatch(p)) return fail(res, 400, `Invalid change for ${name}.`);
   }
-  for (const name of names) { const p = patches[name]; results[name] = await saveCollection(name, p, u);
+  for (const name of names) { const p = patches[name]; try { results[name] = await saveCollection(name, p, u, admin); } catch (x) { if (x.status !== 403) throw x; const r = await db.query('SELECT data, version::text AS version FROM collections WHERE name = $1', [name]); results[name] = { denied: x.message, version: r[0] ? +r[0].version : 0, data: ownView(name, r[0] ? r[0].data : [], u, admin) }; await authLog(req, u.login, u.id, 'change-refused ' + name + ': ' + x.message, false); continue; }
     if (p.kind === 'id') { (p.up || []).forEach(x => logs.push({ c: name, o: x.i === -1 ? 'update' : 'create', r: str(x.r && x.r.id, 120) })); (p.rm || []).forEach(id => logs.push({ c: name, o: 'delete', r: str(id, 120) })); }
     else if (p.kind === 'key') { Object.keys(p.set || {}).forEach(k => logs.push({ c: name, o: 'set', r: str(k, 120) })); (p.del || []).forEach(k => logs.push({ c: name, o: 'delete', r: str(k, 120) })); }
     else if (p.kind === 'set') { logs.push({ c: name, o: 'add ' + (p.add || []).length + ' / remove ' + (p.rm || []).length, r: '' }); if (name === 'audit') (p.add || []).forEach(a => a && typeof a === 'object' && acts.push({ t: str(a.t, 40), who: str(a.who, 160), what: str(a.what, 2000), pid: str(a.pid, 40), type: str(a.type, 60) })); }

@@ -82,7 +82,7 @@ async function push() {
   SYNC.busy = true; setStatus('saving'); let changedByOthers = false;
   try {
     if (Object.keys(patches).length) { const r = await api('/sync', { patches });
-      Object.entries(r.results || {}).forEach(([k, res]) => { SYNC.ver[k] = res.version; SYNC.base[k] = cloneJ(res.data); const nowS = JSON.stringify(S[k]);
+      Object.entries(r.results || {}).forEach(([k, res]) => { SYNC.ver[k] = res.version; SYNC.base[k] = cloneJ(res.data); if (res.denied) { S[k] = cloneJ(res.data); SYNC.last[k] = JSON.stringify(res.data); changedByOthers = true; toast('Not saved: ' + res.denied); return; } const nowS = JSON.stringify(S[k]);
         if (nowS === sent[k]) { const srvS = JSON.stringify(res.data); if (PMM.canon(res.data) !== PMM.canon(S[k])) { S[k] = cloneJ(res.data); changedByOthers = true; } SYNC.last[k] = res.conflict ? '' : srvS; if (res.conflict) S[k] = JSON.parse(sent[k]); } }); }
     for (const [op, u] of userOps) { const body = {}; USER_KEYS.forEach(k => body[k] = u[k]); if (op === 'new') { const taken = new Set(S.users.filter(x => x !== u).map(x => x.login).filter(Boolean)); body.login = u.login && !taken.has(u.login) ? u.login : loginOf(u.name || 'user', taken); body.id = u.id; let r; for (let n = 2; ; n++) { try { r = await api('/users', body); break; } catch (er) { if (er.status !== 409 || n > 30) throw er; body.login = body.login.replace(/\d+$/, '') + n; /* user ID taken: try name2, name3 */ } } setUsersOne(r.user, u.id); modal('New user created', `<p>Give these to <b>${e(r.user.name)}</b>. The password is shown only now; it must be changed at first sign-in.</p><div class="kv2"><span>User ID</span><code>${e(r.user.login)}</code><span>Temporary password</span><code>${e(r.tempPassword)}</code></div>`, () => true, 'Done'); } else { const r = await api('/users/' + encodeURIComponent(u.id), body, 'PUT'); setUsersOne(r.user, u.id); } }
     SYNC.fails = 0; setStatus('saved'); saveLocal(); if (changedByOthers && !document.querySelector('.scrim')) render();
@@ -94,12 +94,12 @@ function setUsersOne(su, oldId) { const i = S.users.findIndex(x => x.id === oldI
 function startPull() { clearInterval(SYNC.pullT); SYNC.pullT = setInterval(pull, 20000); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SYNC.ready) pull(); });
 async function pull() {
-  if (!SYNC.ready || SYNC.busy || document.querySelector('.scrim')) return;
+  if (!SYNC.ready || SYNC.busy || document.querySelector('.scrim .modal')) return; /* a form being filled is never disturbed; an open drawer is fine */
   try { const have = Object.assign({}, SYNC.ver, { __users: SYNC.usersVer }); const st = await api('/state?have=' + encodeURIComponent(JSON.stringify(have))); let ch = false;
     Object.entries(st.data || {}).filter(([k]) => syncable(k)).forEach(([k, srv]) => { const local = JSON.stringify(S[k]); if (local === SYNC.last[k] || S[k] === undefined) { S[k] = cloneJ(srv); } else { const p = PMM.diff(SYNC.base[k], S[k]); S[k] = p ? PMM.applyPatch(cloneJ(srv), p) : cloneJ(srv); } SYNC.base[k] = cloneJ(srv); SYNC.last[k] = JSON.stringify(srv); SYNC.ver[k] = st.versions[k]; ch = true; });
     if (st.users) { const keepMd = S.role; setUsers(st.users); ch = true; const me = S.users.find(u => u.id === SYNC.me.id); if (!me || !me.active) { SYNC.me = null; SYNC.ready = false; render(); return; } if (me.role !== 'MD') S.role = me.role; else S.role = keepMd; }
     SYNC.usersVer = st.usersVer || SYNC.usersVer; Object.assign(SYNC.ver, st.versions || {});
-    if (ch) { saveLocal(); if (Object.keys(S).some(k => syncable(k) && JSON.stringify(S[k]) !== SYNC.last[k])) schedulePush(); if (!document.querySelector('.scrim') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) render(); }
+    if (ch) { saveLocal(); if (Object.keys(S).some(k => syncable(k) && JSON.stringify(S[k]) !== SYNC.last[k])) schedulePush(); if (!(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { const dr = document.querySelector('.scrim .drawer'); const open = dr && (dr.querySelector('[data-act^=sup][data-id]') || {}).dataset; if (!dr) render(); else if (open && open.id && S.tickets && S.tickets.some(t => t.id === open.id)) { render(); supDrawer(open.id); } } }
   } catch (x) { if (x.status === 401) { SYNC.me = null; SYNC.ready = false; render(); } else setStatus('offline'); }
 }
 window.addEventListener('beforeunload', ev => { if (SYNC.mode === 'server' && SYNC.ready && Object.keys(S).some(k => syncable(k) && JSON.stringify(S[k]) !== SYNC.last[k])) { push(); ev.preventDefault(); ev.returnValue = ''; } });
