@@ -193,5 +193,5 @@ const _PMAP = {
   P4: { '1.1': 'D010', '2.1': 'D020', '2.2': 'D020', '3.1': 'D030', '3.2': 'D030', '4.1': 'D040', '4.2': 'D040', '5.1': 'D050', '6.1': 'D060', '6.2': 'D060' },
 };
 
-const ENQ_STAGES = ['Enquiry registered', 'BOQ & drawings received', 'BOQ vs drawing check', 'Client queries', 'BOQ finalisation', 'Rate analysis', 'Quotation & approval', 'Submitted to client', 'Won – project & WBS'];
+const ENQ_STAGES = ['Enquiry registered', 'BOQ received', 'BOQ vs drawing check', 'Client queries', 'BOQ finalisation', 'Rate analysis', 'Quotation & approval', 'Submitted to client', 'Won – project & WBS'];
 const RATE_DEFAULT = { wastage: 2, pf: 8.5, profit: 20, liftPer: 10, step: 3, stgBands: [[3, 0], [6, 15], [11, 30], [999, 55]] };

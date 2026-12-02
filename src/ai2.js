@@ -115,9 +115,9 @@ function drgViewer(k, n) { const d = DRG[k][+n]; drawer(e(d.name), d.pages.map((
 
 /* ---------- wiring ---------- */
 const _enqTabBodyRA = enqTabBody;
-enqTabBody = (q, tab, lock) => tab === 'docs' ? _enqTabBodyRA(q, tab, lock) + aiCard(q, lock) : tab === 'check' ? aiCard(q, lock) + _enqTabBodyRA(q, tab, lock) : _enqTabBodyRA(q, tab, lock);
+/* AI drawing check removed: drawings are not uploaded; drawing quantities are entered by hand */
 const _enqNext = enqNextAction;
-enqNextAction = (q, pend) => { const r = _enqNext(q, pend); if (!pend && !q.lost && (q.stg === 1 || q.stg === 2)) r.btn = `<button class="btn" data-act="aiRun" data-k="${enqKey(q)}">✨ AI check against drawings</button>` + (r.btn || ''); return r; };
+
 const ACT6 = {
   aiRun: d => { S.enqTab = S.enqTab || {}; S.enqTab[d.k] = 'check'; runAiCheck(d.k); },
   aiAcc: d => { const q = enqByKey(d.k); const f = q.ai.res.items.find(x => x.no === d.no); if (aiAccept(q, f)) elog(q, `AI finding applied to item ${f.no}: ${f.status}`); if (q.stg === 1) q.stg = 2; rerender(); },

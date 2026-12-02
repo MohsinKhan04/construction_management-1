@@ -239,6 +239,8 @@ V.diary = () => {
       { t: 'Hindrance', f: d => d.hind ? `<span class="sm" style="color:var(--warn)">${e(d.hind)}</span>` : '<span class="muted">—</span>' },
       { t: 'Photos', num: 1, f: d => (d.imgs || []).length ? `<b style="color:var(--sec)">${d.imgs.length}</b> 📷` : (d.photos || 0) },
       { t: 'Received', f: d => (d.late ? pill('Late entry ' + fdt(d.late.at), 'warn') + ' ' : '') + `<span class="code" style="color:${d.sub > '18:30' ? 'var(--bad)' : 'inherit'}">${e(d.sub)}</span>` },
+      { t: 'Approval', f: d => dprStPill(d) + (dprSt(d) === 'Approved' && d.apBy ? `<div class="sm muted">${e(d.apBy)}</div>` : dprSt(d) === 'Returned' && d.retRem ? `<div class="sm" style="color:var(--bad);max-width:180px;white-space:normal">${e(d.retRem)}</div>` : '') },
+      { t: 'PDF', f: d => `<button class="btn sm" data-act="dprPdf" data-id="${e(d.id)}" aria-label="Download PDF of DPR ${fds(d.date)}">⬇ PDF</button>` },
     ], list.slice(0, 40), { click: d => `data-act="viewDpr" data-id="${d.id}"` }), `<span class="sm muted">${list.length} reports · click a row to open</span>`, true) +
     card('Hindrance Register ' + code('D-10'), table([
       { t: 'No.', f: r => code(r.id) }, { t: 'Project', f: r => e(pname(r.pid)) }, { t: 'Hindrance', f: r => `<b>${e(r.h)}</b><div class="sm muted">${e(r.party)}</div>` }, { t: 'Activity affected', k: 'act' }, { t: 'From', f: r => fds(r.from) }, { t: 'To', f: r => r.to ? fds(r.to) : pill('Ongoing', 'warn') }, { t: 'Days lost', num: 1, f: r => diff(r.from, r.to || TODAY) + 1 }, { t: 'Informed', k: 'informed' },
@@ -327,7 +329,7 @@ V.reports = () => {
   if (tab === 'daily') {
     const ds = S.dprs.filter(d => d.pid === p.id); const date = ds.find(d => d.date === S.repDate) ? S.repDate : (ds[ds.length - 1] || {}).date;
     ctl = psel + `<select data-bind="repDate" aria-label="Date">${ds.slice().reverse().map(d => `<option value="${d.date}" ${d.date === date ? 'selected' : ''}>${fd(d.date)}</option>`).join('')}</select>`;
-    const d = ds.find(x => x.date === date); body = d ? dprSheet(d) : '<div class="empty">No DPR for this project.</div>';
+    const d = ds.find(x => x.date === date); body = d ? dprBar(d) + dprSheet(d) : '<div class="empty">No DPR for this project.</div>';
   } else if (tab === 'receipt') {
     const date = S.recDate || addDays(TODAY, -2); const days = []; let c = TODAY; for (let i = 0; i < 8; i++) { c = addDays(c, -1); if (dow(c) !== 0) days.push(c); }
     ctl = `<select data-bind="recDate" aria-label="Date">${days.map(x => `<option value="${x}" ${x === date ? 'selected' : ''}>${fd(x)}</option>`).join('')}</select>`;

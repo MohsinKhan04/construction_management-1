@@ -29,7 +29,8 @@ The app currently keeps all data in each browser's `localStorage` under the key 
 | Collection | Holds | Key fields |
 |---|---|---|
 | `enquiries` | Enquiry workspace | id, client, work, value, stg (0–8), status, items[] (BOQ lines with drawing qty, check, rate analysis), docs[], queries[], mails[], quote versions, log[] |
-| `rateLib`, `rateP` | Rate analysis library and parameters | code, name, unit, analysis rows |
+| `rateLib`, `rateP` | Rate analysis library and default parameters | code, name, unit, analysis {mat[], lab[], oth[] (d, u, q, r, gst, form = shuttering, m = basic rate code), w (wastage % on material excluding shuttering), stg, lift (% on labour), pf, adm, profit, level, rot (shuttering rotations)}; rateP and each enquiry's rp: wastage, pf, profit, liftPer, step, rot |
+| `rateMaster` | Basic rates master — entered once, used by auto-assign | id (BRxx material, BLxx labour, BSxx sub-contract), cat, name, unit, rate, gst (rate includes GST), kw (keywords), direct (item becomes its own analysis), pair (fixing labour id) |
 | `contracts` | Contract BOQ baseline per project | pid → quoteNo, value, items[] (no, desc, unit, qty, rate, wbs, method, tol, ms[]), gst, retention, tds, mobAdv, base {v, locked, hist[]} |
 
 ## Planning
@@ -113,9 +114,11 @@ The construction-linked payment plan (`CLP` in the code) links each stage to a W
 
 | Collection | Holds | Key fields |
 |---|---|---|
-| `tickets` | Issues raised by the team | id, uid → users.id, by, role, ent, pid, mod (module key), type, pri (Low / Medium / High / Critical), title, desc, steps, page, at, upd, status (Open / In progress / Waiting for you / Resolved / Closed), asg (handled by), cause (root cause), res (resolution), resAt, closedAt, reopen (count), log[] (at, who, t, k = c comment / s status) |
+| `tickets` | Issues raised by the team | id, uid → users.id, by, role, ent, pid, mod (module key), type, pri (Low / Medium / High / Critical), title, desc, steps, page, at, upd, status (Open / In progress / Waiting for you / Resolved / Closed), asg (handled by), cause (root cause), res (resolution), resAt, closedAt, reopen (count), att[] (id, name, type, size, by, at), log[] (at, who, t, k = c comment / s status, a = image ids) |
 
 **Private per person on the server:** a user receives only the rows where `uid` is their own. The server stamps the owner and author on every change. It refuses any change to someone else's issue, to the history, to the resolution or root cause, and any deletion. Only the administrator (MD or Masters module) sees and manages all issues.
+
+**Images** are stored in the server table `attachments` (id, owner_id, ticket_id, name, mime, size, data), not inside the issue. They can be opened only through `/api/att/<id>` and only by the uploader, the person who raised the issue, or the administrator. Only JPG, PNG, WebP or GIF are accepted, up to 3 MB each after the app makes them smaller. In the offline copy they are kept in the browser's file store (IndexedDB `pm-files`, key `sup|<id>`).
 
 ## Files
 

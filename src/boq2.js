@@ -65,10 +65,9 @@ ${text}`, { modelTier: 'default', cache: false, onText: ({ text }) => { const el
 /* ---------- upload → extract → auto-check ---------- */
 function afterExtract(q) {
   const k = enqKey(q); ensureDemo(k); const pages = (DRG[k] || []).reduce((s, d) => s + d.pages.length, 0);
-  if (q.stg < 2 && q.docs.some(d => d.type === 'Drawing')) q.stg = 2;
+  if (q.stg < 1) q.stg = 1;
   S.enqTab = S.enqTab || {}; S.enqTab[k] = 'check';
-  if (pages) { toast(`BOQ extracted (${q.items.length} items) — checking against ${pages} drawing sheet(s)…`); setTimeout(() => runAiCheck(k), 50); }
-  else toast(`BOQ extracted (${q.items.length} items). Upload the drawings to run the AI check.`);
+  toast(`BOQ imported (${q.items.length} items). Enter the drawing quantity for each item in the BOQ check.`);
 }
 onBoqUpload = async (q, file) => {
   const k = enqKey(q);
@@ -99,7 +98,7 @@ function boqImportCard(q, lock) {
     ${q.items.length ? table([{ t: 'Item', f: i => `<b>${e(i.no)}</b>` }, { t: 'Section', f: i => `<span class="sm muted">${e(i.section || '')}</span>` }, { t: 'Description', f: i => `<span class="sm">${e(i.desc)}</span>` }, { t: 'Unit', k: 'unit' }, { t: 'Qty', num: 1, f: i => (+i.qty).toLocaleString('en-IN') }, { t: 'Source', f: i => `<span class="code">${e(i.src || '')}</span>` }], q.items.slice(0, 8)) + (q.items.length > 8 ? `<div class="sm muted">… and ${q.items.length - 8} more items in the BOQ check.</div>` : '') : ''}
     ${(b.skipped || []).length ? `<details><summary class="sm">Rows skipped (${b.skippedN})</summary><ul class="sm">${b.skipped.map(s => `<li>Row ${s.row}: ${e(s.text)} — ${e(s.why)}</li>`).join('')}</ul></details>` : ''}
     ${st.busy && st.what === 'extract' ? `<div class="rule"><b>Claude is reading the BOQ file…</b><div class="sm" id="aiprog-${k}"></div></div>` : ''}</div>`,
-    lock ? '' : `<button class="btn sm" data-act="aiExtract" data-k="${k}" ${BOQRAW[k] ? '' : 'disabled title="Upload the file again to re-extract"'}>✨ Re-extract with AI</button><button class="btn sm pri" data-act="enqTab" data-k="${k}" data-v="check">Open BOQ check</button>`, true);
+    lock ? '' : `<button class="btn sm pri" data-act="enqTab" data-k="${k}" data-v="check">Open BOQ check</button>`, true);
 }
 const _enqTabBodyAI = enqTabBody;
 enqTabBody = (q, tab, lock) => tab === 'docs' ? (() => { const s = _enqTabBodyAI(q, tab, lock); const i = s.indexOf('<section class="card"><header><h3>AI check'); return i > 0 ? s.slice(0, i) + boqImportCard(q, lock) + s.slice(i) : s + boqImportCard(q, lock); })() : _enqTabBodyAI(q, tab, lock);

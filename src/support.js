@@ -13,10 +13,11 @@ const supMe = () => (typeof sessUser === 'function' && sessUser()) || curUser();
 /* administrator = the MD or anyone with the Masters module; when the MD views the app as another user, that user's view is shown */
 const supAdmin = () => { const u = curUser(); return !!u && (u.role === 'MD' || modsOf(u).includes('masters')); };
 const supModName = k => k === 'other' ? 'Whole app / other' : (TITLES[k] || k || '—');
-function supInit() {
-  if (S.tickets) return;
-  S.tickets = [];
-  if (typeof SYNC !== 'undefined' && SYNC.mode === 'server') return; // the shared database starts empty: no sample issues
+function supInit(force) {
+  if (S.tickets && !force) return;
+  if (!S.tickets) S.tickets = [];
+  if (!force && typeof SYNC !== 'undefined' && SYNC.mode === 'server') return; // the shared database starts empty; the administrator can load samples
+  const keep = S.tickets.filter(t => !/^ISS-DEMO-/.test(t.id));
   const U = r => (S.users || []).find(u => u.role === r) || {}; const ago = (d, h) => supStamp(new Date(Date.now() - d * 864e5 - (h || 0) * 36e5));
   const T = (n, role, mod, type, pri, title, desc, status, d, extra) => { const u = U(role); const t = Object.assign({ id: 'ISS-DEMO-' + n, uid: u.id, by: u.name, role, ent: (u.ents || ['EPC'])[0], pid: null, mod, type, pri, title, desc, steps: '', page: '#' + mod, at: ago(d, 3), status, asg: status === 'Open' ? '' : 'Director', cause: '', res: '', reopen: 0, log: [{ at: ago(d, 3), who: u.name, t: 'Raised the issue', k: 's' }] }, extra || {}); t.upd = t.log[t.log.length - 1].at; return t; };
   S.tickets = [
@@ -30,14 +31,14 @@ function supInit() {
     T(8, 'Sales / CRM', 'sales', 'New feature or change', 'Low', 'Send demand letters by WhatsApp', 'Customers ask for the demand letter on WhatsApp.', 'Open', 1),
     T(10, 'Project Planning Head', 'diary', 'Bug / error message', 'Medium', 'Daily diary: labour count resets after saving', 'Entered 42 workers, after Save it shows 0.', 'In progress', 2),
     T(9, 'Site Engineer', 'attendance', 'Bug / error message', 'Medium', 'Punch-in says "outside site" while I am at the gate', 'GPS shows 260 m away.', 'Open', 0),
-  ].filter(t => t.uid);
+  ].filter(t => t.uid).concat(keep);
 }
 const supVisible = () => { supInit(); const me = supMe(); return supAdmin() ? S.tickets : S.tickets.filter(t => me && t.uid === me.id); };
 const supStatus = t => pill(t.status, SUP_TONE[t.status]);
 const supLast = t => (t.log || [])[t.log.length - 1] || {};
 function supTable(list, admin) {
   const cols = [
-    { t: 'Issue', f: t => `<button class="linkbtn" data-act="supOpen" data-id="${e(t.id)}"><b>${e(t.title)}</b></button><div class="sm muted">${code(t.id)} ${e(t.type)} · ${e(supModName(t.mod))}${t.pid && P(t.pid) ? ' · ' + e(P(t.pid).short) : ''}</div>` },
+    { t: 'Issue', f: t => `<button class="linkbtn" data-act="supOpen" data-id="${e(t.id)}"><b>${e(t.title)}</b></button><div class="sm muted">${code(t.id)} ${e(t.type)} · ${e(supModName(t.mod))}${t.pid && P(t.pid) ? ' · ' + e(P(t.pid).short) : ''}${(t.att || []).length ? ' · ' + t.att.length + (t.att.length === 1 ? ' image' : ' images') : ''}</div>` },
     admin ? { t: 'Raised by', f: t => `${e(t.by || '—')}<div class="sm muted">${e(t.role || '')}</div>` } : null,
     { t: 'Raised', f: t => `<span class="sm">${e(fds(t.at.slice(0, 10)))} ${e(t.at.slice(11))}</span><div class="sm muted">${t.status === 'Closed' || t.status === 'Resolved' ? '' : (supDays(t.at) < 1 ? 'opened today' : Math.floor(supDays(t.at)) + ' d open')}</div>` },
     { t: 'Priority', f: t => pill(t.pri, SUP_PTONE[t.pri]) },
@@ -90,9 +91,54 @@ V.support = () => {
     body = `<div class="kpis">${kpi('My open issues', mine.filter(t => !['Resolved', 'Closed'].includes(t.status)).length, mine.length + ' raised in total')}${kpi('Waiting for my reply', wait, 'answer the question asked', wait ? 'bad' : '')}${kpi('Resolved — please confirm', res, 'close it, or reopen if not fixed', res ? 'warn' : '')}</div>` + card('My issues', filters + supTable(filt(mine), false), '<span class="sm muted">Only you and the administrator can see your issues</span>', true); }
   else if (tab === 'all') { const all = supSort(S.tickets); body = card('All issues', filters + supTable(filt(all), true), `<span class="sm muted">${all.filter(t => !['Resolved', 'Closed'].includes(t.status)).length} open · ${all.length} total</span>`, true); }
   else body = supAnalysis();
-  return head('Support & issues', admin ? 'Every issue raised by the team, its status and resolution, and the analysis of what keeps recurring.' : 'Report a bug or ask for help. You will see the progress and the answer here.', `<button class="btn pri" data-act="supNew">+ Raise an issue</button>`) +
+  const demoN = S.tickets.filter(t => /^ISS-DEMO-/.test(t.id)).length;
+  const demoBar = admin && tab !== 'mine' ? `<div class="supdemo sm">${demoN ? `${demoN} sample issues are loaded for a demo; their people see them under My issues. <button class="btn sm" data-act="supDemo" data-v="off">Remove sample issues</button>` : `No issues yet? To show the team how this works, <button class="btn sm" data-act="supDemo" data-v="on">Load sample issues</button>. They can be removed in one click.`}</div>` : '';
+  return head('Support & issues', admin ? 'Every issue raised by the team, its status and resolution, and the analysis of what keeps recurring.' : 'Report a bug or ask for help. You will see the progress and the answer here.', `<button class="btn pri" data-act="supNew">+ Raise an issue</button>`) + demoBar +
     (admin ? tabsHtml(tab, [['all', 'All issues'], ['analysis', 'Analysis'], ['mine', 'My issues']], 'supTab') : '') + body;
 };
+/* ---------- images (screenshots, site photos) ----------
+   Company server: uploaded to the database; only the person who raised the issue and the administrator can open them.
+   This browser only (offline copy): kept in this browser's file store. */
+const SUP_IMG = { pend: [], max: 6 };
+const supSrv = () => typeof SYNC !== 'undefined' && SYNC.mode === 'server';
+const supImgField = () => `<div class="f w"><label for="sup-img">Images — screenshots or photos (optional)</label><input type="file" id="sup-img" accept="image/png,image/jpeg,image/webp,image/gif" multiple><div class="supthumbs" id="sup-prev" aria-live="polite"></div><span class="hint">Up to ${SUP_IMG.max} images. Large photos are made smaller before upload. You can also paste a screenshot with Ctrl+V.</span></div>`;
+const supRand = n => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; const a = new Uint8Array(n); try { crypto.getRandomValues(a); } catch (x) { a.forEach((v, i) => a[i] = Math.random() * 256); } return [...a].map(b => c[b % c.length]).join(''); };
+async function supShrink(file) {
+  if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw new Error(`${file.name || 'This file'} is not a JPG, PNG, WebP or GIF image.`);
+  if (file.type === 'image/gif') { if (file.size > 3e6) throw new Error('GIF images must be under 3 MB.'); return file; }
+  const url = URL.createObjectURL(file); try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(`${file.name || 'The image'} could not be read.`)); i.src = url; });
+    const max = 1600, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)); if (k === 1 && file.size <= 700e3) return file;
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k); const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    const out = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.82)); if (!out) return file; const b = out.size < file.size ? out : file; if (b.size > 3e6) throw new Error('This image is still larger than 3 MB after making it smaller.'); return b;
+  } finally { URL.revokeObjectURL(url); }
+}
+function supPrev() { const el = document.getElementById('sup-prev'); if (!el) return; el.innerHTML = SUP_IMG.pend.map((p, i) => `<span class="supth"><img src="${p.url}" alt="${e(p.name)}"><button type="button" class="x" data-act="supImgRm" data-i="${i}" aria-label="Remove ${e(p.name)}">×</button><small>${Math.max(1, Math.round(p.blob.size / 1024))} KB</small></span>`).join('') + (SUP_IMG.busy ? '<span class="sm muted">Preparing…</span>' : ''); }
+async function supAddFiles(files) {
+  for (const f of files) { if (SUP_IMG.pend.length >= SUP_IMG.max) { toast(`Up to ${SUP_IMG.max} images at a time`); break; } SUP_IMG.busy = true; supPrev();
+    try { const b = await supShrink(f); const nm = (f.name && f.name !== 'image.png' ? f.name : 'screenshot-' + supStamp().replace(/[: ]/g, '-')).replace(/\.(png|webp|jpe?g|gif)$/i, '') + (b.type === 'image/jpeg' ? '.jpg' : b.type === 'image/png' ? '.png' : b.type === 'image/gif' ? '.gif' : '.webp'); SUP_IMG.pend.push({ blob: b, name: nm.slice(0, 120), type: b.type, url: URL.createObjectURL(b) }); } catch (x) { toast(x.message); } }
+  SUP_IMG.busy = false; supPrev();
+}
+const supImgReset = () => { SUP_IMG.pend.forEach(p => URL.revokeObjectURL(p.url)); SUP_IMG.pend = []; SUP_IMG.busy = false; };
+document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'sup-img') { const fl = [...ev.target.files]; ev.target.value = ''; supAddFiles(fl); } });
+document.addEventListener('paste', ev => { if (!document.getElementById('sup-img')) return; const fl = [...((ev.clipboardData && ev.clipboardData.items) || [])].filter(i => i.kind === 'file' && /^image\//.test(i.type)).map(i => i.getAsFile()).filter(Boolean); if (fl.length) { ev.preventDefault(); supAddFiles(fl); } });
+const b64of = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+/* uploads the pending images; returns the references to keep on the issue */
+async function supUpload(ticketId, who) {
+  const out = []; const at = supStamp();
+  for (const p of SUP_IMG.pend) {
+    if (supSrv()) { const r = await api('/att', { ticket: ticketId, name: p.name, type: p.type, data: await b64of(p.blob) }); out.push({ id: r.id, name: r.name, type: r.type, size: r.size, by: who, at }); }
+    else { const id = 'L' + supRand(23); try { await blobPut('sup|' + id, p.blob); } catch (x) { throw new Error('This browser could not store the image.'); } out.push({ id, name: p.name, type: p.type, size: p.blob.size, by: who, at }); }
+  }
+  return out;
+}
+/* runs a save that needs uploads: keeps the form open and the button disabled until done */
+function supBusySubmit(work) { const btn = document.querySelector('.scrim .modal button[type=submit]'); if (btn) { btn.disabled = true; btn.dataset.l = btn.textContent; btn.textContent = SUP_IMG.pend.length ? 'Uploading images…' : 'Saving…'; }
+  (async () => { try { await work(); supImgReset(); closeOv(); } catch (x) { toast((x && x.message) || 'Could not save — try again'); if (btn) { btn.disabled = false; btn.textContent = btn.dataset.l; } } })(); return false; }
+const supThumbs = ids => ids && ids.length ? `<div class="supthumbs">${ids.map(a => { const id = typeof a === 'string' ? a : a.id; const nm = typeof a === 'string' ? 'image' : a.name; return `<button type="button" class="supth" data-act="supImg" data-id="${e(id)}" title="${e(nm)}"><img data-supimg="${e(id)}" alt="${e(nm)}"></button>`; }).join('')}</div>` : '';
+function supHydrate(root) { (root || document).querySelectorAll('img[data-supimg]').forEach(async img => { if (img.getAttribute('src')) return; const id = img.dataset.supimg;
+  if (/^L/.test(id) || !supSrv()) { let b = null; try { b = await blobGet('sup|' + id); } catch (x) { b = null; } if (b) img.src = URL.createObjectURL(b); else { img.closest('.supth') && img.closest('.supth').classList.add('gone'); img.alt = 'Not stored in this browser'; } }
+  else { img.src = '/api/att/' + encodeURIComponent(id); img.onerror = () => { const t = img.closest('.supth'); if (t) t.classList.add('gone'); img.alt = 'Image not available'; }; } }); }
 /* ---------- detail drawer ---------- */
 function supDrawer(id) {
   const t = S.tickets.find(x => x.id === id); if (!t) return; const admin = supAdmin(); const me = supMe(); const own = me && t.uid === me.id;
@@ -105,11 +151,13 @@ function supDrawer(id) {
   drawer(`${e(t.id)} · ${e(t.title)}`, `<div class="row" style="gap:6px;flex-wrap:wrap">${supStatus(t)}${pill(t.pri, SUP_PTONE[t.pri])}${pill(t.type, 'info')}</div>
     <div class="kv2"><span>Area</span><b>${e(supModName(t.mod))}</b>${t.pid && P(t.pid) ? `<span>Project</span><span>${e(P(t.pid).code)} · ${e(P(t.pid).short)}</span>` : ''}<span>Raised by</span><span>${e(t.by)} · ${e(t.role)} · ${e(t.at)}</span>${t.asg ? `<span>Handled by</span><span>${e(t.asg)}</span>` : ''}${t.cause ? `<span>Root cause</span><span>${e(t.cause)}</span>` : ''}</div>
     <h4 style="margin:14px 0 4px">What happened</h4><p class="supdesc">${e(t.desc || '—')}</p>${t.steps ? `<h4 style="margin:10px 0 4px">Steps to repeat it</h4><p class="supdesc">${e(t.steps)}</p>` : ''}
+    ${(t.att || []).length ? `<h4 style="margin:12px 0 4px">Images (${t.att.length})</h4>${supThumbs(t.att)}` : ''}
     ${t.res ? `<div class="supres"><b>Resolution</b><p>${e(t.res)}</p></div>` : ''}
     <div class="row" style="gap:6px;flex-wrap:wrap;margin:14px 0">${acts.join('')}</div>
-    <h4 style="margin:6px 0">History</h4><ol class="supthread">${(t.log || []).slice().reverse().map(l => `<li class="${l.k === 's' ? 'st' : 'cm'}"><div class="sm muted">${e(l.at)} · ${e(l.who)}</div><div>${e(l.t)}</div></li>`).join('')}</ol>`);
+    <h4 style="margin:6px 0">History</h4><ol class="supthread">${(t.log || []).slice().reverse().map(l => `<li class="${l.k === 's' ? 'st' : 'cm'}"><div class="sm muted">${e(l.at)} · ${e(l.who)}</div><div>${e(l.t)}</div>${supThumbs(l.a)}</li>`).join('')}</ol>`);
+  supHydrate(document.querySelector('.drawer'));
 }
-function supPush(t, who, text, kind) { t.log = t.log || []; const at = supStamp(); t.log.push({ at, who, t: text, k: kind }); t.upd = at; }
+function supPush(t, who, text, kind, att) { t.log = t.log || []; const at = supStamp(); const l = { at, who, t: text, k: kind }; if (att && att.length) { l.a = att.map(a => a.id); t.att = (t.att || []).concat(att); } t.log.push(l); t.upd = at; }
 function supSetStatus(t, st, who) { if (t.status === st) return; t.status = st; supPush(t, who, 'Status: ' + st, 's'); if (st === 'Resolved') t.resAt = t.upd; if (st === 'Closed') t.closedAt = t.upd; if (st !== 'Resolved' && st !== 'Closed') { delete t.closedAt; } }
 const supModOpts = () => [['other', 'Whole app / other'], ...MOD_ALL().filter(k => k !== 'support' && canSee(k)).map(k => [k, TITLES[k] || k])];
 function supForm(t) {
@@ -117,31 +165,39 @@ function supForm(t) {
   return fields([{ k: 'title', l: 'Short title', v: t.title || '', req: 1, w: 1, h: 'e.g. "DPR will not submit after adding photos"' }, { k: 'type', l: 'Kind of issue', type: 'select', o: SUP_TYPES, v: t.type || SUP_TYPES[0] }, { k: 'mod', l: 'Where in the software', type: 'select', o: supModOpts(), v: supModOpts().some(o => o[0] === area) ? area : 'other' }, { k: 'pri', l: 'How urgent', type: 'select', o: SUP_PRI, v: t.pri || 'Medium' }, { k: 'pid', l: 'Project (if it is about one)', type: 'select', o: [['', '— not about one project —'], ...projs().map(p => [p.id, p.code + ' · ' + p.short])], v: t.pid || '' }, { k: 'desc', l: 'What happened, and what did you expect?', type: 'textarea', v: t.desc || '', req: 1, w: 1 }, { k: 'steps', l: 'Steps to repeat it (optional)', type: 'textarea', v: t.steps || '', w: 1, h: 'e.g. 1. Open Daily site diary  2. Add 3 photos  3. Press Submit' }]);
 }
 Object.assign(ACT15, {
+  supDemo: d => { if (!supAdmin()) return; if (d.v === 'on') { supInit(true); toast('Sample issues loaded'); } else { const n = S.tickets.length; S.tickets = S.tickets.filter(t => !/^ISS-DEMO-/.test(t.id)); toast((n - S.tickets.length) + ' sample issues removed'); } save(); rerender(); },
   supTab: d => { S.supTab = d.v; save(); rerender(); },
+  supImgRm: d => { const p = SUP_IMG.pend.splice(+d.i, 1)[0]; if (p) URL.revokeObjectURL(p.url); supPrev(); },
+  supImg: d => { const src = (document.querySelector(`img[data-supimg="${CSS.escape(d.id)}"]`) || {}).src; if (!src) { toast('This image is not available'); return; } const lb = document.createElement('div'); lb.className = 'suplb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-label', 'Image'); lb.innerHTML = `<img src="${src}" alt=""><button type="button" class="btn">Close</button>`; const close = () => { lb.remove(); document.removeEventListener('keydown', esc, true); }; const esc = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } }; lb.addEventListener('click', close); document.addEventListener('keydown', esc, true); document.body.appendChild(lb); lb.querySelector('button').focus(); },
   supF: d => { S.supF = d.v; save(); rerender(); },
   supOpen: d => supDrawer(d.id),
   supNew: () => { supInit(); const me = supMe(); if (!me) { toast('Sign in first'); return; } const page = location.hash || '#dashboard';
-    modal('Raise an issue', `<p class="sm" style="margin:0 0 10px">Only you and the administrator will see this issue. You will be able to follow its progress under Support & issues.</p>` + supForm({}), f => {
-      if (!f.title.trim() || !f.desc.trim()) { toast('Give a short title and say what happened'); return false; }
-      const at = supStamp(); const t = { id: supId(), uid: me.id, by: me.name, role: me.role, ent: S.ent || (me.ents || [])[0] || '', pid: f.pid || null, mod: f.mod, type: f.type, pri: f.pri, title: f.title.trim().slice(0, 160), desc: f.desc.trim().slice(0, 4000), steps: (f.steps || '').trim().slice(0, 4000), page: page.slice(0, 80), at, upd: at, status: 'Open', asg: '', cause: '', res: '', reopen: 0, log: [{ at, who: me.name, t: 'Raised the issue', k: 's' }] };
-      S.tickets.unshift(t); save(); toast(`Issue ${t.id} raised`); location.hash = '#support'; rerender(); setTimeout(() => supDrawer(t.id), 50); }, 'Raise issue'); },
+    supImgReset(); modal('Raise an issue', `<p class="sm" style="margin:0 0 10px">Only you and the administrator will see this issue. You will be able to follow its progress under Support & issues.</p>` + supForm({}) + supImgField(), f => {
+      if (!f.title.trim() || !f.desc.trim()) { toast('Give a short title and say what happened'); return false; } if (SUP_IMG.busy) { toast('Wait — the images are still being prepared'); return false; }
+      const id = supId(); return supBusySubmit(async () => { const att = await supUpload(id, me.name);
+      const at = supStamp(); const t = { id, uid: me.id, by: me.name, role: me.role, ent: S.ent || (me.ents || [])[0] || '', pid: f.pid || null, mod: f.mod, type: f.type, pri: f.pri, title: f.title.trim().slice(0, 160), desc: f.desc.trim().slice(0, 4000), steps: (f.steps || '').trim().slice(0, 4000), page: page.slice(0, 80), at, upd: at, status: 'Open', asg: '', cause: '', res: '', reopen: 0, att, log: [{ at, who: me.name, t: 'Raised the issue', k: 's' }] }; if (att.length) t.log[0].a = att.map(a => a.id);
+      S.tickets.unshift(t); save(); toast(`Issue ${t.id} raised`); location.hash = '#support'; rerender(); setTimeout(() => supDrawer(t.id), 120); }); }, 'Raise issue'); },
   supEdit: d => { const t = S.tickets.find(x => x.id === d.id); if (!t || t.status !== 'Open') return; modal('Edit issue ' + e(t.id), supForm(t), f => { if (!f.title.trim() || !f.desc.trim()) { toast('Give a short title and say what happened'); return false; } Object.assign(t, { title: f.title.trim().slice(0, 160), type: f.type, mod: f.mod, pri: f.pri, pid: f.pid || null, desc: f.desc.trim().slice(0, 4000), steps: (f.steps || '').trim().slice(0, 4000) }); supPush(t, supMe().name, 'Edited the details', 's'); save(); toast('Saved'); rerender(); setTimeout(() => supDrawer(t.id), 50); }, 'Save'); },
   supCmt: d => { const t = S.tickets.find(x => x.id === d.id); if (!t) return; const me = supMe(); const own = me && t.uid === me.id;
-    modal((own && t.status === 'Waiting for you' ? 'Reply on ' : 'Comment on ') + e(t.id), fields([{ k: 'c', l: 'Message', type: 'textarea', req: 1, w: 1 }]), f => { if (!f.c.trim()) return false; supPush(t, me.name, f.c.trim().slice(0, 2000), 'c'); if (own && t.status === 'Waiting for you') supSetStatus(t, 'Open', me.name); save(); toast('Added'); rerender(); setTimeout(() => supDrawer(t.id), 50); }, 'Add'); },
+    supImgReset(); modal((own && t.status === 'Waiting for you' ? 'Reply on ' : 'Comment on ') + e(t.id), fields([{ k: 'c', l: 'Message', type: 'textarea', req: 1, w: 1 }]) + supImgField(), f => { if (!f.c.trim()) return false; if (SUP_IMG.busy) { toast('Wait — the images are still being prepared'); return false; }
+      return supBusySubmit(async () => { const att = await supUpload(t.id, me.name); supPush(t, me.name, f.c.trim().slice(0, 2000), 'c', att); if (own && t.status === 'Waiting for you') supSetStatus(t, 'Open', me.name); save(); toast('Added'); rerender(); setTimeout(() => supDrawer(t.id), 120); }); }, 'Add'); },
   supUser: d => { const t = S.tickets.find(x => x.id === d.id); const me = supMe(); if (!t || !me || t.uid !== me.id) return;
     if (d.v === 'confirm') { supSetStatus(t, 'Closed', me.name); toast('Thanks — issue closed'); }
     else if (d.v === 'withdraw') { supPush(t, me.name, 'Withdrawn by the person who raised it', 'c'); supSetStatus(t, 'Closed', me.name); toast('Issue withdrawn'); }
-    else if (d.v === 'reopen') { modal('Reopen ' + e(t.id), fields([{ k: 'c', l: 'What is still not working?', type: 'textarea', req: 1, w: 1 }]), f => { if (!f.c.trim()) return false; t.reopen = (t.reopen || 0) + 1; supPush(t, me.name, f.c.trim().slice(0, 2000), 'c'); supSetStatus(t, 'Open', me.name); save(); toast('Reopened'); rerender(); setTimeout(() => supDrawer(t.id), 50); }, 'Reopen'); return; }
+    else if (d.v === 'reopen') { supImgReset(); modal('Reopen ' + e(t.id), fields([{ k: 'c', l: 'What is still not working?', type: 'textarea', req: 1, w: 1 }]) + supImgField(), f => { if (!f.c.trim()) return false; if (SUP_IMG.busy) { toast('Wait — the images are still being prepared'); return false; }
+      return supBusySubmit(async () => { const att = await supUpload(t.id, me.name); t.reopen = (t.reopen || 0) + 1; supPush(t, me.name, f.c.trim().slice(0, 2000), 'c', att); supSetStatus(t, 'Open', me.name); save(); toast('Reopened'); rerender(); setTimeout(() => supDrawer(t.id), 120); }); }, 'Reopen'); return; }
     save(); rerender(); setTimeout(() => supDrawer(t.id), 50); },
   supUpd: d => { const t = S.tickets.find(x => x.id === d.id); if (!t || !supAdmin()) return; const me = supMe();
     const handlers = [...new Set(['', me.name, ...(S.users || []).filter(u => u.active && (u.role === 'MD' || modsOf(u).includes('masters'))).map(u => u.name), t.asg].filter(x => x !== undefined))];
-    modal('Update ' + e(t.id), `<p class="sm" style="margin:0 0 8px"><b>${e(t.title)}</b> — raised by ${e(t.by)}</p>` + fields([{ k: 'status', l: 'Status', type: 'select', o: SUP_ST, v: t.status }, { k: 'pri', l: 'Priority', type: 'select', o: SUP_PRI, v: t.pri }, { k: 'asg', l: 'Handled by', type: 'select', o: handlers.map(h => [h, h || '— nobody yet —']), v: t.asg || '' }, { k: 'cause', l: 'Root cause (needed to resolve)', type: 'select', o: [['', '— not known yet —'], ...SUP_CAUSE.map(c => [c, c])], v: t.cause || '' }, { k: 'res', l: 'Resolution — what was done (needed to resolve)', type: 'textarea', v: t.res || '', w: 1 }, { k: 'msg', l: 'Message to ' + (t.by || 'the user') + ' (optional)', type: 'textarea', w: 1, h: 'Choose “Waiting for you” when you need an answer from them.' }]), f => {
+    supImgReset(); modal('Update ' + e(t.id), `<p class="sm" style="margin:0 0 8px"><b>${e(t.title)}</b> — raised by ${e(t.by)}</p>` + fields([{ k: 'status', l: 'Status', type: 'select', o: SUP_ST, v: t.status }, { k: 'pri', l: 'Priority', type: 'select', o: SUP_PRI, v: t.pri }, { k: 'asg', l: 'Handled by', type: 'select', o: handlers.map(h => [h, h || '— nobody yet —']), v: t.asg || '' }, { k: 'cause', l: 'Root cause (needed to resolve)', type: 'select', o: [['', '— not known yet —'], ...SUP_CAUSE.map(c => [c, c])], v: t.cause || '' }, { k: 'res', l: 'Resolution — what was done (needed to resolve)', type: 'textarea', v: t.res || '', w: 1 }, { k: 'msg', l: 'Message to ' + (t.by || 'the user') + ' (optional)', type: 'textarea', w: 1, h: 'Choose “Waiting for you” when you need an answer from them.' }]) + supImgField(), f => {
       if (f.status === 'Resolved' && (!f.cause || !f.res.trim())) { toast('To resolve, choose the root cause and write what was done'); return false; }
       if (f.status === 'Waiting for you' && !f.msg.trim()) { toast('Write the question for the user'); return false; }
-      if (f.msg.trim()) supPush(t, me.name, f.msg.trim().slice(0, 2000), 'c');
+      if (SUP_IMG.busy) { toast('Wait — the images are still being prepared'); return false; }
+      return supBusySubmit(async () => { const att = await supUpload(t.id, me.name);
+      if (f.msg.trim() || att.length) supPush(t, me.name, f.msg.trim().slice(0, 2000) || 'Added ' + att.length + (att.length === 1 ? ' image' : ' images'), 'c', att);
       if (f.res.trim() && f.res.trim() !== t.res) { t.res = f.res.trim().slice(0, 2000); if (f.status === 'Resolved') supPush(t, me.name, 'Resolution: ' + t.res, 'c'); }
       if (f.pri !== t.pri) { supPush(t, me.name, 'Priority: ' + f.pri, 's'); t.pri = f.pri; } if ((f.asg || '') !== (t.asg || '')) { t.asg = f.asg; supPush(t, me.name, 'Handled by: ' + (f.asg || 'nobody'), 's'); }
-      t.cause = f.cause || ''; supSetStatus(t, f.status, me.name); log(`${t.id} ${t.status}: ${t.title}`, t.pid, 'Support'); save(); toast('Updated'); rerender(); setTimeout(() => supDrawer(t.id), 50); }, 'Save'); },
+      t.cause = f.cause || ''; supSetStatus(t, f.status, me.name); log(`${t.id} ${t.status}: ${t.title}`, t.pid, 'Support'); save(); toast('Updated'); rerender(); setTimeout(() => supDrawer(t.id), 120); }); }, 'Save'); },
 });
 /* everyone can raise issues, whatever modules they have */
 canSee = (orig => k => k === 'support' ? true : orig(k))(canSee);

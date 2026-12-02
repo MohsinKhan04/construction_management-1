@@ -33,11 +33,11 @@ const ACT15 = {
 };
 
 /* BOQ vs drawing check: one section at a time, with a summary bar to switch between them */
-const CHK_SECS = [['items', 'BOQ items vs drawings'], ['takeoff', 'Trade take-off'], ['ai', 'AI drawing check']];
+const CHK_SECS = [['items', 'BOQ items vs drawings'], ['takeoff', 'Trade take-off']];
 const _enqTabBodyC = enqTabBody;
 enqTabBody = function (q, tab, lock) {
   if (tab !== 'check' || !q.items.length) return _enqTabBodyC(q, tab, lock);
-  const k = enqKey(q); S.chkSub = S.chkSub || {}; const sub = S.chkSub[k] || 'items';
+  const k = enqKey(q); S.chkSub = S.chkSub || {}; const sub = S.chkSub[k] === 'takeoff' ? 'takeoff' : 'items';
   if (q.id === 'ENQ/26-27/037') seedTko(q); q.tko = q.tko || [];
   const exc = q.items.filter(i => !/OK|Pending/.test(i.chk)).length, pend = q.items.filter(i => i.chk === 'Pending').length;
   const tMiss = q.tko.filter(x => tkStatus(q, x)[0] === 'Missing in BOQ').length, tMm = q.tko.filter(x => tkStatus(q, x)[0] === 'Qty mismatch').length; const tAdd = q.tko.filter(x => tkStatus(q, x)[0] === 'Added to BOQ as missing').length;
@@ -49,8 +49,8 @@ enqTabBody = function (q, tab, lock) {
   };
   const nav = `<div class="secnav" role="tablist" aria-label="Sections of the BOQ check">${CHK_SECS.map(([s, t], i) => `<button role="tab" aria-selected="${sub === s}" class="${sub === s ? 'on' : ''}" data-act="chkSub" data-k="${k}" data-v="${s}"><span class="sn">${i + 1}</span><span class="st"><b>${t}</b><small>${info[s][0]} · <em class="${info[s][2]}">${info[s][1]}</em></small></span></button>`).join('')}</div>`;
   const tLock = q.stg >= 4 || !!q.boqFinal;
-  const body = sub === 'items' ? _enqTabBodyOrig(q, 'check', lock) : sub === 'takeoff' ? tkoCard(q, tLock) : aiCard(q, lock);
-  const hint = sub === 'items' ? '' : `<div class="sm muted" style="margin:-6px 0 12px">${sub === 'takeoff' ? 'Use “Apply take-off to BOQ check” to send these quantities to section 1.' : 'Use “Accept” on a finding to update the item in section 1.'}</div>`;
+  const body = sub === 'takeoff' ? tkoCard(q, tLock) : _enqTabBodyOrig(q, 'check', lock);
+  const hint = sub === 'items' ? '' : `<div class="sm muted" style="margin:-6px 0 12px">Use “Apply take-off to BOQ check” to send these quantities to section 1.</div>`;
   return (q.stg >= 2 ? boqSignoff(q) : '') + nav + hint + body;
 };
 ACT15.chkSub = d => { S.chkSub = S.chkSub || {}; S.chkSub[d.k] = d.v; rerender(); };

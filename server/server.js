@@ -24,6 +24,9 @@ const SUP_EDIT = { title: 160, type: 60, mod: 40, pri: 20, pid: 40, desc: 4000, 
 const ownView = (name, data, u, admin) => !PRIVATE.has(name) || admin ? data : (Array.isArray(data) ? data.filter(t => t && typeof t === 'object' && t.uid === u.id) : []);
 function denied(msg) { return Object.assign(new Error(msg), { status: 403 }); }
 const logOk = l => l && typeof l === 'object' && typeof l.t === 'string';
+const ATT_ID = /^[A-Za-z0-9_-]{16,64}$/; const IMG_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const attClean = (a, u) => a && typeof a === 'object' && ATT_ID.test(String(a.id)) ? { id: String(a.id), name: str(a.name, 120), type: IMG_MIME.includes(a.type) ? a.type : 'image/jpeg', size: Math.max(0, Math.min(1e8, +a.size || 0)), by: u.name, at: str(a.at, 16) } : null;
+const attIds = v => Array.isArray(v) ? v.filter(x => ATT_ID.test(String(x))).slice(0, 6).map(String) : undefined;
 /* checks one person's change to their own issues and returns only what they are allowed to change */
 function guardTickets(cur, p, u) {
   if (p.kind !== 'id') throw denied('Only the administrator can change issues this way.');
@@ -36,13 +39,17 @@ function guardTickets(cur, p, u) {
     if (!old) { // new issue: stamped with the signed-in person; status always starts Open
       const t = { id: r.id, uid: u.id, by: u.name, role: u.role, ent: str(r.ent, 10), at: str(r.at, 16), upd: str(r.at, 16), status: 'Open', asg: '', cause: '', res: '', reopen: 0 };
       Object.entries(SUP_EDIT).forEach(([k, m]) => { t[k] = k === 'pid' ? (r.pid ? str(r.pid, m) : null) : str(r[k], m); });
-      t.log = [{ at: t.at, who: u.name, t: 'Raised the issue', k: 's' }]; up.push({ r: t, i: 0 }); continue;
+      t.att = (Array.isArray(r.att) ? r.att : []).slice(0, 6).map(a => attClean(a, u)).filter(Boolean);
+      t.log = [{ at: t.at, who: u.name, t: 'Raised the issue', k: 's' }]; if (t.att.length) t.log[0].a = t.att.map(a => a.id); up.push({ r: t, i: 0 }); continue;
     }
     const t = JSON.parse(JSON.stringify(old));
     if (old.status === 'Open') Object.entries(SUP_EDIT).forEach(([k, m]) => { if (k in r) t[k] = k === 'pid' ? (r.pid ? str(r.pid, m) : null) : str(r[k], m); });
     const ol = Array.isArray(old.log) ? old.log : [], nl = Array.isArray(r.log) ? r.log : [];
     if (nl.length < ol.length || JSON.stringify(nl.slice(0, ol.length)) !== JSON.stringify(ol)) throw denied('The history of an issue cannot be changed.');
-    t.log = ol.concat(nl.slice(ol.length, ol.length + 20).filter(logOk).map(l => ({ at: str(l.at, 16), who: u.name, t: str(l.t, 2000), k: l.k === 's' ? 's' : 'c' })));
+    t.log = ol.concat(nl.slice(ol.length, ol.length + 20).filter(logOk).map(l => { const x = { at: str(l.at, 16), who: u.name, t: str(l.t, 2000), k: l.k === 's' ? 's' : 'c' }; const a = attIds(l.a); if (a && a.length) x.a = a; return x; }));
+    const oa = Array.isArray(old.att) ? old.att : [], na = Array.isArray(r.att) ? r.att : oa;
+    if (na.length < oa.length || JSON.stringify(na.slice(0, oa.length).map(a => a && a.id)) !== JSON.stringify(oa.map(a => a.id))) throw denied('Attached images cannot be removed.');
+    t.att = oa.concat(na.slice(oa.length, oa.length + 6).map(a => attClean(a, u)).filter(Boolean)).slice(0, 30);
     if (r.status !== old.status) {
       const ok = SUP_STATUS.includes(r.status) && ((r.status === 'Closed' && old.status !== 'Closed') || (r.status === 'Open' && ['Resolved', 'Waiting for you'].includes(old.status)));
       if (!ok) throw denied('Only the administrator can set an issue to ' + str(r.status, 30) + '.');
@@ -171,6 +178,29 @@ R['POST /api/sync'] = async (req, res, u) => {
   if (acts.length) await db.query('INSERT INTO activity_log (user_id, who, what, pid, type, app_time) SELECT $1, x.who, x.what, x.pid, x.type, x.t FROM jsonb_to_recordset($2::jsonb) AS x(t text, who text, what text, pid text, type text) RETURNING id', [u.id, JSON.stringify(acts.slice(0, 2000))]);
   send(res, 200, { results });
 };
+/* images for support issues: upload (JSON with base64), view (only the uploader, the person who raised the issue, or the administrator) */
+const MAX_IMG = 3 * 1024 * 1024;
+const magicOk = (b, mime) => mime === 'image/jpeg' ? b[0] === 0xFF && b[1] === 0xD8 : mime === 'image/png' ? b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) : mime === 'image/gif' ? b.slice(0, 4).toString('latin1') === 'GIF8' : mime === 'image/webp' ? b.slice(0, 4).toString('latin1') === 'RIFF' && b.slice(8, 12).toString('latin1') === 'WEBP' : false;
+R['POST /api/att'] = async (req, res, u) => {
+  if (!u) return fail(res, 401, 'Not signed in'); if (u.must_change) return fail(res, 403, 'Change your password first.');
+  const b = await readBody(req, Math.ceil(MAX_IMG * 1.4) + 4096); const mime = String(b.type || ''); const ticket = str(b.ticket, 40);
+  if (!IMG_MIME.includes(mime)) return fail(res, 415, 'Only JPG, PNG, WebP or GIF images can be attached.'); if (!/^[A-Za-z0-9_-]{1,40}$/.test(ticket)) return fail(res, 400, 'Which issue is this for?');
+  const buf = Buffer.from(String(b.data || ''), 'base64'); if (!buf.length) return fail(res, 400, 'Empty image.'); if (buf.length > MAX_IMG) return fail(res, 413, 'The image is larger than 3 MB.'); if (!magicOk(buf, mime)) return fail(res, 415, 'This file is not a valid image.');
+  const cnt = (await db.query('SELECT count(*)::int AS n FROM attachments WHERE owner_id = $1 AND created_at > now() - interval \'1 hour\'', [u.id]))[0].n; if (cnt >= 60) return fail(res, 429, 'Too many images in the last hour. Try again later.');
+  const id = crypto.randomBytes(18).toString('base64url');
+  await db.query("INSERT INTO attachments (id, owner_id, ticket_id, name, mime, size, data) VALUES ($1, $2, $3, $4, $5, $6, decode($7, 'base64')) RETURNING id", [id, u.id, ticket, str(b.name, 120), mime, buf.length, buf.toString('base64')]);
+  await db.query('INSERT INTO change_log (user_id, user_name, collection, op, ref, ip) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id', [u.id, u.name, 'attachments', 'upload ' + buf.length + ' bytes', ticket, ipOf(req)]);
+  send(res, 200, { id, name: str(b.name, 120), type: mime, size: buf.length });
+};
+R['GET /api/att/:id'] = async (req, res, u, id) => {
+  if (!u) return fail(res, 401, 'Not signed in');
+  const r = (await db.query("SELECT owner_id, ticket_id, name, mime, encode(data, 'base64') AS b64 FROM attachments WHERE id = $1", [id]))[0]; if (!r) return fail(res, 404, 'Not found');
+  let ok = r.owner_id === u.id || await isAdmin(u);
+  if (!ok) { const t = await db.query("SELECT 1 AS e FROM collections c, jsonb_array_elements(CASE WHEN jsonb_typeof(c.data) = 'array' THEN c.data ELSE '[]'::jsonb END) x WHERE c.name = 'tickets' AND x->>'id' = $1 AND x->>'uid' = $2", [r.ticket_id, u.id]); ok = t.length > 0; }
+  if (!ok) return fail(res, 404, 'Not found');
+  const buf = Buffer.from(r.b64, 'base64');
+  res.writeHead(200, Object.assign({}, SEC_HEADERS, { 'Content-Type': r.mime, 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=86400', 'Content-Disposition': 'inline; filename="' + String(r.name || 'image').replace(/[^\w.\- ]/g, '_') + '"', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'" })); res.end(buf);
+};
 /* first upload of the app data into an empty database (administrator only) */
 R['POST /api/bootstrap'] = async (req, res, u) => {
   if (!u) return fail(res, 401, 'Not signed in'); if (!(await isAdmin(u))) return fail(res, 403, 'Only the administrator can load the first data.'); if (u.must_change) return fail(res, 403, 'Change your password first.');
@@ -232,7 +262,7 @@ const server = http.createServer(async (req, res) => {
       const origin = req.headers.origin; if (origin) { const host = req.headers['x-forwarded-host'] && TRUST_PROXY ? req.headers['x-forwarded-host'] : req.headers.host; try { if (new URL(origin).host !== host) return fail(res, 403, 'Cross-site request blocked'); } catch (x) { return fail(res, 403, 'Bad origin'); } }
       if (!/^application\/json/.test(String(req.headers['content-type'] || ''))) return fail(res, 415, 'JSON only');
     }
-    let key = req.method + ' ' + p, id = null; if (!R[key]) { const m = p.match(/^\/api\/users\/([A-Za-z0-9_-]{1,40})(\/reset)?$/); if (m) { id = m[1]; key = req.method + ' /api/users/:id' + (m[2] || ''); } }
+    let key = req.method + ' ' + p, id = null; if (!R[key]) { const m = p.match(/^\/api\/users\/([A-Za-z0-9_-]{1,40})(\/reset)?$/); if (m) { id = m[1]; key = req.method + ' /api/users/:id' + (m[2] || ''); } const ma = p.match(/^\/api\/att\/([A-Za-z0-9_-]{16,64})$/); if (ma) { id = ma[1]; key = req.method + ' /api/att/:id'; } }
     const h = R[key]; if (!h) return fail(res, 404, 'Not found');
     const u = key === 'POST /api/login' || key === 'GET /api/health' ? null : await currentUser(req);
     await h(req, res, u, id);

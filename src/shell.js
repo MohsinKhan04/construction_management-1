@@ -24,10 +24,10 @@ function render() {
   const title = route.startsWith('project-') ? 'Project' : route.startsWith('enq-') ? 'Enquiry workspace' : route.startsWith('sop-') ? 'SOP' : TITLES[route];
   const sec_ = SECOF[route.startsWith('project-') ? 'projects' : route.startsWith('enq-') ? 'precon' : route.startsWith('sop-') ? 'sops' : route] || ['Overview', '#3B82F6']; window.SECNAME = sec_[0]; document.getElementById('app').style.setProperty('--sec', sec_[1]);
   document.getElementById('top').innerHTML = `<div class="crumb"><button class="btn sm menu" data-act="menu" aria-label="Menu">☰</button>${e(title)}</div><div class="ctx"><span class="acctchip" style="--ac:${ACCT[S.ent].c}"><b>${ACCT[S.ent].m}</b>${ACCT[S.ent].n}</span><label for="userSel">User</label><select id="userSel" data-user="1" title="Signed-in user · role">${userOpts()}</select><span class="today">Mon ${fd(TODAY)} · ${nowHM()}</span><span class="demo">Demo data</span></div>`;
-  const w = document.getElementById('work'); const st = w.scrollTop;
+  const w = document.getElementById('work'); const st = w.scrollTop; const wst = window.scrollY; const inner = [...w.querySelectorAll('.boqscroll')].map(x => [x.scrollTop, x.scrollLeft]);
   const rk = route.startsWith('project-') ? 'projects' : route.startsWith('enq-') ? 'precon' : route.startsWith('sop-') ? 'sops' : route;
   w.innerHTML = `<div class="wrap">${!canSee(rk) ? noAccess(rk) : route.startsWith('project-') ? V.project(route.slice(8)) : route.startsWith('enq-') ? V.enq(route.slice(4)) : route.startsWith('sop-') ? sopPage(route.slice(4)) : V[route]()}</div>`; mobileChrome(route, myq); if (window.chatSync) chatSync(); if (window.erpPost) erpPost();
-  if (render.keep) w.scrollTop = st; else w.scrollTop = 0; render.keep = false;
+  if (render.keep) { w.scrollTop = st; if (wst) window.scrollTo(0, wst); w.querySelectorAll('.boqscroll').forEach((x, i) => { if (inner[i]) { x.scrollTop = inner[i][0]; x.scrollLeft = inner[i][1]; } }); } else w.scrollTop = 0; render.keep = false;
   document.getElementById('app').classList.remove('navopen');
 }
 const rerender = () => { render.keep = true; save(); render(); };

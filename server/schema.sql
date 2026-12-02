@@ -24,3 +24,8 @@ CREATE TABLE IF NOT EXISTS auth_log (
   id bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), login text, user_id text, event text, ok boolean, ip text, ua text);
 CREATE INDEX IF NOT EXISTS auth_log_at ON auth_log (at DESC);
 CREATE TABLE IF NOT EXISTS ip_attempts (ip text PRIMARY KEY, fails int NOT NULL DEFAULT 0, window_start timestamptz NOT NULL DEFAULT now());
+-- images attached to support issues (only the person who raised the issue and the administrator can open them)
+CREATE TABLE IF NOT EXISTS attachments (
+  id text PRIMARY KEY, owner_id text NOT NULL, ticket_id text NOT NULL, name text, mime text NOT NULL, size int NOT NULL,
+  data bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS attachments_ticket ON attachments (ticket_id);
