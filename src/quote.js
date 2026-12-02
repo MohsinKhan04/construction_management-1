@@ -27,8 +27,8 @@ function inWords(n) {
 
 /* ---------- versions ---------- */
 const qvNo = (q, r) => 'Q-26-' + enqKey(q) + '-R' + r;
-function quoteLines(q, disc) { const d = disc == null ? (+q.disc || 0) : disc; return q.items.filter(i => (i.chk !== 'Not in drawing' || i.keep) && +i.qty > 0).map(i => { const rate = Math.round(raRow(q, i).rate * (1 - d / 100)); return { no: i.no, desc: i.desc, unit: i.unit, qty: +i.qty, rate, amt: rate * +i.qty }; }); }
-function snap(q, disc) { const L = quoteLines(q, disc); const c = quoteCalc(q); const value = L.reduce((s, x) => s + x.amt, 0); const cost = c.cost; return { items: L, value, cost, margin: value ? (value - cost) / value * 100 : 0, disc: disc == null ? (+q.disc || 0) : disc }; }
+function quoteLines(q, disc) { const d = disc == null ? (+q.disc || 0) : disc; return q.items.filter(i => (i.chk !== 'Not in drawing' || i.keep) && +i.qty > 0).map(i => { const rate = Math.round(qNetRate(q, i, d)); return { no: i.no, desc: i.desc, unit: i.unit, qty: +i.qty, rate, amt: rate * +i.qty, c: Math.round(raRow(q, i).cost * 100) / 100, idisc: +i.disc || 0 }; }); }
+function snap(q, disc) { const L = quoteLines(q, disc); const value = L.reduce((s, x) => s + x.amt, 0); const cost = L.reduce((s, x) => s + x.c * x.qty, 0); return { items: L, value, cost, margin: value ? (value - cost) / value * 100 : 0, disc: disc == null ? (+q.disc || 0) : disc }; }
 function qvInit(q) {
   if (q.qv && q.qv.length) return q.qv;
   q.qv = []; const n = q.rev || 0; const sub = q.submitted;
@@ -188,6 +188,7 @@ function versionsCard(q) {
     { t: 'Reason', f: v => `<span class="sm">${e(v.reason || '')}</span>` },
     { t: 'Discount', num: 1, f: v => (qvData(q, v).disc || 0) + '%' },
     { t: 'Value', num: 1, f: (v, i) => { const val = qvData(q, v).value; const prev = vs[vs.indexOf(v) - 1]; const dv = prev ? val - qvData(q, prev).value : 0; return `<b>${inr(val)}</b>${dv ? `<div class="sm" style="color:${dv < 0 ? 'var(--bad)' : 'var(--good)'}">${dv < 0 ? '−' : '+'}${inr(Math.abs(dv))} vs R${prev.rev}</div>` : ''}`; } },
+    { t: 'Profit', num: 1, f: v => { const d = qvData(q, v); return inr(d.value - d.cost); } },
     { t: 'Margin', num: 1, f: v => qvData(q, v).margin.toFixed(1) + '%' },
     { t: 'Status', f: v => { const [t, c] = qvStatus(q, v); return pill(t, c) + (v.subAt ? `<div class="sm muted">sent ${fdt(v.subAt)}</div>` : ''); } },
     { t: 'Documents', f: v => `<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-act="qvView" data-k="${k}" data-r="${v.rev}">View</button><button class="btn sm" data-act="qvXls" data-k="${k}" data-r="${v.rev}">Excel</button><button class="btn sm pri" data-act="qvPdf" data-k="${k}" data-r="${v.rev}">PDF</button></div>` },
@@ -241,6 +242,36 @@ const ACT11 = {
   exDel: d => { const s = settingsOf(); s.extra.splice(+d.i, 1); rerender(); },
 };
 
+/* ---------- revision comparison: value, cost, profit and margin per revision, and item by item ---------- */
+const pctCh = (a, b) => b ? ((a - b) / Math.abs(b) * 100) : 0;
+const chTxt = (a, b, money = true) => { const d = a - b; if (Math.abs(d) < (money ? 0.5 : 0.05)) return '<span class="muted">no change</span>'; const c = d < 0 ? 'var(--bad)' : 'var(--good)'; return `<span style="color:${c}">${d < 0 ? '−' : '+'}${money ? inr(Math.abs(d)) : Math.abs(d).toFixed(1) + ' pts'}</span>${money && b ? `<div class="sm muted">${d < 0 ? '−' : '+'}${Math.abs(pctCh(a, b)).toFixed(1)}%</div>` : ''}`; };
+function revCompareCard(q) {
+  const k = enqKey(q); const vs = qvInit(q); if (vs.length < 2) return card('Revision comparison', `<div class="empty">Only ${e(vs[0].no)} so far. When the quotation is revised, each revision is compared here: value, cost, profit and margin, in amount and %.</div>`);
+  const D = vs.map(v => { const d = qvData(q, v); return { v, value: d.value, cost: d.cost, profit: d.value - d.cost, margin: d.margin, disc: d.disc || 0, nid: (d.items || []).filter(x => x.idisc > 0).length, items: d.items || [], live: !v.frozen }; });
+  const head = D.map(x => `<th class="num">R${x.v.rev}${x.live ? ' <span class="sm muted">(draft)</span>' : ''}</th>`).join('');
+  const row = (label, f, cls = '') => `<tr class="${cls}"><td>${label}</td>${D.map((x, i) => `<td class="num">${f(x, i)}</td>`).join('')}</tr>`;
+  const prev = i => D[Math.max(0, i - 1)];
+  const tbl = `<div class="tbl"><table><thead><tr><th></th>${head}</tr></thead><tbody>
+    ${row('Quoted value', x => `<b>${inr(x.value)}</b>`)}${row('Cost (rate analysis)', x => inr(x.cost))}${row('Profit', x => inr(x.profit))}${row('Margin', x => `<span style="color:${x.margin < S.doa.minMargin ? 'var(--bad)' : 'inherit'}">${x.margin.toFixed(1)}%</span>`)}${row('Overall discount', x => x.disc + '%')}${row('Items with own discount', x => x.nid || '—')}
+    ${row('<b>Value change vs previous</b>', (x, i) => i ? chTxt(x.value, prev(i).value) : '—', 'sec2')}${row('Cost change vs previous', (x, i) => i ? chTxt(x.cost, prev(i).cost) : '—')}${row('Profit change vs previous', (x, i) => i ? chTxt(x.profit, prev(i).profit) : '—')}${row('Margin change vs previous', (x, i) => i ? chTxt(x.margin, prev(i).margin, false) : '—')}
+    ${row('<b>Value change vs R0</b>', (x, i) => i ? chTxt(x.value, D[0].value) : '—', 'sec2')}${row('Profit change vs R0', (x, i) => i ? chTxt(x.profit, D[0].profit) : '—')}
+  </tbody></table></div>`;
+  const sel = (S.qvCmpSel || {})[k] || [D[0].v.rev, D[D.length - 1].v.rev]; const A = D.find(x => x.v.rev === +sel[0]) || D[0], B = D.find(x => x.v.rev === +sel[1]) || D[D.length - 1];
+  const nos = [...new Set([...A.items.map(x => x.no), ...B.items.map(x => x.no)])];
+  const rows = nos.map(no => { const a = A.items.find(x => x.no === no), b = B.items.find(x => x.no === no); const aa = a ? a.amt : 0, bb = b ? b.amt : 0; return { no, desc: (b || a).desc, unit: (b || a).unit, a, b, d: bb - aa }; }).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+  const changed = rows.filter(r => Math.abs(r.d) >= 1);
+  const opt = (i, cur) => D.map(x => `<option value="${x.v.rev}" ${x.v.rev === cur ? 'selected' : ''}>R${x.v.rev}</option>`).join('');
+  const sum = `<b>R${A.v.rev} → R${B.v.rev}:</b> value ${chTxt(B.value, A.value).replace(/<div[^>]*>/, ' (').replace('</div>', ')')} · cost ${chTxt(B.cost, A.cost).replace(/<div[^>]*>/, ' (').replace('</div>', ')')} · profit ${chTxt(B.profit, A.profit).replace(/<div[^>]*>/, ' (').replace('</div>', ')')} · margin ${A.margin.toFixed(1)}% → ${B.margin.toFixed(1)}%`;
+  const items = table([
+    { t: 'Item', f: r => `<b class="code">${e(r.no)}</b>` }, { t: 'Description', f: r => `<span class="sm">${e(String(r.desc).slice(0, 70))}</span>` },
+    { t: `Qty R${A.v.rev} → R${B.v.rev}`, num: 1, f: r => `${r.a ? (+r.a.qty).toLocaleString('en-IN') : '—'} → ${r.b ? (+r.b.qty).toLocaleString('en-IN') : '—'}` },
+    { t: `Rate R${A.v.rev} → R${B.v.rev}`, num: 1, f: r => `${r.a ? inrFull(r.a.rate) : '—'} → ${r.b ? inrFull(r.b.rate) : '—'}${r.b && r.b.idisc ? `<div class="sm muted">item disc. ${r.b.idisc}%</div>` : ''}` },
+    { t: 'Amount change', num: 1, f: r => r.a && r.b ? chTxt(r.b.amt, r.a.amt) : r.b ? '<span class="pill info">added</span>' : '<span class="pill warn">removed</span>' },
+  ], changed.slice(0, 80), { empty: 'No item changed between these two revisions.' });
+  return card('Revision comparison — value, cost, profit and margin', `<div class="stack" style="padding:12px 16px">${tbl}<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><b class="sm">Item by item:</b><select data-qvcmp="${k}|0" aria-label="Compare from revision">${opt(0, A.v.rev)}</select><span class="sm">→</span><select data-qvcmp="${k}|1" aria-label="Compare to revision">${opt(1, B.v.rev)}</select><span class="sm">${changed.length} of ${rows.length} items changed</span></div><div class="sm">${sum}</div></div>${items}`, `<span class="sm muted">Cost is the rate-analysis cost frozen when each revision was sent; a draft revision uses today's rates.</span>`, true);
+}
+document.addEventListener('change', ev => { const t = ev.target; if (!t.dataset || !t.dataset.qvcmp) return; const [k, i] = t.dataset.qvcmp.split('|'); S.qvCmpSel = S.qvCmpSel || {}; const q = enqByKey(k); const vs = qvInit(q); const cur = S.qvCmpSel[k] || [vs[0].rev, vs[vs.length - 1].rev]; cur[+i] = +t.value; S.qvCmpSel[k] = cur; rerender(); });
+
 /* hook versions card into the Quotation tab */
 const _enqTabBodyV = enqTabBody;
-enqTabBody = function (q, tab, lock) { const b = _enqTabBodyV(q, tab, lock); return tab === 'quote' && q.items.length ? b + versionsCard(q) : b; };
+enqTabBody = function (q, tab, lock) { const b = _enqTabBodyV(q, tab, lock); return tab === 'quote' && q.items.length ? b + versionsCard(q) + revCompareCard(q) : b; };

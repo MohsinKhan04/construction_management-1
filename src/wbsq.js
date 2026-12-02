@@ -43,7 +43,7 @@ function templateFit(t, items) {
   let m = 0; items.forEach(i => { const c = mapWbs(i.desc, l2); const el = l2.find(x => x.c === c); if (el && normUnit(el.u) === normUnit(i.unit)) m++; });
   return { m, n: items.length };
 }
-function quoteItems(q) { return q.items.filter(i => +i.qty > 0).map(i => ({ no: i.no, desc: i.desc, unit: i.unit, qty: +i.qty, rate: Math.round(raRow(q, i).rate * (1 - (q.disc || 0) / 100)) })); }
+function quoteItems(q) { return q.items.filter(i => +i.qty > 0).map(i => ({ no: i.no, desc: i.desc, unit: i.unit, qty: +i.qty, rate: Math.round(qNetRate(q, i)) })); }
 function contractItemsOf(pid) { return (S.contracts[pid] ? S.contracts[pid].items : []).map(i => ({ no: i.no, desc: i.desc, unit: i.unit, qty: +i.qty, rate: +i.rate })); }
 
 /* proposal state for an enquiry before the project is created */

@@ -747,6 +747,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   .chain .lnk b{white-space:normal;overflow-wrap:anywhere}
   .logobox .row{flex-wrap:wrap}
 }
+.fwin{display:flex;flex-direction:column;gap:2px;font-size:12px}.fwin>span:first-child{color:var(--muted)}
+.fwwork{margin-top:8px;padding:8px 10px;border-left:3px solid var(--acc,#2563eb);background:var(--sunk);font-size:12.5px;line-height:1.7;font-variant-numeric:tabular-nums}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -2299,11 +2301,14 @@ function raRow(q, it) {
   const cost = M + W + L + LIFT + ADM + PF;
   return { M, W, L, LIFT, ADM, PF, steps, cost, rate: Math.round(cost * (1 + r.op / 100)) };
 }
+const qNetRate = (q, i, d) => raRow(q, i).rate * (1 - (+i.disc || 0) / 100) * (1 - (d == null ? (+q.disc || 0) : d) / 100);
+const qDiscEd = q => !q.quoteAppr && !enqPend(q, 'quote') && !q.submitted && q.stg < 8 && !q.won && !q.lost && canEditCom();
 function quoteCalc(q) {
   const its = q.items.filter(i => (i.chk !== 'Not in drawing' || i.keep) && +i.qty > 0);
   const cost = its.reduce((s, i) => s + (+i.qty || 0) * raRow(q, i).cost, 0), gross = its.reduce((s, i) => s + (+i.qty || 0) * raRow(q, i).rate, 0);
-  const value = gross * (1 - (+q.disc || 0) / 100);
-  return { cost, gross, value, margin: value ? (value - cost) / value * 100 : 0, n: its.length };
+  const afterItem = its.reduce((s, i) => s + (+i.qty || 0) * raRow(q, i).rate * (1 - (+i.disc || 0) / 100), 0);
+  const value = afterItem * (1 - (+q.disc || 0) / 100);
+  return { cost, gross, value, margin: value ? (value - cost) / value * 100 : 0, n: its.length, idisc: gross - afterItem, nIdisc: its.filter(i => +i.disc > 0).length, odisc: afterItem - value, profit: value - cost };
 }
 // overrides of the earlier single-estimate helpers so approvals & alerts follow the enquiry's own quotation
 function boqCalc() { const q = ENQ('ENQ/26-27/034'); if (!q) return { net: 100, price: 0 }; const c = quoteCalc(q); return { net: c.margin, price: c.value, direct: c.cost, oh: 0, cost: c.cost, gross: c.margin }; }
@@ -2476,9 +2481,9 @@ function enqTabBody(q, tab, lock) {
   }
   if (tab === 'quote') {
     const c = quoteCalc(q); const ok = c.margin >= S.doa.minMargin;
-    return `<div class="kpis">${kpi('Cost (rate analysis)', inr(c.cost), c.n + ' items')}${kpi('Quotation before discount', inr(c.gross), 'profit as per rate analysis')}${kpi('Quotation value', inr(c.value), 'discount ' + (q.disc || 0) + '%')}${kpi('Net margin', c.margin.toFixed(1) + '%', 'policy ≥ ' + S.doa.minMargin + '%', ok ? 'good' : 'bad')}${kpi('Status', q.quoteAppr ? 'Approved' : 'Draft', q.submitted ? 'submitted ' + fds(q.submitted.slice(0, 10)) : 'not submitted')}</div>` +
-      `<div class="grid g21">${card('Quotation (priced BOQ)', table([{ t: 'Item', k: 'no' }, { t: 'Description', k: 'desc' }, { t: 'Unit', k: 'unit' }, { t: 'Qty', num: 1, f: i => (+i.qty).toLocaleString('en-IN') }, { t: 'Rate ₹', num: 1, f: i => inrFull(raRow(q, i).rate * (1 - (q.disc || 0) / 100)) }, { t: 'Amount', num: 1, f: i => `<b>${inr(raRow(q, i).rate * (1 - (q.disc || 0) / 100) * i.qty)}</b>` }], q.items), `<b>${inr(c.value)}</b>`, true)}
-      ${card('Approval & submission', `<div class="stack"><div class="f"><label for="disc-${k}">Negotiated discount %</label><input id="disc-${k}" type="number" step="0.5" value="${q.disc || 0}" data-qd="${k}" ${q.stg >= 8 || !canEditCom() ? 'disabled' : ''}></div>${rule(ok ? `<b>Within policy.</b> Margin ${c.margin.toFixed(1)}% ≥ ${S.doa.minMargin}% — Project Planning Head approves.` : `<b>Below minimum margin.</b> ${c.margin.toFixed(1)}% < ${S.doa.minMargin}% — MD approval required before the quotation goes out.`)}<dl class="kv"><dt>BOQ finalised</dt><dd>${q.boqFinal ? fdt(q.boqFinal.at) + ' · ' + e(q.boqFinal.by) : '—'}</dd><dt>Rate analysis approved</dt><dd>${q.rateAppr ? fdt(q.rateAppr.at) + ' · ' + e(q.rateAppr.by) : '—'}</dd><dt>Quotation approved</dt><dd>${q.quoteAppr ? fdt(q.quoteAppr.at) + ' · ' + e(q.quoteAppr.by) : '—'}</dd><dt>Submitted</dt><dd>${q.submitted ? fdt(q.submitted) + (q.rev ? ' · R' + q.rev : '') : '—'}</dd><dt>Result</dt><dd>${q.won ? 'Won · WO ' + e(q.won.wo) : q.lost ? 'Lost · ' + e(q.lost) : '—'}</dd></dl>${quoteActs(q)}</div>`)}</div>`;
+    return `<div class="kpis">${kpi('Cost (rate analysis)', inr(c.cost), c.n + ' items')}${kpi('Quotation before discount', inr(c.gross), 'profit as per rate analysis')}${kpi('Discounts', inr(c.idisc + c.odisc), (c.nIdisc ? c.nIdisc + ' item' + (c.nIdisc > 1 ? 's' : '') + ' ' + inr(c.idisc) + ' · ' : '') + 'overall ' + (q.disc || 0) + '%')}${kpi('Quotation value', inr(c.value), 'profit ' + inr(c.profit))}${kpi('Net margin', c.margin.toFixed(1) + '%', 'policy ≥ ' + S.doa.minMargin + '%', ok ? 'good' : 'bad')}${kpi('Status', q.quoteAppr ? 'Approved' : 'Draft', q.submitted ? 'submitted ' + fds(q.submitted.slice(0, 10)) : 'not submitted')}</div>` +
+      `<div class="grid g21">${card('Quotation (priced BOQ)', table([{ t: 'Item', k: 'no' }, { t: 'Description', k: 'desc' }, { t: 'Unit', k: 'unit' }, { t: 'Qty', num: 1, f: i => (+i.qty).toLocaleString('en-IN') }, { t: 'Rate (analysis) ₹', num: 1, f: i => inrFull(raRow(q, i).rate) }, { t: 'Item disc. %', num: 1, f: i => qDiscEd(q) ? `<input type="number" min="0" max="50" step="0.5" value="${+i.disc || ''}" placeholder="0" data-qid="${k}|${q.items.indexOf(i)}" style="width:64px" aria-label="Discount % on item ${e(i.no)}">` : (+i.disc ? (+i.disc) + '%' : '') }, { t: 'Net rate ₹', num: 1, f: i => `${inrFull(qNetRate(q, i))}${+i.disc || +q.disc ? `<div class="sm muted">−${inrFull(raRow(q, i).rate - qNetRate(q, i))}</div>` : ''}` }, { t: 'Amount', num: 1, f: i => `<b>${inr(qNetRate(q, i) * i.qty)}</b>` }, { t: 'Margin', num: 1, f: i => { const r = qNetRate(q, i), co = raRow(q, i).cost; const m = r ? (r - co) / r * 100 : 0; return `<span style="color:${m < S.doa.minMargin ? 'var(--bad)' : 'inherit'}">${m.toFixed(1)}%</span>`; } }], q.items), `<b>${inr(c.value)}</b>`, true)}
+      ${card('Approval & submission', `<div class="stack"><div class="f"><label for="disc-${k}">Negotiated discount %</label><input id="disc-${k}" type="number" step="0.5" value="${q.disc || 0}" data-qd="${k}" ${!qDiscEd(q) ? 'disabled' : ''}><span class="sm muted">${qDiscEd(q) ? 'On top of any item discounts in the table. Locked once the quotation is sent for approval — revise the quotation to change it.' : 'Locked: the quotation is ' + (q.quoteAppr ? 'approved' : enqPend(q, 'quote') ? 'with the approver' : 'closed') + '. Use “Revise quotation” to change discounts.'}</span></div>${rule(ok ? `<b>Within policy.</b> Margin ${c.margin.toFixed(1)}% ≥ ${S.doa.minMargin}% — Project Planning Head approves.` : `<b>Below minimum margin.</b> ${c.margin.toFixed(1)}% < ${S.doa.minMargin}% — MD approval required before the quotation goes out.`)}<dl class="kv"><dt>BOQ finalised</dt><dd>${q.boqFinal ? fdt(q.boqFinal.at) + ' · ' + e(q.boqFinal.by) : '—'}</dd><dt>Rate analysis approved</dt><dd>${q.rateAppr ? fdt(q.rateAppr.at) + ' · ' + e(q.rateAppr.by) : '—'}</dd><dt>Quotation approved</dt><dd>${q.quoteAppr ? fdt(q.quoteAppr.at) + ' · ' + e(q.quoteAppr.by) : '—'}</dd><dt>Submitted</dt><dd>${q.submitted ? fdt(q.submitted) + (q.rev ? ' · R' + q.rev : '') : '—'}</dd><dt>Result</dt><dd>${q.won ? 'Won · WO ' + e(q.won.wo) : q.lost ? 'Lost · ' + e(q.lost) : '—'}</dd></dl>${quoteActs(q)}</div>`)}</div>`;
   }
   if (tab === 'contract') {
     if (!q.won) return card('Project & WBS link', '<div class="empty">Available once the enquiry is won.</div>');
@@ -2569,9 +2574,9 @@ async function raXlsx(b) {
   let X; try { X = await loadXLSX(); } catch (x) { toast('Could not load the Excel library — check the connection and try again.'); return; }
   const c = S.contracts[b.pid]; const p = P(b.pid); const T = billTotals(b);
   const rows = [[ACCT[S.ent].n], ['RUNNING ACCOUNT BILL – ABSTRACT', '', '', '', '', '', '', '', '', '', '', b.no], ['Project', p.name], ['Client', p.client], ['Contract / quotation', c.quoteNo], ['Bill period', fd(b.from) + ' to ' + fd(b.to)], ['Prepared', fdt(b.at) + ' · ' + b.by], [],
-    ['Item', 'WBS', 'Description', 'Unit', 'BOQ qty', 'Rate (₹)', 'Previous qty', 'This bill qty', 'Cumulative qty', 'Previous amount (₹)', 'This bill amount (₹)', 'Cumulative amount (₹)', '% of BOQ']];
+    ['Item', 'WBS', 'Description', 'Unit', 'BOQ qty', 'Rate (₹)', 'Previous qty', 'This bill qty', 'Cumulative qty', 'Previous amount (₹)', 'This bill amount (₹)', 'Cumulative amount (₹)', '% of BOQ', 'Balance qty']];
   const r0 = rows.length + 1;
-  b.lines.forEach((l, n) => { const it = c.items[l.i]; const r = r0 + n; rows.push([it.no, it.wbs, it.desc, it.unit, it.qty, it.rate, +billedQty(b.pid, l.i, b.id).toFixed(3), l.qty, { f: `G${r}+H${r}` }, { f: `G${r}*F${r}` }, { f: `H${r}*F${r}` }, { f: `I${r}*F${r}` }, { f: `I${r}/E${r}` }]); });
+  b.lines.forEach((l, n) => { const it = c.items[l.i]; const r = r0 + n; rows.push([it.no, it.wbs, it.desc, it.unit, it.qty, it.rate, +billedQty(b.pid, l.i, b.id).toFixed(3), l.qty, { f: `G${r}+H${r}` }, { f: `G${r}*F${r}` }, { f: `H${r}*F${r}` }, { f: `I${r}*F${r}` }, { f: `I${r}/E${r}` }, { f: `E${r}-I${r}` }]); });
   const rl = r0 + b.lines.length - 1, rt = rl + 1;
   rows.push(['', '', 'TOTAL', '', '', '', '', '', '', { f: `SUM(J${r0}:J${rl})` }, { f: `SUM(K${r0}:K${rl})` }, { f: `SUM(L${r0}:L${rl})` }, '']);
   rows.push([]);
@@ -2637,7 +2642,7 @@ const ACT4 = {
   qReply: d => { const q = enqByKey(d.k); const x = q.queries.find(y => y.id === d.id); const it = q.items.find(i => i.no === x.item); modal('Record client reply · ' + x.id, rule(e(x.q)) + fields([{ k: 'reply', l: 'Client reply', type: 'textarea', req: 1, w: 1 }, { k: 'res', l: 'Resolution', type: 'select', o: [['keep', 'No change to BOQ'], ['qty', 'Revise BOQ quantity'], ['add', 'Add / keep item in scope'], ['drop', 'Remove item from scope']] }, { k: 'qty', l: 'Revised quantity (if revising)', type: 'number', v: it ? (it.drgQty ?? it.qty) : '' }]),
     f => { x.reply = f.reply; x.repliedAt = TODAY + ' ' + nowHM(); x.status = 'Answered'; if (it) { if (f.res === 'qty' || f.res === 'add') { it.qty = +f.qty || it.qty; it.chk = 'OK (revised)'; it.keep = true; } if (f.res === 'keep') it.chk = 'OK (revised)'; if (f.res === 'drop') { it.chk = 'Not in drawing'; it.keep = false; it.qty = 0; } it.remark = 'Client: ' + f.reply; } elog(q, `Reply recorded for ${x.id} — ${f.res === 'qty' ? 'quantity revised' : f.res === 'drop' ? 'item removed' : f.res === 'add' ? 'item added' : 'no change'}`); }, 'Save reply'); },
   boqFinal: d => { const q = enqByKey(d.k); if (S.approvals.some(a => a.ref === q.id && a.kind === 'boqfinal' && a.status === 'Pending')) return; const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift({ id, kind: 'boqfinal', ref: q.id, pid: null, t: `Finalise BOQ – ${q.client} (${q.id}), ${q.items.length} items`, amt: null, role: 'Project Planning Head', rule: 'Pre-construction: BOQ finalised only after every item is checked against drawings and client queries are closed', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 1), status: 'Pending' }); q.stg = 4; q.ret = null; elog(q, `BOQ sent for finalisation approval (${id})`); toast(id + ' sent to Project Planning Head'); rerender(); },
-  quoteAppr: d => { const q = enqByKey(d.k); const c = quoteCalc(q); const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift({ id, kind: 'quote', ref: q.id, pid: null, t: `Quotation approval – ${q.client} (${q.id}) ${inr(c.value)}, margin ${c.margin.toFixed(1)}%`, amt: c.value, role: 'Project Planning Head', rule: 'Rate analysis & quotation: net margin below DOA minimum → MD; otherwise Project Planning Head', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' }); q.quotePrep = TODAY + ' ' + nowHM(); q.ret = null; elog(q, `Quotation ${inr(c.value)} sent for approval (${id})`); toast(id + ' sent to ' + (c.margin < S.doa.minMargin ? 'MD' : 'Project Planning Head')); rerender(); },
+  quoteAppr: d => { const q = enqByKey(d.k); const c = quoteCalc(q); const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift({ id, kind: 'quote', ref: q.id, pid: null, t: `Quotation approval – ${q.client} (${q.id}) ${inr(c.value)}, margin ${c.margin.toFixed(1)}%${c.idisc + c.odisc > 0 ? `, discounts ${inr(c.idisc + c.odisc)} (${c.nIdisc ? c.nIdisc + ' items, ' : ''}overall ${q.disc || 0}%)` : ''}`, amt: c.value, role: 'Project Planning Head', rule: 'Rate analysis & quotation: net margin below DOA minimum → MD; otherwise Project Planning Head', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' }); q.quotePrep = TODAY + ' ' + nowHM(); q.ret = null; elog(q, `Quotation ${inr(c.value)} sent for approval (${id})`); toast(id + ' sent to ' + (c.margin < S.doa.minMargin ? 'MD' : 'Project Planning Head')); rerender(); },
   quoteSubmit: d => { const q = enqByKey(d.k); q.submitted = TODAY + ' ' + nowHM(); q.stg = 7; q.quote = 'Q-26-' + enqKey(q) + '-R0'; q.quoteVal = Math.round(quoteCalc(q).value); q.mails.unshift({ at: q.submitted, to: q.email, subj: `Quotation ${q.quote} – ${q.work}`, n: 0 }); if (S.enqTab) delete S.enqTab[d.k]; elog(q, `Quotation ${q.quote} for ${inr(q.quoteVal)} submitted to client (valid 30 days)`); toast('Quotation submitted ' + fdt(q.submitted)); rerender(); },
   quoteRev: d => { const q = enqByKey(d.k); modal('Record revised quotation', fields([{ k: 'disc', l: 'Negotiated discount %', type: 'number', v: q.disc || 0 }, { k: 'note', l: 'Negotiation note', type: 'textarea', w: 1 }]), f => { q.disc = +f.disc || 0; q.rev = (q.rev || 0) + 1; q.quoteVal = Math.round(quoteCalc(q).value); elog(q, `Revised quotation R${q.rev} submitted: ${inr(q.quoteVal)} (discount ${q.disc}%). ${f.note || ''}`); if (quoteCalc(q).margin < S.doa.minMargin) toast('Margin now below minimum — MD approval needed for this revision'); }, 'Save revision'); },
   enqWon: d => { const q = enqByKey(d.k); modal('Mark enquiry won', fields([{ k: 'wo', l: 'Client work order / LOI no.', req: 1 }, { k: 'on', l: 'Date', type: 'date', v: TODAY }]), f => { q.won = { wo: f.wo, on: f.on }; q.stg = 8; q.status = 'Won'; elog(q, `Won — WO ${f.wo}`); S.enqTab = S.enqTab || {}; S.enqTab[d.k] = 'contract'; }, 'Mark won'); },
@@ -2648,7 +2653,7 @@ const ACT4 = {
     S.projects.push({ id, code: code_, name: q.client + ' – ' + q.work, short: q.work.split(/[,(]/)[0].slice(0, 26), ent: 'EPC', client: q.client, loc: q.loc, scope: q.work, value: Math.round(c.value), vars: 0, stage: 4, start: st, end: en, fend: en, plan: 0, act: 0, pm: 'R. Deshmukh', se: '—', margin: +c.margin.toFixed(1) });
     const t = S.wbsT.find(x => x.id === tid); const p = P(id); S.wbs[id] = wbsBuild(t, id, size / t.basis, {}); S.wbs[id].by = PEOPLE[S.role]; datesGeneric(S, p); S.raci[id] = JSON.parse(JSON.stringify(S.raciT)); S.team[id] = { ...S.team.P1, SE: '—', SS: '—', STORE: '—', CON: '—' }; S.gates[id] = [0, 1, 2, 3].map(i => ({ i, date: TODAY, by: 'Project Planning Head' }));
     const els = S.wbs[id].els.filter(x => x.lvl === 2);
-    S.contracts[id] = { pid: id, quoteNo: q.quote || ('Q-26-' + enqKey(q)), value: Math.round(c.value), items: q.items.filter(i => +i.qty > 0).map((i, k) => ({ no: String(k + 1).padStart(2, '0'), wbs: mapWbs(i.desc, els), desc: i.desc, unit: i.unit, qty: +i.qty, rate: Math.round(raRow(q, i).rate * (1 - (q.disc || 0) / 100)) })), gst: 18, retention: S.doa.retention, tds: 2, mobAdv: 0, advRecPct: 0, advRecovered: 0, opening: addDays(st, -1), openingNote: 'New contract' };
+    S.contracts[id] = { pid: id, quoteNo: q.quote || ('Q-26-' + enqKey(q)), value: Math.round(c.value), items: q.items.filter(i => +i.qty > 0).map((i, k) => ({ no: String(k + 1).padStart(2, '0'), wbs: mapWbs(i.desc, els), desc: i.desc, unit: i.unit, qty: +i.qty, rate: Math.round(qNetRate(q, i)) })), gst: 18, retention: S.doa.retention, tds: 2, mobAdv: 0, advRecPct: 0, advRecovered: 0, opening: addDays(st, -1), openingNote: 'New contract' };
     S.wbsLog.unshift({ at: TODAY + ' ' + nowHM(), pid: id, c: '', type: 'Assigned', what: `Project created from ${q.id}; WBS ${t.id} assigned; ${S.contracts[id].items.length} BOQ items linked to WBS`, by: PEOPLE[S.role], reason: 'Enquiry won – ' + q.won.wo });
     q.pid = id; elog(q, `Project ${code_} created; BOQ linked to WBS (${S.contracts[id].items.filter(x => x.wbs).length}/${S.contracts[id].items.length} auto-matched)`); toast(`${code_} created — check the BOQ ↔ WBS links on the project page`); rerender();
   },
@@ -2668,7 +2673,8 @@ document.addEventListener('change', ev => {
   const t = ev.target; const ds = t.dataset || {};
   if (ds.qi) { const [k, i, f] = ds.qi.split('|'); const q = enqByKey(k); const it = q.items[+i]; it[f] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? null : +t.value) : t.value; if (f === 'chk' || f === 'drgQty') elog(q, `Item ${it.no}: ${f === 'chk' ? 'check → ' + it.chk : 'drawing qty ' + it.drgQty}`); later(); }
   else if (ds.rp) { const [k, f] = ds.rp.split('|'); const q = enqByKey(k); q.rp[f] = +t.value || 0; elog(q, `Rate parameter ${f} = ${t.value}`); later(); }
-  else if (ds.qd) { const q = enqByKey(ds.qd); q.disc = +t.value || 0; later(); }
+  else if (ds.qd) { const q = enqByKey(ds.qd); if (!qDiscEd(q)) return; q.disc = Math.max(0, Math.min(50, +t.value || 0)); later(); }
+  else if (ds.qid) { const [kk, ix] = ds.qid.split('|'); const q = enqByKey(kk); const it = q && q.items[+ix]; if (!it || !qDiscEd(q)) return; const v = Math.max(0, Math.min(50, +t.value || 0)); if (v) it.disc = v; else delete it.disc; elog(q, `Item ${it.no} discount set to ${v}%`); later(); }
   else if (ds.qe) { const q = enqByKey(ds.qe); q.email = t.value; save(); }
   else if (ds.cw) { const [pid, i] = ds.cw.split('|'); const c = S.contracts[pid]; const old = c.items[+i].wbs; c.items[+i].wbs = t.value; S.wbsLog.unshift({ at: TODAY + ' ' + nowHM(), pid, c: t.value, type: 'BOQ link', what: `BOQ item ${c.items[+i].no} ${c.items[+i].desc} linked ${old || '—'} → ${t.value || '—'}`, by: PEOPLE[S.role], reason: '' }); later(); }
   else if (ds.bb) { if (ds.bb === 'pid') { S.billP = t.value; S.billFrom = null; S.raSel = null; } else { S.billFrom[ds.bb] = t.value; S.raSel = null; } later(); }
@@ -2750,7 +2756,7 @@ function sheetEditor(a, ctx, ed, title, rp, extra) {
   const add = list => ed ? `<tr><td></td><td colspan="6"><button class="btn sm" data-act="anAdd" data-ctx="${ctx}" data-l="${list}">+ ${list === 'mat' ? 'Material' : list === 'lab' ? 'Labour' : 'Sub-contract'} line</button>${list === 'lab' ? ` <button class="btn sm" data-act="anAddPct" data-ctx="${ctx}">+ Labour as % of material</button>` : ''}</td></tr>` : '';
   const rules = levelRules(a, rp); const g = a.geo; const gf = geoFactor(g);
   const rotRow = (a.mat || []).some(l => l.form) ? `<div class="geo"><b class="sm">♻ Shuttering rotations</b> <span class="sm">Number of times the shuttering is used: ${I('rot', a.rot || 1, 60, 'number', '1')} — the formwork cost above is divided by this number (${c.rot} → ${n(c.mat.filter(l => l.form).reduce((s2, l) => s2 + l.amt, 0))} per ${e(a.unit || 'unit')}).</span></div>` : '';
-  const geo = (a.mat || []).some(l => l.form) ? `<div class="geo"><b class="sm">📐 Formwork per cum from member size</b><div class="row" style="gap:6px;margin-top:4px">${ed ? `<select data-an="${ctx}~geo.shape" aria-label="Member shape"><option value="sides" ${(!g || g.shape === 'sides') ? 'selected' : ''}>Footing / column / edge – 2(L+W)×D</option><option value="slab" ${g && g.shape === 'slab' ? 'selected' : ''}>Slab soffit – L×W</option><option value="beam" ${g && g.shape === 'beam' ? 'selected' : ''}>Beam – (2D+W)×L</option></select>` : ''}L ${I('geo.L', g && g.L, 58)} W ${I('geo.W', g && g.W, 58)} D ${I('geo.D', g && g.D, 58)} m → <b>${gf ? gf.toFixed(4) : '—'} sqm/cum</b>${ed && gf ? ` <button class="btn sm" data-act="anGeo" data-ctx="${ctx}">Use for formwork qty</button>` : ''}</div></div>` : '';
+  const geo = (a.mat || []).some(l => l.form) ? fwPanel(a, ctx, ed, I, title) : '';
   return `<div class="sheethead"><div class="row" style="gap:14px"><span>Unit ${ed ? `<select data-an="${ctx}~unit" aria-label="Unit of the analysis">${unitOpts(a.unit)}</select>` : `<b>${e(a.unit || '')}</b>`}</span><span>Level / height ${I('level', a.level, 60, 'number', '0.1')} m</span><span class="sm muted">Level rules → lift ${rules.lift}%${rules.hasForm ? ', staging ' + rules.stg + '%' : ''}</span>${ed ? `<button class="btn sm" data-act="anLevel" data-ctx="${ctx}">Apply level rules</button>` : ''}</div>${extra || ''}</div>${geo}${rotRow}
   <div class="tbl"><table class="anl"><thead><tr><th>Sr</th><th>Description of item</th><th>Unit</th><th class="num">Qty</th><th class="num">Rate ₹</th><th class="num">Amount ₹</th><th></th></tr></thead><tbody>
   <tr class="sec"><td colspan="7">A. MATERIAL</td></tr>${(a.mat || []).map((l, i) => line('mat', l, i, c.mat[i].amt)).join('')}${add('mat')}
@@ -3349,7 +3355,7 @@ function templateFit(t, items) {
   let m = 0; items.forEach(i => { const c = mapWbs(i.desc, l2); const el = l2.find(x => x.c === c); if (el && normUnit(el.u) === normUnit(i.unit)) m++; });
   return { m, n: items.length };
 }
-function quoteItems(q) { return q.items.filter(i => +i.qty > 0).map(i => ({ no: i.no, desc: i.desc, unit: i.unit, qty: +i.qty, rate: Math.round(raRow(q, i).rate * (1 - (q.disc || 0) / 100)) })); }
+function quoteItems(q) { return q.items.filter(i => +i.qty > 0).map(i => ({ no: i.no, desc: i.desc, unit: i.unit, qty: +i.qty, rate: Math.round(qNetRate(q, i)) })); }
 function contractItemsOf(pid) { return (S.contracts[pid] ? S.contracts[pid].items : []).map(i => ({ no: i.no, desc: i.desc, unit: i.unit, qty: +i.qty, rate: +i.rate })); }
 
 /* proposal state for an enquiry before the project is created */
@@ -3660,8 +3666,8 @@ function inWords(n) {
 
 /* ---------- versions ---------- */
 const qvNo = (q, r) => 'Q-26-' + enqKey(q) + '-R' + r;
-function quoteLines(q, disc) { const d = disc == null ? (+q.disc || 0) : disc; return q.items.filter(i => (i.chk !== 'Not in drawing' || i.keep) && +i.qty > 0).map(i => { const rate = Math.round(raRow(q, i).rate * (1 - d / 100)); return { no: i.no, desc: i.desc, unit: i.unit, qty: +i.qty, rate, amt: rate * +i.qty }; }); }
-function snap(q, disc) { const L = quoteLines(q, disc); const c = quoteCalc(q); const value = L.reduce((s, x) => s + x.amt, 0); const cost = c.cost; return { items: L, value, cost, margin: value ? (value - cost) / value * 100 : 0, disc: disc == null ? (+q.disc || 0) : disc }; }
+function quoteLines(q, disc) { const d = disc == null ? (+q.disc || 0) : disc; return q.items.filter(i => (i.chk !== 'Not in drawing' || i.keep) && +i.qty > 0).map(i => { const rate = Math.round(qNetRate(q, i, d)); return { no: i.no, desc: i.desc, unit: i.unit, qty: +i.qty, rate, amt: rate * +i.qty, c: Math.round(raRow(q, i).cost * 100) / 100, idisc: +i.disc || 0 }; }); }
+function snap(q, disc) { const L = quoteLines(q, disc); const value = L.reduce((s, x) => s + x.amt, 0); const cost = L.reduce((s, x) => s + x.c * x.qty, 0); return { items: L, value, cost, margin: value ? (value - cost) / value * 100 : 0, disc: disc == null ? (+q.disc || 0) : disc }; }
 function qvInit(q) {
   if (q.qv && q.qv.length) return q.qv;
   q.qv = []; const n = q.rev || 0; const sub = q.submitted;
@@ -3821,6 +3827,7 @@ function versionsCard(q) {
     { t: 'Reason', f: v => `<span class="sm">${e(v.reason || '')}</span>` },
     { t: 'Discount', num: 1, f: v => (qvData(q, v).disc || 0) + '%' },
     { t: 'Value', num: 1, f: (v, i) => { const val = qvData(q, v).value; const prev = vs[vs.indexOf(v) - 1]; const dv = prev ? val - qvData(q, prev).value : 0; return `<b>${inr(val)}</b>${dv ? `<div class="sm" style="color:${dv < 0 ? 'var(--bad)' : 'var(--good)'}">${dv < 0 ? '−' : '+'}${inr(Math.abs(dv))} vs R${prev.rev}</div>` : ''}`; } },
+    { t: 'Profit', num: 1, f: v => { const d = qvData(q, v); return inr(d.value - d.cost); } },
     { t: 'Margin', num: 1, f: v => qvData(q, v).margin.toFixed(1) + '%' },
     { t: 'Status', f: v => { const [t, c] = qvStatus(q, v); return pill(t, c) + (v.subAt ? `<div class="sm muted">sent ${fdt(v.subAt)}</div>` : ''); } },
     { t: 'Documents', f: v => `<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-act="qvView" data-k="${k}" data-r="${v.rev}">View</button><button class="btn sm" data-act="qvXls" data-k="${k}" data-r="${v.rev}">Excel</button><button class="btn sm pri" data-act="qvPdf" data-k="${k}" data-r="${v.rev}">PDF</button></div>` },
@@ -3874,9 +3881,39 @@ const ACT11 = {
   exDel: d => { const s = settingsOf(); s.extra.splice(+d.i, 1); rerender(); },
 };
 
+/* ---------- revision comparison: value, cost, profit and margin per revision, and item by item ---------- */
+const pctCh = (a, b) => b ? ((a - b) / Math.abs(b) * 100) : 0;
+const chTxt = (a, b, money = true) => { const d = a - b; if (Math.abs(d) < (money ? 0.5 : 0.05)) return '<span class="muted">no change</span>'; const c = d < 0 ? 'var(--bad)' : 'var(--good)'; return `<span style="color:${c}">${d < 0 ? '−' : '+'}${money ? inr(Math.abs(d)) : Math.abs(d).toFixed(1) + ' pts'}</span>${money && b ? `<div class="sm muted">${d < 0 ? '−' : '+'}${Math.abs(pctCh(a, b)).toFixed(1)}%</div>` : ''}`; };
+function revCompareCard(q) {
+  const k = enqKey(q); const vs = qvInit(q); if (vs.length < 2) return card('Revision comparison', `<div class="empty">Only ${e(vs[0].no)} so far. When the quotation is revised, each revision is compared here: value, cost, profit and margin, in amount and %.</div>`);
+  const D = vs.map(v => { const d = qvData(q, v); return { v, value: d.value, cost: d.cost, profit: d.value - d.cost, margin: d.margin, disc: d.disc || 0, nid: (d.items || []).filter(x => x.idisc > 0).length, items: d.items || [], live: !v.frozen }; });
+  const head = D.map(x => `<th class="num">R${x.v.rev}${x.live ? ' <span class="sm muted">(draft)</span>' : ''}</th>`).join('');
+  const row = (label, f, cls = '') => `<tr class="${cls}"><td>${label}</td>${D.map((x, i) => `<td class="num">${f(x, i)}</td>`).join('')}</tr>`;
+  const prev = i => D[Math.max(0, i - 1)];
+  const tbl = `<div class="tbl"><table><thead><tr><th></th>${head}</tr></thead><tbody>
+    ${row('Quoted value', x => `<b>${inr(x.value)}</b>`)}${row('Cost (rate analysis)', x => inr(x.cost))}${row('Profit', x => inr(x.profit))}${row('Margin', x => `<span style="color:${x.margin < S.doa.minMargin ? 'var(--bad)' : 'inherit'}">${x.margin.toFixed(1)}%</span>`)}${row('Overall discount', x => x.disc + '%')}${row('Items with own discount', x => x.nid || '—')}
+    ${row('<b>Value change vs previous</b>', (x, i) => i ? chTxt(x.value, prev(i).value) : '—', 'sec2')}${row('Cost change vs previous', (x, i) => i ? chTxt(x.cost, prev(i).cost) : '—')}${row('Profit change vs previous', (x, i) => i ? chTxt(x.profit, prev(i).profit) : '—')}${row('Margin change vs previous', (x, i) => i ? chTxt(x.margin, prev(i).margin, false) : '—')}
+    ${row('<b>Value change vs R0</b>', (x, i) => i ? chTxt(x.value, D[0].value) : '—', 'sec2')}${row('Profit change vs R0', (x, i) => i ? chTxt(x.profit, D[0].profit) : '—')}
+  </tbody></table></div>`;
+  const sel = (S.qvCmpSel || {})[k] || [D[0].v.rev, D[D.length - 1].v.rev]; const A = D.find(x => x.v.rev === +sel[0]) || D[0], B = D.find(x => x.v.rev === +sel[1]) || D[D.length - 1];
+  const nos = [...new Set([...A.items.map(x => x.no), ...B.items.map(x => x.no)])];
+  const rows = nos.map(no => { const a = A.items.find(x => x.no === no), b = B.items.find(x => x.no === no); const aa = a ? a.amt : 0, bb = b ? b.amt : 0; return { no, desc: (b || a).desc, unit: (b || a).unit, a, b, d: bb - aa }; }).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+  const changed = rows.filter(r => Math.abs(r.d) >= 1);
+  const opt = (i, cur) => D.map(x => `<option value="${x.v.rev}" ${x.v.rev === cur ? 'selected' : ''}>R${x.v.rev}</option>`).join('');
+  const sum = `<b>R${A.v.rev} → R${B.v.rev}:</b> value ${chTxt(B.value, A.value).replace(/<div[^>]*>/, ' (').replace('</div>', ')')} · cost ${chTxt(B.cost, A.cost).replace(/<div[^>]*>/, ' (').replace('</div>', ')')} · profit ${chTxt(B.profit, A.profit).replace(/<div[^>]*>/, ' (').replace('</div>', ')')} · margin ${A.margin.toFixed(1)}% → ${B.margin.toFixed(1)}%`;
+  const items = table([
+    { t: 'Item', f: r => `<b class="code">${e(r.no)}</b>` }, { t: 'Description', f: r => `<span class="sm">${e(String(r.desc).slice(0, 70))}</span>` },
+    { t: `Qty R${A.v.rev} → R${B.v.rev}`, num: 1, f: r => `${r.a ? (+r.a.qty).toLocaleString('en-IN') : '—'} → ${r.b ? (+r.b.qty).toLocaleString('en-IN') : '—'}` },
+    { t: `Rate R${A.v.rev} → R${B.v.rev}`, num: 1, f: r => `${r.a ? inrFull(r.a.rate) : '—'} → ${r.b ? inrFull(r.b.rate) : '—'}${r.b && r.b.idisc ? `<div class="sm muted">item disc. ${r.b.idisc}%</div>` : ''}` },
+    { t: 'Amount change', num: 1, f: r => r.a && r.b ? chTxt(r.b.amt, r.a.amt) : r.b ? '<span class="pill info">added</span>' : '<span class="pill warn">removed</span>' },
+  ], changed.slice(0, 80), { empty: 'No item changed between these two revisions.' });
+  return card('Revision comparison — value, cost, profit and margin', `<div class="stack" style="padding:12px 16px">${tbl}<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><b class="sm">Item by item:</b><select data-qvcmp="${k}|0" aria-label="Compare from revision">${opt(0, A.v.rev)}</select><span class="sm">→</span><select data-qvcmp="${k}|1" aria-label="Compare to revision">${opt(1, B.v.rev)}</select><span class="sm">${changed.length} of ${rows.length} items changed</span></div><div class="sm">${sum}</div></div>${items}`, `<span class="sm muted">Cost is the rate-analysis cost frozen when each revision was sent; a draft revision uses today's rates.</span>`, true);
+}
+document.addEventListener('change', ev => { const t = ev.target; if (!t.dataset || !t.dataset.qvcmp) return; const [k, i] = t.dataset.qvcmp.split('|'); S.qvCmpSel = S.qvCmpSel || {}; const q = enqByKey(k); const vs = qvInit(q); const cur = S.qvCmpSel[k] || [vs[0].rev, vs[vs.length - 1].rev]; cur[+i] = +t.value; S.qvCmpSel[k] = cur; rerender(); });
+
 /* hook versions card into the Quotation tab */
 const _enqTabBodyV = enqTabBody;
-enqTabBody = function (q, tab, lock) { const b = _enqTabBodyV(q, tab, lock); return tab === 'quote' && q.items.length ? b + versionsCard(q) : b; };
+enqTabBody = function (q, tab, lock) { const b = _enqTabBodyV(q, tab, lock); return tab === 'quote' && q.items.length ? b + versionsCard(q) + revCompareCard(q) : b; };
 
 /* ================= masters: users, roles & access, templates, checklists ================= */
 const MOD_ALL = () => NAV.flatMap(g => g[2].map(([k]) => k));
@@ -4323,7 +4360,7 @@ function raBillView(b) {
     <div class="raflow stepped">${RA_FLOW.map((s, i) => `<span class="${i < step ? 'done' : i === step ? 'cur' : ''}">${i < step ? '✓ ' : ''}${s}</span>`).join('<i>→</i>')}</div>
     ${b.ret && b.status === 'Draft' ? `<div class="retnote">↩ Returned ${fdt(b.ret.at)} by ${e(b.ret.by)}${b.ret.remark ? ': “' + e(b.ret.remark) + '”' : ''}. Quantities refresh from the MB; fix verification or deductions and send again.</div>` : ''}
     <div class="signoff ${b.status === 'Draft' ? 'go' : pend ? 'wait' : 'ok'}" style="margin:12px 16px"><div><span class="code">NOW WITH: ${e(who).toUpperCase()}</span><div class="sm">${b.status === 'Draft' ? 'Draft is live: newly verified DPR lines up to the cut-off post automatically. Quantities are read-only.' : pend ? `Sent ${fdt(apAt(pend))} by ${e(pend.from)} · target ${fd(apDue(pend))} ${dueChip(apDue(pend))}` : b.status === 'Submitted to client' ? 'Frozen — awaiting client / PMC certification.' : b.status === 'Certified' ? `Certified ${fdt(b.certAt)} — raise the GST invoice on the certified value.` : `Paid ${fdt(b.paidAt)}.`}</div></div><div class="row">${acts}</div></div>
-    <div class="tbl"><table class="rabill"><thead><tr><th>Item</th><th>WBS</th><th>Description</th><th>Unit</th><th class="num">Contract qty</th><th class="num">Rate ₹</th><th class="num">Up to previous</th><th class="num">This bill qty</th><th class="num">Up to date</th><th class="num">This bill ₹</th>${CT ? '<th class="num">Certified qty</th><th>Cut reason</th>' : ''}<th class="num">% of BOQ</th></tr></thead><tbody>${b.lines.map(l => { const it = c.items[l.i]; const prev = billedQty(b.pid, l.i, b.id); const cum = prev + l.qty; return `<tr><td><b>${e(it.no)}</b></td><td>${code(it.wbs)}</td><td class="sm">${e(it.desc)}</td><td>${e(it.unit)}</td><td class="num">${fq(it.qty, it.unit)}</td><td class="num">${inrFull(it.rate)}</td><td class="num">${fq(prev, it.unit)}</td><td class="num"><b>${fq(l.qty, it.unit)}</b></td><td class="num">${fq(cum, it.unit)}</td><td class="num"><b>${inr(l.qty * it.rate)}</b></td>${CT ? `<td class="num" style="${l.cq != null && l.cq < l.qty ? 'color:var(--bad);font-weight:600' : ''}">${fq(l.cq != null ? l.cq : l.qty, it.unit)}</td><td class="sm">${e(l.cr || '')}</td>` : ''}<td class="num">${(cum / it.qty * 100).toFixed(1)}%</td></tr>`; }).join('') || `<tr><td colspan="12" class="muted">Nothing verified and unbilled up to ${fd(b.to)}.</td></tr>`}</tbody></table></div>
+    <div class="tbl"><table class="rabill"><thead><tr><th>Item</th><th>WBS</th><th>Description</th><th>Unit</th><th class="num">Contract qty</th><th class="num">Rate ₹</th><th class="num">Up to previous</th><th class="num">This bill qty</th><th class="num">Up to date</th><th class="num" title="Contract quantity minus quantity billed up to date">Balance qty</th><th class="num">This bill ₹</th>${CT ? '<th class="num">Certified qty</th><th>Cut reason</th>' : ''}<th class="num">% of BOQ</th></tr></thead><tbody>${b.lines.map(l => { const it = c.items[l.i]; const prev = billedQty(b.pid, l.i, b.id); const cum = prev + l.qty; return `<tr><td><b>${e(it.no)}</b></td><td>${code(it.wbs)}</td><td class="sm">${e(it.desc)}</td><td>${e(it.unit)}</td><td class="num">${fq(it.qty, it.unit)}</td><td class="num">${inrFull(it.rate)}</td><td class="num">${fq(prev, it.unit)}</td><td class="num"><b>${fq(l.qty, it.unit)}</b></td><td class="num">${fq(cum, it.unit)}</td><td class="num">${it.qty - cum < -1e-6 ? `<span style="color:var(--bad);font-weight:600">−${fq(cum - it.qty, it.unit)} over</span>` : fq(it.qty - cum, it.unit)}</td><td class="num"><b>${inr(l.qty * it.rate)}</b></td>${CT ? `<td class="num" style="${l.cq != null && l.cq < l.qty ? 'color:var(--bad);font-weight:600' : ''}">${fq(l.cq != null ? l.cq : l.qty, it.unit)}</td><td class="sm">${e(l.cr || '')}</td>` : ''}<td class="num">${(cum / it.qty * 100).toFixed(1)}%</td></tr>`; }).join('') || `<tr><td colspan="13" class="muted">Nothing verified and unbilled up to ${fd(b.to)}.</td></tr>`}</tbody></table></div>
     <div class="grid g2" style="padding:14px 16px;gap:18px"><div class="tbl"><table class="sum3"><thead><tr><th>Bill summary ${CT ? '(certified)' : ''}</th><th class="num">Up to previous</th><th class="num">This bill</th><th class="num">Up to date</th></tr></thead><tbody>
       ${r3('Gross value of work', 'gross', 0, 1)}${r3(`Add GST @ ${c.gst}%`, 'gst')}${r3('Invoice value', 'invoice', 0, 1)}${r3(`Less retention @ ${c.retention}%`, 'ret', 1)}${r3(`Less mobilisation advance recovery @ ${c.advRecPct}%`, 'adv', 1)}${r3(`Less TDS u/s 194C @ ${c.tds}%`, 'tds', 1)}${r3('Less other recoveries', 'oth', 1)}${r3('Net payable', 'net', 0, 1)}</tbody></table></div>
     <div class="stack"><dl class="kv"><dt>Retention held to date</dt><dd>${inr(UD.ret || 0)}</dd><dt>Mobilisation advance still to recover</dt><dd>${inr(Math.max(0, c.mobAdv - c.advRecovered - (UD.adv || 0)))} of ${inr(c.mobAdv)}</dd><dt>Prepared</dt><dd>${fdt(b.at)} · ${e(b.by)}</dd>${b.civAt ? `<dt>Checked – PM – Civil</dt><dd>${fdt(b.civAt)} · ${e(b.civBy)}</dd>` : ''}${b.comAt ? `<dt>Checked – PM – Commercial</dt><dd>${fdt(b.comAt)} · ${e(b.comBy)}</dd>` : ''}${b.certAt ? `<dt>Certified by client</dt><dd>${fdt(b.certAt)} · ${inr(CT.invoice)}</dd>` : ''}${b.paidAt ? `<dt>Payment received</dt><dd>${fdt(b.paidAt)} · ${inr(b.paidAmt)}</dd>` : ''}${b.remarks ? `<dt>Remarks</dt><dd>${e(b.remarks)}</dd>` : ''}</dl>
@@ -6091,6 +6128,64 @@ const MINI_XLSX = (() => {
 /* the Excel library from the internet first (needed for reading BOQ files); if it cannot load, write with the built-in writer */
 loadXLSX = (orig => () => orig().catch(() => MINI_XLSX))(loadXLSX);
 
+/* ================= Formwork (shuttering) area per m³ of concrete, by type of member =================
+   Each member type has its own inputs and formula; the sheet shows the working with the numbers filled in.
+   Contact area only (faces that touch concrete). Older sheets stored three shapes (sides / slab / beam) with L, W, D;
+   they are read into the matching member type the first time the sheet is opened for editing. */
+const FW_N = v => (+v || 0);
+const fwNum = v => (+(+v).toFixed(4)).toLocaleString('en-IN', { maximumFractionDigits: 4 });
+const FW_TYPES = {
+  footing: { t: 'Isolated footing – vertical sides only', f: [['L', 'Length L'], ['B', 'Width B'], ['D', 'Depth D']],
+    calc: g => ({ area: 2 * (FW_N(g.L) + FW_N(g.B)) * FW_N(g.D), vol: FW_N(g.L) * FW_N(g.B) * FW_N(g.D), af: '2 × (L + B) × D', an: `2 × (${fwNum(g.L)} + ${fwNum(g.B)}) × ${fwNum(g.D)}`, vf: 'L × B × D', vn: `${fwNum(g.L)} × ${fwNum(g.B)} × ${fwNum(g.D)}` }) },
+  pcc: { t: 'PCC bed below footing / floor – edges only', f: [['L', 'Length L'], ['B', 'Width B'], ['t', 'Thickness t']],
+    calc: g => ({ area: 2 * (FW_N(g.L) + FW_N(g.B)) * FW_N(g.t), vol: FW_N(g.L) * FW_N(g.B) * FW_N(g.t), af: '2 × (L + B) × t', an: `2 × (${fwNum(g.L)} + ${fwNum(g.B)}) × ${fwNum(g.t)}`, vf: 'L × B × t', vn: `${fwNum(g.L)} × ${fwNum(g.B)} × ${fwNum(g.t)}` }) },
+  raft: { t: 'Raft / slab on grade – edges only (cast on PCC)', f: [['L', 'Length L'], ['B', 'Width B'], ['D', 'Thickness D']],
+    calc: g => ({ area: 2 * (FW_N(g.L) + FW_N(g.B)) * FW_N(g.D), vol: FW_N(g.L) * FW_N(g.B) * FW_N(g.D), af: '2 × (L + B) × D', an: `2 × (${fwNum(g.L)} + ${fwNum(g.B)}) × ${fwNum(g.D)}`, vf: 'L × B × D', vn: `${fwNum(g.L)} × ${fwNum(g.B)} × ${fwNum(g.D)}` }) },
+  column: { t: 'Column – rectangular (4 sides)', f: [['b', 'Width b'], ['d', 'Depth d'], ['H', 'Height H']],
+    calc: g => ({ area: 2 * (FW_N(g.b) + FW_N(g.d)) * FW_N(g.H), vol: FW_N(g.b) * FW_N(g.d) * FW_N(g.H), af: '2 × (b + d) × H', an: `2 × (${fwNum(g.b)} + ${fwNum(g.d)}) × ${fwNum(g.H)}`, vf: 'b × d × H', vn: `${fwNum(g.b)} × ${fwNum(g.d)} × ${fwNum(g.H)}` }) },
+  colr: { t: 'Column – circular', f: [['dia', 'Diameter'], ['H', 'Height H']],
+    calc: g => ({ area: Math.PI * FW_N(g.dia) * FW_N(g.H), vol: Math.PI * FW_N(g.dia) ** 2 / 4 * FW_N(g.H), af: 'π × Dia × H', an: `3.1416 × ${fwNum(g.dia)} × ${fwNum(g.H)}`, vf: 'π × Dia² ÷ 4 × H', vn: `3.1416 × ${fwNum(g.dia)}² ÷ 4 × ${fwNum(g.H)}` }) },
+  beam: { t: 'Beam / lintel – soffit + 2 sides', f: [['b', 'Width b'], ['D', 'Depth below slab D'], ['L', 'Length L']],
+    calc: g => ({ area: (FW_N(g.b) + 2 * FW_N(g.D)) * FW_N(g.L), vol: FW_N(g.b) * FW_N(g.D) * FW_N(g.L), af: '(b + 2 × D) × L', an: `(${fwNum(g.b)} + 2 × ${fwNum(g.D)}) × ${fwNum(g.L)}`, vf: 'b × D × L', vn: `${fwNum(g.b)} × ${fwNum(g.D)} × ${fwNum(g.L)}` }) },
+  gbeam: { t: 'Plinth / grade / tie beam on PCC – 2 sides only', f: [['b', 'Width b'], ['D', 'Depth D'], ['L', 'Length L']],
+    calc: g => ({ area: 2 * FW_N(g.D) * FW_N(g.L), vol: FW_N(g.b) * FW_N(g.D) * FW_N(g.L), af: '2 × D × L', an: `2 × ${fwNum(g.D)} × ${fwNum(g.L)}`, vf: 'b × D × L', vn: `${fwNum(g.b)} × ${fwNum(g.D)} × ${fwNum(g.L)}` }) },
+  slab: { t: 'Slab / chajja – soffit (+ edges if ticked)', f: [['L', 'Length L'], ['W', 'Width W'], ['t', 'Thickness t']], edge: 1,
+    calc: g => { const e2 = !!g.edge; return { area: FW_N(g.L) * FW_N(g.W) + (e2 ? 2 * (FW_N(g.L) + FW_N(g.W)) * FW_N(g.t) : 0), vol: FW_N(g.L) * FW_N(g.W) * FW_N(g.t), af: e2 ? 'L × W + 2 × (L + W) × t' : 'L × W', an: e2 ? `${fwNum(g.L)} × ${fwNum(g.W)} + 2 × (${fwNum(g.L)} + ${fwNum(g.W)}) × ${fwNum(g.t)}` : `${fwNum(g.L)} × ${fwNum(g.W)}`, vf: 'L × W × t', vn: `${fwNum(g.L)} × ${fwNum(g.W)} × ${fwNum(g.t)}` }; } },
+  grid: { t: 'Grid / waffle slab – per grid module', f: [['s', 'Rib spacing c/c s'], ['bw', 'Rib width bw'], ['dr', 'Rib depth below slab dr'], ['t', 'Top slab t']],
+    calc: g => { const s = FW_N(g.s), bw = FW_N(g.bw), dr = FW_N(g.dr), t = FW_N(g.t); return { area: s * s + 4 * Math.max(0, s - bw) * dr, vol: s * s * t + dr * (2 * bw * s - bw * bw), af: 's² + 4 × (s − bw) × dr', an: `${fwNum(s)}² + 4 × (${fwNum(s)} − ${fwNum(bw)}) × ${fwNum(dr)}`, vf: 's² × t + dr × (2 × bw × s − bw²)', vn: `${fwNum(s)}² × ${fwNum(t)} + ${fwNum(dr)} × (2 × ${fwNum(bw)} × ${fwNum(s)} − ${fwNum(bw)}²)` }; } },
+  wall: { t: 'Wall / retaining wall – both faces', f: [['L', 'Length L'], ['H', 'Height H'], ['t', 'Thickness t']],
+    calc: g => ({ area: 2 * FW_N(g.L) * FW_N(g.H), vol: FW_N(g.L) * FW_N(g.H) * FW_N(g.t), af: '2 × L × H', an: `2 × ${fwNum(g.L)} × ${fwNum(g.H)}`, vf: 'L × H × t', vn: `${fwNum(g.L)} × ${fwNum(g.H)} × ${fwNum(g.t)}` }) },
+};
+/* member type from the analysis / item name, for sheets made before the member types existed */
+function fwGuess(hint) {
+  const h = String(hint || '').toLowerCase();
+  return /waffle|grid slab|ribbed/.test(h) ? 'grid' : /circular col|round col/.test(h) ? 'colr' : /column|pedestal|pier/.test(h) ? 'column' : /grade beam|plinth beam|tie beam|ground beam/.test(h) ? 'gbeam' : /beam|lintel/.test(h) ? 'beam' : /chajja|slab|sunshade|landing|waist/.test(h) && !/plinth slab|slab on grade|on grade/.test(h) ? 'slab' : /raft|mat found|plinth slab|on grade/.test(h) ? 'raft' : /pcc|lean|blinding|1:4:8|1:5:10/.test(h) ? 'pcc' : /wall|retaining/.test(h) ? 'wall' : 'footing';
+}
+function geoNorm(g, hint) {
+  const old = g && ((g.shape === 'slab' && g.t == null && g.D != null) || (g.shape === 'beam' && g.b == null && g.W != null));
+  if (g && FW_TYPES[g.shape] && !old) return g;
+  const L = FW_N(g && g.L), W = FW_N(g && g.W), D = FW_N(g && g.D);
+  if (g && g.shape === 'slab') return { shape: 'slab', L, W, t: D, edge: false };
+  if (g && g.shape === 'beam') return { shape: 'beam', b: W, D, L };
+  const k = fwGuess(hint);
+  if (!g) return { shape: k };
+  return k === 'column' ? { shape: 'column', b: L, d: W, H: D } : k === 'gbeam' || k === 'beam' ? { shape: k, b: W, D, L } : k === 'pcc' ? { shape: 'pcc', L, B: W, t: D } : k === 'slab' ? { shape: 'slab', L, W, t: D, edge: false } : k === 'wall' ? { shape: 'wall', L, H: D, t: W } : k === 'colr' ? { shape: 'colr', dia: L, H: D } : k === 'grid' ? { shape: 'grid' } : { shape: k === 'raft' ? 'raft' : 'footing', L, B: W, D };
+}
+function fwCalc(g) { const T = g && FW_TYPES[g.shape]; if (!T) return null; const r = T.calc(g); r.ok = r.area > 0 && r.vol > 0; r.f = r.ok ? r.area / r.vol : null; return r; }
+geoFactor = function (g) { const r = fwCalc(geoNorm(g, '')); return r && r.ok ? r.f : null; };
+const fwHint = a => { const l = a && a.lib && (S.rateLib || []).find(x => x.code === a.lib); return (l ? l.name : '') + ' ' + (a && a.fwHint || ''); };
+function fwPanel(a, ctx, ed, I, title) {
+  let g = geoNorm(a.geo, fwHint(a) + ' ' + (title || ''));
+  if (ed && g !== a.geo) a.geo = g; /* store in the new form so later edits land on the right fields */
+  const T = FW_TYPES[g.shape]; const r = fwCalc(g); const fl = (a.mat || []).find(l => l.form); const cur = fl ? +fl.q || 0 : 0;
+  const diff = r && r.ok && cur ? (cur - r.f) / r.f * 100 : null;
+  const sel = ed ? `<select data-an="${ctx}~geo.shape" aria-label="Type of member">${Object.entries(FW_TYPES).map(([k, x]) => `<option value="${k}" ${k === g.shape ? 'selected' : ''}>${e(x.t)}</option>`).join('')}</select>` : `<b>${e(T.t)}</b>`;
+  const ins = T.f.map(([k, lab]) => `<label class="fwin"><span>${e(lab)}</span>${I('geo.' + k, g[k], 70, 'number', 'any')} <span class="muted">m</span></label>`).join('') + (T.edge ? `<label class="fwin"><span>Edges</span>${ed ? `<input type="checkbox" data-an="${ctx}~geo.edge" ${g.edge ? 'checked' : ''} aria-label="Include edge formwork">` : (g.edge ? 'yes' : 'no')} <span class="muted">include</span></label>` : '');
+  const work = r && r.ok ? `<div class="fwwork"><div>Shuttering area = ${T && r.af} = ${r.an} = <b>${fwNum(r.area)} m²</b></div><div>Concrete volume = ${r.vf} = ${r.vn} = <b>${fwNum(r.vol)} m³</b></div><div>Shuttering per m³ = ${fwNum(r.area)} ÷ ${fwNum(r.vol)} = <b>${fwNum(r.f)} m²/m³</b></div></div>` : `<div class="fwwork muted">Formula: shuttering area = ${(T.calc({ shape: g.shape })).af}; concrete volume = ${(T.calc({ shape: g.shape })).vf}. Enter the sizes in metres.</div>`;
+  const cmp = r && r.ok && fl ? `<div class="sm" style="margin-top:6px">Formwork line in this sheet: <b>${fwNum(cur)} m²/m³</b>${Math.abs(diff) > 0.5 ? ` <span class="pill warn">differs by ${diff > 0 ? '+' : ''}${diff.toFixed(1)}% from the calculation</span>` : ' ' + pill('matches', 'good')}${ed && Math.abs(diff) > 0.5 ? ` <button type="button" class="btn sm pri" data-act="anGeo" data-ctx="${ctx}">Use ${fwNum(r.f)} for formwork qty</button>` : ''}</div>` : '';
+  return `<div class="geo"><b class="sm">📐 Formwork (shuttering) per m³ of concrete</b><div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:flex-end">${sel}${ins}</div>${work}${cmp}</div>`;
+}
+
 /* ================= Pre-construction: basic rates master, auto-assign from it, discrepancies, sheet pop-up ================= */
 const UNITS = ['Cum', 'Sqm', 'Rmt', 'MT', 'Kg', 'Nos', 'Bag', 'Ltr', 'Cft', 'Sqft', 'Rft', 'Set', 'Pair', 'Day', 'Hour', 'Month', 'LS', '%'];
 const unitNorm = u => String(u || '').trim().toLowerCase().replace(/[.\s]/g, '').replace(/^(m3|cu\.?m|cmt)$/, 'cum').replace(/^(m2|sq\.?m)$/, 'sqm').replace(/^(no|nos\.?|number)$/, 'nos').replace(/^(rm|rmt|r\.?m\.?)$/, 'rmt').replace(/^(t|tonne|ton|mt)$/, 'mt');
@@ -6907,6 +7002,148 @@ async function aiSampler() {
   if (AI_SRV === undefined) { try { const r = await fetch('/api/ai', { credentials: 'same-origin', cache: 'no-store' }); const j = r.ok ? await r.json() : null; AI_SRV = j && j.enabled ? srvSampler(j) : null; } catch (x) { AI_SRV = null; } }
   return AI_SRV;
 }
+
+/* ================= Quantity variations (VO): quoted vs executed, manager + client approval, BOQ revision, summary =================
+   Quoted (original) quantity = it.q0, current contract quantity = it.qty, executed = PM-verified Measurement Book quantity.
+   A variation is raised by the Billing Engineer / PM – Commercial → approved by the manager (PM – Civil up to the DOA
+   variation limit, MD above) → approved by the client (letter / email / MoM reference) → only then the contract BOQ
+   quantity changes, as a new baseline version. */
+function voInit() { b3Init(); if (!Array.isArray(S.qvars)) S.qvars = [];
+  Object.values(S.contracts).forEach(c => c.items.forEach(it => { if (it.r0 == null) it.r0 = it.rate; if (it.q0 == null) it.q0 = it.qty;
+  })); }
+/* quoted quantity: the contract quantity at quotation; extra (VO) items were not quoted. it.q0 also converts WBS progress to contract units, so it is never changed */
+const qtdQ = it => it.vo ? 0 : it.q0;
+const VO_OPEN = ['With manager', 'With client'];
+const voOpenFor = (pid, no) => (S.qvars || []).find(v => v.pid === pid && v.no === no && VO_OPEN.includes(v.status));
+const voMgrRole = amt => Math.abs(amt) > S.doa.variationMD ? 'MD' : 'PM – Civil';
+/* one row per contract item: quoted, approved change, contract, executed, balance and what to do */
+function voRows(pid) {
+  voInit(); const c = S.contracts[pid]; if (!c) return [];
+  return c.items.map((it, i) => {
+    const ex = cumQ(pid, it, TODAY); const el = elOf(pid, it.wbs); const done = el ? wbsElPct(S, pid, el) >= 99.95 : false;
+    const dp = it.unit === 'MT' ? 3 : 2; const tiny = Math.pow(10, -dp);
+    const vQ = ex - qtdQ(it), vA = ex * it.rate - qtdQ(it) * it.r0; const apQ = it.qty - qtdQ(it), apA = it.qty * it.rate - qtdQ(it) * it.r0;
+    const open = voOpenFor(pid, it.no);
+    const st = open ? ['VO ' + open.status.toLowerCase(), 'info'] : it.method === 'ms' ? ['Milestone item', ''] : ex > it.qty + tiny ? ['Over contract — raise VO', 'bad'] : done && ex < it.qty - tiny ? ['Complete below contract — raise VO (−)', 'warn'] : ['Within contract', 'good'];
+    return { it, i, ex, done, bal: it.qty - ex, vQ, vA, apQ, apA, open, st, need: !open && it.method !== 'ms' && (ex > it.qty + tiny || (done && ex < it.qty - tiny)) };
+  });
+}
+function voTotals(pid) {
+  const c = S.contracts[pid]; const R = voRows(pid);
+  const orig = c.items.reduce((s, it) => s + qtdQ(it) * it.r0, 0), cur = c.items.reduce((s, it) => s + it.qty * it.rate, 0);
+  const vos = (S.qvars || []).filter(v => v.pid === pid);
+  const scope = (Array.isArray(S.vos) ? S.vos : []).filter(v => v.pid === pid && v.id);
+  return { R, scope, scopeAppr: scope.filter(v => v.appr).reduce((t, v) => t + (+v.valAppr || +v.val || 0), 0), scopePend: scope.filter(v => !v.appr).reduce((t, v) => t + (+v.val || 0), 0), orig, cur, appr: cur - orig, pend: vos.filter(v => VO_OPEN.includes(v.status)).reduce((s, v) => s + v.amt, 0), exec: R.reduce((s, r) => s + r.ex * r.it.rate, 0), need: R.filter(r => r.need).length, vos };
+}
+const sgn = (v, f) => (v < 0 ? '−' : v > 0 ? '+' : '') + f(Math.abs(v));
+function voTab() {
+  voInit(); const ps = projs().filter(p => S.contracts[p.id]); if (!ps.length) return card('Variations', '<div class="empty">No contract BOQ.</div>');
+  const pid = ps.some(p => p.id === S.billP) ? S.billP : ps[0].id; S.billP = pid; const c = S.contracts[pid]; const T = voTotals(pid);
+  const flow = ['Quoted quantity', 'Executed (verified MB)', 'Variation raised', 'Manager approves', 'Client approves', 'Contract BOQ revised'];
+  return rule(`<b>Quantity variations.</b> Every item compares the quantity in the quotation with the quantity actually executed (verified in the Measurement Book). Where they differ, raise a variation; the manager (PM – Civil up to ${inr(S.doa.variationMD)}, MD above) approves it, then the client. Only then does the contract BOQ quantity change — as a new baseline version — and any held quantity becomes billable.`) +
+    `<div class="raflow" style="margin:0 0 12px">${flow.map(s => `<span>${s}</span>`).join('<i>→</i>')}</div>` +
+    `<div class="billbar"><div class="f"><label for="vop">Project</label><select id="vop" data-bb="pid">${ps.map(x => `<option value="${x.id}" ${x.id === pid ? 'selected' : ''}>${e(x.code + ' · ' + x.short)}</option>`).join('')}</select></div><div class="f"><span class="code">BASELINE</span><b>v${c.base.v}</b></div><div class="f" style="margin-left:auto;flex-direction:row;gap:8px;align-items:flex-end"><button class="btn" data-act="voXls" data-pid="${pid}">⬇ Variation summary (Excel)</button><button class="btn pri" data-act="voNew" data-pid="${pid}">+ Raise quantity variation</button></div></div>` +
+    `<div class="kpis">${kpi('Original (quoted) value', inr(T.orig), c.items.filter(i => !i.vo).length + ' BOQ items' + (c.items.some(i => i.vo) ? ' + ' + c.items.filter(i => i.vo).length + ' extra' : ''))}${kpi('Approved variations', sgn(T.appr, inr), T.vos.filter(v => v.status === 'Approved').length + ' VOs approved', T.appr ? (T.appr > 0 ? 'good' : 'warn') : '')}${kpi('Revised contract value', inr(T.cur), T.orig ? sgn((T.cur - T.orig) / T.orig * 100, x => x.toFixed(1) + '%') + ' vs quoted' : '')}${kpi('Pending variations', sgn(T.pend, inr), T.vos.filter(v => VO_OPEN.includes(v.status)).length + ' with manager / client', T.pend ? 'warn' : '')}${kpi('Items needing a variation', T.need, 'executed differs from contract', T.need ? 'bad' : 'good')}</div>` +
+    card('Quoted vs executed — item by item', table([
+      { t: 'Item', f: r => `<b>${e(r.it.no)}</b>${r.it.vo ? ' <span class="pill info">extra</span>' : ''}<div>${code(r.it.wbs)}</div>` }, { t: 'Description', f: r => `<span class="sm">${e(r.it.desc)}</span>` }, { t: 'Unit', f: r => e(r.it.unit) },
+      { t: 'Quoted qty', num: 1, f: r => r.it.vo ? '<span class="muted">not quoted</span>' : fq(r.it.q0, r.it.unit) }, { t: 'Change since quotation', num: 1, f: r => Math.abs(r.apQ) > 1e-9 ? `<b>${sgn(r.apQ, v => fq(v, r.it.unit))}</b>` : '—' }, { t: 'Contract qty', num: 1, f: r => `<b>${fq(r.it.qty, r.it.unit)}</b>` },
+      { t: 'Executed (verified)', num: 1, f: r => fq(r.ex, r.it.unit) + (r.done ? '<div class="sm muted">element complete</div>' : '') },
+      { t: 'Balance to execute', num: 1, f: r => `<span style="color:${r.bal < -1e-6 ? 'var(--bad)' : 'inherit'}">${r.bal < -1e-6 ? '−' + fq(-r.bal, r.it.unit) + ' over' : fq(r.bal, r.it.unit)}</span>` },
+      { t: 'Variation vs quoted', num: 1, f: r => Math.abs(r.vQ) > 1e-9 ? `<b style="color:${r.vQ > 0 ? 'var(--warn)' : 'var(--good)'}">${sgn(r.vQ, v => fq(v, r.it.unit))}</b><div class="sm">${qtdQ(r.it) ? sgn(r.vQ / qtdQ(r.it) * 100, v => v.toFixed(1) + '%') + ' · ' : ''}${sgn(r.vA, inr)}</div>` : '—' },
+      { t: 'Status', f: r => pill(r.st[0], r.st[1]) },
+      { t: '', f: r => r.need ? `<button type="button" class="btn sm pri" data-act="voNew" data-pid="${pid}" data-no="${e(r.it.no)}">Raise VO</button>` : r.open ? `<button type="button" class="btn sm" data-act="voView" data-id="${e(r.open.id)}">${e(r.open.id)}</button>` : '' },
+    ], T.R), `<span class="sm muted">Executed = quantity verified by PM – Civil in the Measurement Book up to today. Variation amount = executed × current rate − quoted qty × quoted rate.</span>`, true) +
+    card('Quantity variations — register', table([
+      { t: 'QV', f: v => `<b class="code">${e(v.id)}</b><div class="sm muted">${fds(String(v.at).slice(0, 10))}</div>` }, { t: 'Item', f: v => `<b>${e(v.no || 'new')}</b> <span class="sm">${e(String(v.desc).slice(0, 50))}</span>` },
+      { t: 'Quantity', num: 1, f: v => `${fq(v.qFrom, v.unit)} → <b>${fq(v.qOk != null ? v.qOk : v.qTo, v.unit)}</b> ${e(v.unit)}${v.qOk != null && v.qOk !== v.qTo ? `<div class="sm muted">asked ${fq(v.qTo, v.unit)}</div>` : ''}` },
+      { t: 'Rate ₹', num: 1, f: v => v.rFrom !== v.rTo && v.rFrom ? `${inrFull(v.rFrom)} → ${inrFull(v.rTo)}` : inrFull(v.rTo) },
+      { t: 'Amount', num: 1, f: v => `<b>${sgn(v.amtOk != null ? v.amtOk : v.amt, inr)}</b>` },
+      { t: 'Reason', f: v => `<span class="sm">${e(v.reason)}</span>` },
+      { t: 'Manager', f: v => v.mgr ? `<span class="sm">${v.mgr.ok ? '✓' : '↩'} ${e(v.mgr.by)}<br>${fdt(v.mgr.at)}${v.mgr.rem ? '<br>“' + e(v.mgr.rem) + '”' : ''}</span>` : `<span class="sm muted">${e(v.role)}</span>` },
+      { t: 'Client', f: v => v.cli ? `<span class="sm">${v.cli.ok ? '✓' : '✗'} ${e(v.cli.who)}<br>${e(v.cli.ref)} · ${fds(v.cli.on)}</span>` : '<span class="sm muted">—</span>' },
+      { t: 'Status', f: v => pill(v.status, v.status === 'Approved' ? 'good' : /Returned|Rejected/.test(v.status) ? 'bad' : 'warn') },
+      { t: '', f: v => { const ap = S.approvals.find(a => a.kind === 'qv' && a.ref === v.id && a.status === 'Pending'); return ap ? `<div class="row" style="gap:4px;flex-wrap:nowrap">${apButtons(ap, true)}</div>` : v.status === 'With client' ? `<button type="button" class="btn sm pri" data-act="voClient" data-id="${e(v.id)}">Record client decision</button>` : ''; } },
+    ], T.vos.slice().reverse(), { empty: 'No quantity variation raised yet.' }), '', true) +
+    (T.scope.length ? card('Scope variation orders from change requests (D-37)', table([{ t: 'VO', f: v => `<b class="code">${e(v.id)}</b><div class="sm muted">${e(v.cr || '')}</div>` }, { t: 'Description', f: v => e(v.d) }, { t: 'Value', num: 1, f: v => inr(v.val) }, { t: 'Approved value', num: 1, f: v => v.valAppr ? inr(v.valAppr) : '—' }, { t: 'Status', f: v => pill(v.status, /Approved/.test(v.status) ? 'good' : 'warn') }], T.scope), `<span class="sm muted">Approved ${inr(T.scopeAppr)} · pending ${inr(T.scopePend)}. These come from the change register (Changes page) and are added to the contract as new items when billed.</span>`, true) : '');
+}
+function voApply(v) {
+  const c = S.contracts[v.pid]; const p = P(v.pid); const at = TODAY + ' ' + nowHM(); const who = PEOPLE[S.role] + ' (' + S.role + ')';
+  const q = v.qOk != null ? v.qOk : v.qTo; let it = v.no ? c.items.find(i => i.no === v.no) : null; const before = it ? { qty: it.qty, rate: it.rate } : null;
+  if (!it) { it = { no: String(c.items.length + 1).padStart(2, '0'), wbs: v.wbs, desc: v.desc, unit: v.unit, qty: q, q0: q, r0: v.rTo, rate: v.rTo, vo: true, method: 'qty', tol: 10 }; c.items.push(it); v.no = it.no; }
+  else { it.qty = q; it.rate = v.rTo; }
+  const amt = before ? q * it.rate - before.qty * before.rate : q * it.rate; v.amtOk = amt;
+  c.value = Math.round(c.items.reduce((s, i) => s + i.qty * i.rate, 0)); c.base.v++; c.base.at = at; c.base.by = who;
+  c.base.hist.push({ v: c.base.v, at, by: who, reason: `${v.id} approved by client (${v.cli.ref})`, chg: [before ? `Item ${it.no}: qty ${fq(before.qty, it.unit)} → ${fq(q, it.unit)}${before.rate !== it.rate ? `, rate ${before.rate} → ${it.rate}` : ''}` : `New item ${it.no} ${it.desc} – ${q} ${it.unit} @ ${it.rate}`] });
+  if (p) p.vars = Math.round((+p.vars || 0) + amt);
+  log(`${v.id} approved by client — contract BOQ item ${it.no} revised to ${fq(q, it.unit)} ${it.unit} (baseline v${c.base.v}, ${sgn(amt, inr)})`, v.pid, 'Billing');
+}
+DECIDE_HOOKS.push((a, ok) => {
+  if (a.kind !== 'qv') return; const v = (S.qvars || []).find(x => x.id === a.ref); if (!v) return;
+  v.mgr = { ok, by: a.by || PEOPLE[S.role], at: a.decAt || TODAY + ' ' + nowHM(), rem: a.remark || '' }; v.status = ok ? 'With client' : 'Returned by manager';
+  log(`${v.id} ${ok ? 'approved by manager — send to client' : 'returned by manager'}`, v.pid, 'Billing');
+});
+async function voXls(pid) {
+  const T = voTotals(pid); const p = P(pid); let X; try { X = await loadXLSX(); } catch (x) { toast('Could not prepare the Excel file'); return; }
+  const n2 = v => Math.round(v * 1000) / 1000;
+  const a1 = [[ACCT[S.ent].n], [`Variation summary — ${p.code} · ${p.name}`], [`As of ${fd(TODAY)} · baseline v${S.contracts[pid].base.v}`], [],
+    ['Original (quoted) value', Math.round(T.orig)], ['Approved variations', Math.round(T.appr)], ['Revised contract value', Math.round(T.cur)], ['Pending variations (with manager / client)', Math.round(T.pend)], ['Executed value to date (verified)', Math.round(T.exec)], [],
+    ['Item', 'WBS', 'Description', 'Unit', 'Quoted qty', 'Quoted rate', 'Approved change qty', 'Contract qty', 'Rate', 'Executed qty', 'Balance qty', 'Variation qty vs quoted', 'Variation % vs quoted', 'Variation amount vs quoted', 'Status']]
+    .concat(T.R.map(r => [r.it.no, r.it.wbs, r.it.desc, r.it.unit, n2(qtdQ(r.it)), r.it.r0, n2(r.apQ), n2(r.it.qty), r.it.rate, n2(r.ex), n2(r.bal), n2(r.vQ), qtdQ(r.it) ? +(r.vQ / qtdQ(r.it) * 100).toFixed(2) : '', Math.round(r.vA), r.st[0]]));
+  const a2 = [['QV', 'Date', 'Item', 'Description', 'Unit', 'Qty from', 'Qty asked', 'Qty approved', 'Rate from', 'Rate to', 'Amount', 'Reason', 'Manager', 'Manager date', 'Client', 'Client ref', 'Client date', 'Status']]
+    .concat(T.vos.map(v => [v.id, v.at.slice(0, 10), v.no || 'new', v.desc, v.unit, n2(v.qFrom), n2(v.qTo), v.qOk != null ? n2(v.qOk) : '', v.rFrom || '', v.rTo, Math.round(v.amtOk != null ? v.amtOk : v.amt), v.reason, v.mgr ? v.mgr.by : v.role, v.mgr ? v.mgr.at : '', v.cli ? v.cli.who : '', v.cli ? v.cli.ref : '', v.cli ? v.cli.on : '', v.status]));
+  const wb = X.utils.book_new(); const w1 = X.utils.aoa_to_sheet(a1); w1['!cols'] = [8, 8, 46, 7, 12, 12, 14, 12, 12, 12, 12, 14, 12, 16, 28].map(w => ({ wch: w })); X.utils.book_append_sheet(wb, w1, 'Quoted vs executed');
+  const w2 = X.utils.aoa_to_sheet(a2); w2['!cols'] = [16, 11, 6, 40, 6, 10, 10, 11, 10, 10, 14, 36, 22, 16, 22, 18, 11, 18].map(w => ({ wch: w })); X.utils.book_append_sheet(wb, w2, 'VO register');
+  await saveFile(`Variation_summary_${p.code}_${TODAY}.xlsx`, new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+}
+Object.assign(ACT15, {
+  voNew: d => {
+    voInit(); const c = S.contracts[d.pid]; const R = voRows(d.pid); const r0 = d.no ? R.find(r => r.it.no === d.no) : R.find(r => r.need) || null; const it0 = r0 ? r0.it : null;
+    if (it0 && voOpenFor(d.pid, it0.no)) { toast('A variation for this item is already with the manager / client'); return; }
+    const dp = it0 && it0.unit === 'MT' ? 3 : 2; const sug = r0 && r0.need ? +r0.ex.toFixed(dp) : it0 ? it0.qty : '';
+    modal(`Raise variation · ${e(P(d.pid).short)}`, rule(`The variation goes to the manager (PM – Civil up to ${inr(S.doa.variationMD)}, MD above), then to the client. The contract BOQ changes only after the client approves.${r0 ? `<br>Item ${e(it0.no)}: quoted ${fq(qtdQ(it0), it0.unit)}, contract ${fq(it0.qty, it0.unit)}, executed ${fq(r0.ex, it0.unit)} ${e(it0.unit)}.` : ''}`) + fields([
+      { k: 'no', l: 'Item', type: 'select', o: c.items.filter(i => i.method !== 'ms').map(i => [i.no, `${i.no} · ${i.desc.slice(0, 48)} (contract ${fq(i.qty, i.unit)} ${i.unit})`]).concat([['new', '+ New extra item (not in BOQ)']]), v: it0 ? it0.no : 'new' },
+      { k: 'qty', l: 'Revised contract quantity', type: 'number', v: sug, req: 1 }, { k: 'rate', l: 'Rate ₹ (keep the contract rate unless agreed otherwise)', type: 'number', v: it0 ? it0.rate : '' },
+      { k: 'desc', l: 'New item description (extra item only)' }, { k: 'unit', l: 'New item unit', type: 'select', o: ['m³', 'm²', 'rm', 'MT', 'nos', 'kg', 'LS'] }, { k: 'wbs', l: 'New item WBS element', type: 'select', o: S.wbs[d.pid] ? S.wbs[d.pid].els.filter(x => x.lvl === 2).map(x => [x.c, x.c + ' ' + x.n.slice(0, 40)]) : [] },
+      { k: 'ref', l: 'Client instruction / drawing reference (if any)' }, { k: 'reason', l: 'Reason for the variation', type: 'textarea', req: 1, w: 1, v: r0 && r0.need ? (r0.ex > it0.qty ? `Executed quantity ${fq(r0.ex, it0.unit)} exceeds contract ${fq(it0.qty, it0.unit)} ${it0.unit}` : `Element complete at ${fq(r0.ex, it0.unit)} — below contract ${fq(it0.qty, it0.unit)} ${it0.unit}`) : '' }]),
+      f => {
+        const nu = f.no === 'new'; const it = nu ? null : c.items.find(i => i.no === f.no); const qTo = +f.qty, rTo = +f.rate;
+        if (!(qTo >= 0) || f.qty === '') { toast('Enter the revised quantity'); return false; } if (!(rTo > 0)) { toast('Enter the rate'); return false; }
+        if (nu && (!f.desc || !f.wbs)) { toast('Describe the new item and pick its WBS element'); return false; }
+        if (!nu && voOpenFor(d.pid, it.no)) { toast('A variation for item ' + it.no + ' is already open'); return false; }
+        if (!nu && Math.abs(qTo - it.qty) < 1e-9 && rTo === it.rate) { toast('Nothing changes — the quantity and rate are the same as the contract'); return false; }
+        if (!['Billing Engineer', 'PM – Commercial', 'MD'].includes(S.role) && !roleLocked()) S.role = 'PM – Commercial';
+        const amt = qTo * rTo - (it ? it.qty * it.rate : 0); const role = voMgrRole(amt); const n = (S.qvars || []).filter(v => v.pid === d.pid).length + 1;
+        const v = { id: `QV/${P(d.pid).code.replace('-', '')}/${String(n).padStart(2, '0')}`, pid: d.pid, no: it ? it.no : '', desc: it ? it.desc : f.desc, unit: it ? it.unit : f.unit, wbs: it ? it.wbs : f.wbs, qFrom: it ? it.qty : 0, qTo, rFrom: it ? it.rate : 0, rTo, amt, reason: f.reason, ref: f.ref || '', role, status: 'With manager', at: TODAY + ' ' + nowHM(), by: PEOPLE[S.role] + ' (' + S.role + ')' };
+        S.qvars.push(v);
+        const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift({ id, kind: 'qv', ref: v.id, pid: d.pid, t: `Variation ${v.id} – ${it ? 'item ' + it.no + ' ' + it.desc.slice(0, 30) : 'new item ' + f.desc.slice(0, 30)}: ${fq(v.qFrom, v.unit)} → ${fq(qTo, v.unit)} ${v.unit} (${sgn(amt, inr)})`, amt: Math.abs(amt), role, rule: `Variation: PM – Civil approves up to ${inr(S.doa.variationMD)}, MD above; then the client approves before the contract BOQ changes`, from: v.by, on: TODAY, at: v.at, due: addWorkDays(TODAY, 2), status: 'Pending' });
+        log(`${v.id} raised: ${v.desc.slice(0, 40)} ${fq(v.qFrom, v.unit)} → ${fq(qTo, v.unit)} ${v.unit} (${sgn(amt, inr)}) → ${role}`, d.pid, 'Billing'); toast(`${v.id} sent to ${role} for approval (${id})`);
+        S.billTab = 'vos'; S.billP = d.pid;
+      }, 'Send to manager');
+  },
+  voClient: d => {
+    const v = S.qvars.find(x => x.id === d.id); if (!v || v.status !== 'With client') return;
+    modal(`Client decision · ${e(v.id)}`, rule(`${e(v.desc)} — ${fq(v.qFrom, v.unit)} → <b>${fq(v.qTo, v.unit)} ${e(v.unit)}</b> @ ${inrFull(v.rTo)} (${sgn(v.amt, inr)}). Approved by ${e(v.mgr.by)}. Record what the client approved; on approval the contract BOQ is revised.`) + fields([
+      { k: 'dec', l: 'Client decision', type: 'select', o: [['ok', 'Approved'], ['no', 'Rejected']] }, { k: 'qty', l: 'Quantity approved by the client', type: 'number', v: v.qTo },
+      { k: 'who', l: 'Approved by (client / PMC officer)', req: 1 }, { k: 'ref', l: 'Letter / email / MoM reference', req: 1 }, { k: 'on', l: 'Date', type: 'date', v: TODAY }, { k: 'rem', l: 'Remarks', type: 'textarea', w: 1 }]),
+      f => {
+        if (!f.who || !f.ref) { toast('Record who approved and the reference'); return false; }
+        if (!['PM – Commercial', 'Billing Engineer', 'MD'].includes(S.role) && !roleLocked()) S.role = 'PM – Commercial';
+        v.cli = { ok: f.dec === 'ok', who: f.who, ref: f.ref, on: f.on || TODAY, rem: f.rem || '', by: PEOPLE[S.role] };
+        if (f.dec !== 'ok') { v.status = 'Rejected by client'; log(`${v.id} rejected by client (${f.ref})`, v.pid, 'Billing'); toast(v.id + ' recorded as rejected — the contract BOQ is unchanged'); return; }
+        const q = +f.qty; if (!(q >= 0) || f.qty === '') { toast('Enter the approved quantity'); return false; }
+        v.qOk = q; v.status = 'Approved'; voApply(v); toast(`${v.id} approved — contract BOQ revised (baseline v${S.contracts[v.pid].base.v})`);
+      }, 'Save client decision');
+  },
+  voView: d => { const v = S.qvars.find(x => x.id === d.id); if (!v) return; S.billTab = 'vos'; S.billP = v.pid; rerender(); },
+  voXls: d => voXls(d.pid),
+});
+/* billing page: Variations tab; held-quantity button raises a VO through the same flow */
+const _vBillingVO = V.billing;
+V.billing = () => { voInit(); let s = _vBillingVO(); if (S.ent !== 'EPC') return s; const tab = S.billTab || 'ra'; const pid = S.billP; const n = pid && S.contracts[pid] ? voTotals(pid).need : 0;
+  const i = s.indexOf('<div class="tabs">'); const j = s.indexOf('</div>', i);
+  s = s.slice(0, j) + `<button class="${tab === 'vos' ? 'on' : ''}" data-act="billTab" data-v="vos">Variations${n ? ` (${n})` : ''}</button>` + s.slice(j);
+  if (tab === 'vos') { const j2 = s.indexOf('</div>', i) + 6; s = s.slice(0, j2) + voTab(); }
+  return s.replace(/data-act="baseRev" data-pid="([^"]+)" data-no="([^"]*)">Raise variation \(VO\)/g, 'data-act="voNew" data-pid="$1" data-no="$2">Raise variation (VO)'); };
 
 const PMM = (() => {
 
