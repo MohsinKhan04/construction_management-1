@@ -651,7 +651,6 @@ body.erp .chain .lnk .code{color:var(--muted)}body.erp .chain .lnk.on{background
 body.erp{--f-body:"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,sans-serif;--f-display:var(--f-body);--f-mono:var(--f-body);font-family:var(--f-body)}
 body.erp .code{font-family:var(--f-body);font-variant-numeric:tabular-nums;letter-spacing:0}
 body.erp .wrap{max-width:none;gap:14px}
-body.erp .askfab{display:none}
 body.erp .ic{flex:none;opacity:.8}
 body.erp .nav a{justify-content:flex-start;padding-left:10px}body.erp .nav a::before{display:none}
 body.erp .nav a>span:first-of-type{flex:1}
@@ -2958,7 +2957,7 @@ Reply with only this JSON:
 const AI_ERR = { not_granted: 'Claude access for this page was not allowed. Turn it on from the page\'s permissions to use the AI check.', sampling_disabled: 'Claude is not available for this account or organisation.', images_unavailable: 'This view cannot send drawings to Claude. Open the page in claude.ai or the Claude app.', image_rejected: 'A drawing was rejected (too large or unsupported). Export it as a smaller PNG/JPEG and try again.', rate_limited: 'Usage limit reached for now — try again a little later.', prompt_too_large: 'The BOQ is too large for one check — split it and try again.', invalid_json: 'The AI reply could not be read. Try again.', refused: 'Claude declined this request. Check the drawings uploaded and try again.', session_expired: 'Please sign in again and retry.', empty_completion: 'No answer came back — try again with fewer drawings.' };
 async function runAiCheck(k) {
   const q = enqByKey(k); ensureDemo(k); const st = AI_STATE[k] = { busy: true, err: null, chars: 0 }; rerender();
-  let sm = null; try { sm = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (x) { sm = null; }
+  let sm = null; try { sm = await aiSampler(); } catch (x) { sm = null; }
   if (!sm) { st.busy = false; st.err = 'The AI check runs when this page is opened in Claude (claude.ai or the Claude app).'; rerender(); return; }
   let lim = null; try { lim = await sm.limits(); } catch (x) { lim = null; }
   if (!lim || !lim.images) { st.busy = false; st.err = AI_ERR.images_unavailable; rerender(); return; }
@@ -3058,8 +3057,8 @@ function toItems(ext) { return ext.items.map(i => ({ no: i.no, desc: i.section &
 async function aiExtract(k) {
   const q = enqByKey(k); const raw = BOQRAW[k]; if (!raw) { toast('Upload the BOQ file again — the file is kept only for this session.'); return; }
   const st = AI_STATE[k] = { busy: true, err: null, what: 'extract' }; rerender();
-  let sm = null; try { sm = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (x) { sm = null; }
-  if (!sm) { st.busy = false; st.err = 'AI extraction runs when this page is opened in Claude (claude.ai or the Claude app).'; rerender(); return; }
+  let sm = null; try { sm = await aiSampler(); } catch (x) { sm = null; }
+  if (!sm) { st.busy = false; st.err = 'AI reading is not set up here. Inside claude.ai it uses Claude; on the company server the administrator turns it on with an Anthropic API key. The column detection above still works.'; rerender(); return; }
   const text = Object.entries(raw.sheets).map(([n, rows]) => `### Sheet "${n}"\n` + rows.map((r, i) => (r.some(c => String(c).trim()) ? `R${i + 1}: ` + r.map(c => String(c).replace(/\s+/g, ' ').trim()).join(' | ') : '')).filter(Boolean).join('\n')).join('\n\n').slice(0, 200000);
   try {
     const res = await sm.json(`Below is a client's Bill of Quantities (BOQ) spreadsheet from an Indian construction tender, dumped row by row (R<n> = sheet row, cells separated by " | ").
@@ -3370,7 +3369,7 @@ function cpState(q) {
 const WBSQ_AI = {};
 async function aiWbs(src, t, items, done) {
   const st = WBSQ_AI[src] = { busy: true, err: null }; rerender();
-  let sm = null; try { sm = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (x) { sm = null; }
+  let sm = null; try { sm = await aiSampler(); } catch (x) { sm = null; }
   if (!sm) { st.busy = false; st.err = 'AI is not available in this view — the WBS below was prepared by the built-in rules.'; rerender(); return; }
   const groups = t.els.filter(x => !x[2]).map(([c, n]) => `${c} ${n}`).join('; ');
   const prompt = `You are a planning engineer at an Indian construction contractor. Build the work breakdown structure (WBS) for a project from its finalised, priced quotation, following the structure of the company's WBS template.
@@ -6869,6 +6868,51 @@ Object.assign(ACT15, {
     const wb = X.utils.book_new(); const ws = X.utils.aoa_to_sheet([[`Rate trend — ${D.m.id} ${D.m.name} (₹ per ${D.m.unit}, excl. GST)`], [], ...rows]); ws['!cols'] = [12, 14, 34, 18, 14, 10, 40].map(w => ({ wch: w })); X.utils.book_append_sheet(wb, ws, 'Trend'); await saveFile(`Rate_trend_${D.m.id}.xlsx`, new Blob([X.write(wb, { type: 'array', bookType: 'xlsx' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); },
 });
 
+/* ================= AI through the company server =================
+   Inside claude.ai the page uses Claude directly. On the company server (Railway) the same AI features — the assistant,
+   AI reading of a messy BOQ and the AI WBS proposal — go through the server's /api/ai, which works only when the
+   administrator has set ANTHROPIC_API_KEY there. Without it, the assistant answers from the built-in search and the
+   BOQ / WBS use the built-in rules. */
+let AI_SRV;
+const aiErr = (code, message) => Object.assign(new Error(message || code), { code });
+async function aiPost(body, signal) {
+  let r; try { r = await fetch('/api/ai', { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal, headers: { 'Content-Type': 'application/json', 'X-PM': '1' }, body: JSON.stringify(body) }); }
+  catch (x) { if (signal && signal.aborted) throw aiErr('aborted'); throw aiErr('network', 'Could not reach the server'); }
+  let j = null; try { j = await r.json(); } catch (x) { j = null; }
+  if (!r.ok) throw aiErr(r.status === 429 ? 'rate_limited' : r.status === 413 ? 'prompt_too_large' : r.status === 503 ? 'sampling_disabled' : r.status === 401 || r.status === 403 ? 'not_granted' : 'server', (j && j.error) || 'AI error ' + r.status);
+  return j;
+}
+function srvSampler(info) {
+  const run = async (input, opts = {}) => {
+    const tools = (opts.tools || []).filter(t => t && t.name);
+    let msgs = typeof input === 'string' ? [{ role: 'user', content: input }] : (input || []).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '') }));
+    let text = '', truncated = false;
+    for (let round = 0; round < 8; round++) {
+      const r = await aiPost({ messages: msgs, tools: tools.map(t => ({ name: t.name, description: t.description || '', input_schema: t.inputSchema || { type: 'object', properties: {} } })), max: opts.json ? 16000 : 4000 }, opts.signal);
+      const blocks = r.content || []; const t = blocks.filter(b => b.type === 'text').map(b => b.text).join('');
+      if (t) { text = t; if (opts.onText) { try { opts.onText({ text, delta: t }); } catch (x) { /* display only */ } } }
+      truncated = r.stop_reason === 'max_tokens';
+      const uses = blocks.filter(b => b.type === 'tool_use'); if (r.stop_reason !== 'tool_use' || !uses.length) break;
+      const results = [];
+      for (const u of uses) { const tool = tools.find(x => x.name === u.name); let out; try { out = tool ? await tool.execute(u.input || {}) : { error: 'Unknown tool ' + u.name }; } catch (x) { out = { error: String((x && x.message) || x) }; } results.push({ type: 'tool_result', tool_use_id: u.id, content: (typeof out === 'string' ? out : JSON.stringify(out == null ? null : out)).slice(0, 60000) }); }
+      msgs = msgs.concat([{ role: 'assistant', content: blocks }, { role: 'user', content: results }]);
+    }
+    return { text, truncated };
+  };
+  const sm = (input, opts) => run(input, opts);
+  sm.json = async (input, opts = {}) => { const r = await run(typeof input === 'string' ? input + '\n\nReply with the JSON only, no other text.' : input, { ...opts, json: true }); const s = r.text || ''; const a = s.indexOf('{'), b = s.lastIndexOf('}'); try { return JSON.parse(s.slice(a, b + 1)); } catch (x) { throw aiErr('bad_json', 'The AI reply could not be read'); } };
+  sm.limits = async () => ({ images: false });
+  sm.server = true; sm.model = info.model;
+  return sm;
+}
+/* the AI sampler for this view: Claude inside claude.ai, the company server's AI when set up, otherwise none */
+async function aiSampler() {
+  try { if (window.claude && window.claude.use) { const s = await window.claude.use('sample'); if (s) return s; } } catch (x) { /* not inside Claude */ }
+  if (typeof SYNC === 'undefined' || SYNC.mode !== 'server' || !SYNC.me) return null;
+  if (AI_SRV === undefined) { try { const r = await fetch('/api/ai', { credentials: 'same-origin', cache: 'no-store' }); const j = r.ok ? await r.json() : null; AI_SRV = j && j.enabled ? srvSampler(j) : null; } catch (x) { AI_SRV = null; } }
+  return AI_SRV;
+}
+
 const PMM = (() => {
 
 /* Record-level merge shared by the server and the app (the app embeds the same code).
@@ -7229,7 +7273,7 @@ function chatEls() {
 function chatPaint(keepInput) {
   const { fab, pn } = chatEls(); fab.hidden = CHAT.open || !ACCT[S.ent]; document.body.classList.toggle('askon', CHAT.open); pn.hidden = !CHAT.open; if (!CHAT.open) return;
   const inp = document.getElementById('askin'); const val = keepInput && inp ? inp.value : ''; const k = chatCtx(); const f = k && sopFind(k);
-  const mode = CHAT.sm ? '<span class="pill good">Claude</span>' : CHAT.sm === null ? '<span class="pill" title="Claude is not available on this device — answers come from the SOP library and your data">Offline search</span>' : '';
+  const mode = CHAT.sm ? '<span class="pill good">' + (CHAT.sm.server ? 'AI' : 'Claude') + '</span>' : CHAT.sm === null ? '<span class="pill" title="AI is not connected here (on the company server the administrator turns it on with an Anthropic API key) — answers come from a search of the SOP library and your data">Search only</span>' : '';
   const msgs = CHAT.msgs.map(m => m.role === 'user' ? `<div class="cm u"><div class="cb">${e(m.text)}</div></div>` : `<div class="cm a ${m.err ? 'err' : ''}"><div class="cb">${m.text ? chatMd(m.text) : `<span class="typing" aria-label="Thinking"><i></i><i></i><i></i></span> <span class="sm muted">${m.busyTxt || 'Looking up SOPs and project data…'}</span>`}${m.note ? `<p class="sm muted">${e(m.note)}</p>` : ''}${(m.src || []).length && m.text ? `<div class="csrc"><span class="code">SOURCES</span>${m.src.map(srcChip).join('')}</div>` : ''}</div></div>`).join('');
   pn.innerHTML = `<header class="askh"><div><b>Ask</b> ${mode}<small>${f ? 'About: ' + e(f.s.name) : 'Answers from the SOPs, the software guide and your live data'}</small></div><div class="row">${CHAT.msgs.length ? '<button class="btn sm" data-act="chatClear" title="Start a new conversation">New</button>' : ''}<button class="x" data-act="chatClose" aria-label="Close assistant">×</button></div></header>
   <div class="askb" id="askb">${CHAT.msgs.length ? msgs : `<div class="askhello"><div class="spark big" aria-hidden="true">✦</div><b>Hi ${e(curUser().name.split(' ').slice(-1)[0])}, what do you need to do?</b><p class="sm muted">Ask how a process works, who approves what, where something is done in the software, or about a project's status, approvals, verification and bills.</p></div>`}</div>
@@ -7237,7 +7281,7 @@ function chatPaint(keepInput) {
   const b = document.getElementById('askb'); b.scrollTop = b.scrollHeight;
 }
 window.chatSync = () => { chatEls().fab.hidden = CHAT.open || !ACCT[S.ent]; if (CHAT.open) chatPaint(true); };
-async function chatSampler() { if (CHAT.sm !== undefined) return CHAT.sm; try { CHAT.sm = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (x) { CHAT.sm = null; } return CHAT.sm; }
+async function chatSampler() { if (CHAT.sm !== undefined) return CHAT.sm; try { CHAT.sm = await aiSampler(); } catch (x) { CHAT.sm = null; } return CHAT.sm; }
 function chatOpen(on) { CHAT.open = on; chatPaint(); if (on) { const i = document.getElementById('askin'); if (i && !matchMedia('(max-width:820px)').matches) i.focus(); if (CHAT.sm === undefined) chatSampler().then(() => { if (CHAT.open) chatPaint(true); }); } }
 const CHAT_ERR = { rate_limited: 'Claude\'s usage limit is reached for now', not_granted: 'Claude access for this page is off', sampling_disabled: 'Claude is not available for this account', prompt_too_large: 'The conversation is too long — press New' };
 async function chatSend(text) {

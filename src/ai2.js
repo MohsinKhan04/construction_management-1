@@ -74,7 +74,7 @@ Reply with only this JSON:
 const AI_ERR = { not_granted: 'Claude access for this page was not allowed. Turn it on from the page\'s permissions to use the AI check.', sampling_disabled: 'Claude is not available for this account or organisation.', images_unavailable: 'This view cannot send drawings to Claude. Open the page in claude.ai or the Claude app.', image_rejected: 'A drawing was rejected (too large or unsupported). Export it as a smaller PNG/JPEG and try again.', rate_limited: 'Usage limit reached for now — try again a little later.', prompt_too_large: 'The BOQ is too large for one check — split it and try again.', invalid_json: 'The AI reply could not be read. Try again.', refused: 'Claude declined this request. Check the drawings uploaded and try again.', session_expired: 'Please sign in again and retry.', empty_completion: 'No answer came back — try again with fewer drawings.' };
 async function runAiCheck(k) {
   const q = enqByKey(k); ensureDemo(k); const st = AI_STATE[k] = { busy: true, err: null, chars: 0 }; rerender();
-  let sm = null; try { sm = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (x) { sm = null; }
+  let sm = null; try { sm = await aiSampler(); } catch (x) { sm = null; }
   if (!sm) { st.busy = false; st.err = 'The AI check runs when this page is opened in Claude (claude.ai or the Claude app).'; rerender(); return; }
   let lim = null; try { lim = await sm.limits(); } catch (x) { lim = null; }
   if (!lim || !lim.images) { st.busy = false; st.err = AI_ERR.images_unavailable; rerender(); return; }

@@ -45,8 +45,8 @@ function toItems(ext) { return ext.items.map(i => ({ no: i.no, desc: i.section &
 async function aiExtract(k) {
   const q = enqByKey(k); const raw = BOQRAW[k]; if (!raw) { toast('Upload the BOQ file again — the file is kept only for this session.'); return; }
   const st = AI_STATE[k] = { busy: true, err: null, what: 'extract' }; rerender();
-  let sm = null; try { sm = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (x) { sm = null; }
-  if (!sm) { st.busy = false; st.err = 'AI extraction runs when this page is opened in Claude (claude.ai or the Claude app).'; rerender(); return; }
+  let sm = null; try { sm = await aiSampler(); } catch (x) { sm = null; }
+  if (!sm) { st.busy = false; st.err = 'AI reading is not set up here. Inside claude.ai it uses Claude; on the company server the administrator turns it on with an Anthropic API key. The column detection above still works.'; rerender(); return; }
   const text = Object.entries(raw.sheets).map(([n, rows]) => `### Sheet "${n}"\n` + rows.map((r, i) => (r.some(c => String(c).trim()) ? `R${i + 1}: ` + r.map(c => String(c).replace(/\s+/g, ' ').trim()).join(' | ') : '')).filter(Boolean).join('\n')).join('\n\n').slice(0, 200000);
   try {
     const res = await sm.json(`Below is a client's Bill of Quantities (BOQ) spreadsheet from an Indian construction tender, dumped row by row (R<n> = sheet row, cells separated by " | ").

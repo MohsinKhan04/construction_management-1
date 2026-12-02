@@ -132,6 +132,31 @@ R['POST /api/password'] = async (req, res, u) => {
   await db.query('DELETE FROM sessions WHERE user_id = $1 RETURNING user_id', [u.id]); const ck = await newSession(req, res, u); await authLog(req, u.login, u.id, 'password-changed', true);
   send(res, 200, { ok: true }, { 'Set-Cookie': ck });
 };
+/* AI for the app's assistant, BOQ reading and WBS proposal — only when the administrator sets ANTHROPIC_API_KEY.
+   The key stays on the server; signed-in users only; a daily request limit per user (AI_DAILY_LIMIT, default 300). */
+const AI_KEY = process.env.ANTHROPIC_API_KEY || ''; const AI_MODEL = process.env.AI_MODEL || 'claude-sonnet-5-5';
+const AI_URL = process.env.AI_URL || 'https://api.anthropic.com/v1/messages'; const AI_DAY = envInt('AI_DAILY_LIMIT', 300, 0, 100000);
+const aiUse = new Map();
+const aiContentOk = c => typeof c === 'string' || (Array.isArray(c) && c.length <= 64 && c.every(b => b && typeof b === 'object' && ['text', 'tool_use', 'tool_result'].includes(b.type)));
+R['GET /api/ai'] = async (req, res, u) => { if (!u) return fail(res, 401, 'Not signed in'); send(res, 200, { enabled: !!AI_KEY && AI_DAY > 0, model: AI_KEY ? AI_MODEL : null }); };
+R['POST /api/ai'] = async (req, res, u) => {
+  if (!u) return fail(res, 401, 'Not signed in'); if (u.must_change) return fail(res, 403, 'Change your password first.');
+  if (!AI_KEY || AI_DAY <= 0) return fail(res, 503, 'AI is not set up on this server');
+  const b = await readBody(req, 2 * 1024 * 1024);
+  const msgs = Array.isArray(b.messages) ? b.messages.slice(-60) : [];
+  if (!msgs.length || !msgs.every(m => m && (m.role === 'user' || m.role === 'assistant') && aiContentOk(m.content))) return fail(res, 400, 'Bad messages');
+  const day = new Date().toISOString().slice(0, 10), k = u.id + '|' + day; const n = (aiUse.get(k) || 0) + 1;
+  if (n > AI_DAY) return fail(res, 429, 'Daily AI limit reached for this user — try again tomorrow'); aiUse.set(k, n);
+  if (aiUse.size > 5000) for (const key of aiUse.keys()) if (!key.endsWith(day)) aiUse.delete(key);
+  const tools = Array.isArray(b.tools) ? b.tools.slice(0, 24).filter(t => t && /^[A-Za-z0-9_-]{1,64}$/.test(String(t.name))).map(t => ({ name: String(t.name), description: str(t.description, 2000), input_schema: t.input_schema && typeof t.input_schema === 'object' && !Array.isArray(t.input_schema) ? t.input_schema : { type: 'object', properties: {} } })) : [];
+  const body = { model: AI_MODEL, max_tokens: Math.min(16000, Math.max(256, Math.round(+b.max) || 4000)), messages: msgs.map(m => ({ role: m.role, content: m.content })) }; if (tools.length) body.tools = tools;
+  let r, j = null;
+  try { r = await fetch(AI_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify(body), signal: AbortSignal.timeout(110000) }); j = await r.json().catch(() => null); }
+  catch (e) { return fail(res, 504, 'The AI service did not answer in time — try again'); }
+  if (!r.ok) { const msg = j && j.error && j.error.message ? String(j.error.message) : ''; console.error(new Date().toISOString(), 'AI error', r.status, msg.slice(0, 300));
+    return fail(res, r.status === 429 || r.status === 529 ? 429 : /too long|too many tokens/i.test(msg) ? 413 : 502, r.status === 429 || r.status === 529 ? 'The AI service is busy — try again in a minute' : /too long|too many tokens/i.test(msg) ? 'Too much text for the AI in one go' : 'The AI service returned an error'); }
+  send(res, 200, { content: Array.isArray(j && j.content) ? j.content : [], stop_reason: j && j.stop_reason, usage: j && j.usage });
+};
 /* data: full or changed collections */
 R['GET /api/state'] = async (req, res, u) => {
   if (!u) return fail(res, 401, 'Not signed in'); if (u.must_change) return fail(res, 403, 'Change your password first.');

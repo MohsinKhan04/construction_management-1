@@ -157,7 +157,7 @@ function chatEls() {
 function chatPaint(keepInput) {
   const { fab, pn } = chatEls(); fab.hidden = CHAT.open || !ACCT[S.ent]; document.body.classList.toggle('askon', CHAT.open); pn.hidden = !CHAT.open; if (!CHAT.open) return;
   const inp = document.getElementById('askin'); const val = keepInput && inp ? inp.value : ''; const k = chatCtx(); const f = k && sopFind(k);
-  const mode = CHAT.sm ? '<span class="pill good">Claude</span>' : CHAT.sm === null ? '<span class="pill" title="Claude is not available on this device — answers come from the SOP library and your data">Offline search</span>' : '';
+  const mode = CHAT.sm ? '<span class="pill good">' + (CHAT.sm.server ? 'AI' : 'Claude') + '</span>' : CHAT.sm === null ? '<span class="pill" title="AI is not connected here (on the company server the administrator turns it on with an Anthropic API key) — answers come from a search of the SOP library and your data">Search only</span>' : '';
   const msgs = CHAT.msgs.map(m => m.role === 'user' ? `<div class="cm u"><div class="cb">${e(m.text)}</div></div>` : `<div class="cm a ${m.err ? 'err' : ''}"><div class="cb">${m.text ? chatMd(m.text) : `<span class="typing" aria-label="Thinking"><i></i><i></i><i></i></span> <span class="sm muted">${m.busyTxt || 'Looking up SOPs and project data…'}</span>`}${m.note ? `<p class="sm muted">${e(m.note)}</p>` : ''}${(m.src || []).length && m.text ? `<div class="csrc"><span class="code">SOURCES</span>${m.src.map(srcChip).join('')}</div>` : ''}</div></div>`).join('');
   pn.innerHTML = `<header class="askh"><div><b>Ask</b> ${mode}<small>${f ? 'About: ' + e(f.s.name) : 'Answers from the SOPs, the software guide and your live data'}</small></div><div class="row">${CHAT.msgs.length ? '<button class="btn sm" data-act="chatClear" title="Start a new conversation">New</button>' : ''}<button class="x" data-act="chatClose" aria-label="Close assistant">×</button></div></header>
   <div class="askb" id="askb">${CHAT.msgs.length ? msgs : `<div class="askhello"><div class="spark big" aria-hidden="true">✦</div><b>Hi ${e(curUser().name.split(' ').slice(-1)[0])}, what do you need to do?</b><p class="sm muted">Ask how a process works, who approves what, where something is done in the software, or about a project's status, approvals, verification and bills.</p></div>`}</div>
@@ -165,7 +165,7 @@ function chatPaint(keepInput) {
   const b = document.getElementById('askb'); b.scrollTop = b.scrollHeight;
 }
 window.chatSync = () => { chatEls().fab.hidden = CHAT.open || !ACCT[S.ent]; if (CHAT.open) chatPaint(true); };
-async function chatSampler() { if (CHAT.sm !== undefined) return CHAT.sm; try { CHAT.sm = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (x) { CHAT.sm = null; } return CHAT.sm; }
+async function chatSampler() { if (CHAT.sm !== undefined) return CHAT.sm; try { CHAT.sm = await aiSampler(); } catch (x) { CHAT.sm = null; } return CHAT.sm; }
 function chatOpen(on) { CHAT.open = on; chatPaint(); if (on) { const i = document.getElementById('askin'); if (i && !matchMedia('(max-width:820px)').matches) i.focus(); if (CHAT.sm === undefined) chatSampler().then(() => { if (CHAT.open) chatPaint(true); }); } }
 const CHAT_ERR = { rate_limited: 'Claude\'s usage limit is reached for now', not_granted: 'Claude access for this page is off', sampling_disabled: 'Claude is not available for this account', prompt_too_large: 'The conversation is too long — press New' };
 async function chatSend(text) {

@@ -58,7 +58,7 @@ function cpState(q) {
 const WBSQ_AI = {};
 async function aiWbs(src, t, items, done) {
   const st = WBSQ_AI[src] = { busy: true, err: null }; rerender();
-  let sm = null; try { sm = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (x) { sm = null; }
+  let sm = null; try { sm = await aiSampler(); } catch (x) { sm = null; }
   if (!sm) { st.busy = false; st.err = 'AI is not available in this view — the WBS below was prepared by the built-in rules.'; rerender(); return; }
   const groups = t.els.filter(x => !x[2]).map(([c, n]) => `${c} ${n}`).join('; ');
   const prompt = `You are a planning engineer at an Indian construction contractor. Build the work breakdown structure (WBS) for a project from its finalised, priced quotation, following the structure of the company's WBS template.

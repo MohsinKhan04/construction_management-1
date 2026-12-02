@@ -83,6 +83,19 @@ node --env-file=.env server/server.js
 
 Open http://localhost:3000 (`--env-file` needs Node 20 or newer). After changing anything in `src/`, rebuild with `npm run build` (needs Python 3).
 
+## Turning on the AI assistant (optional)
+
+The assistant (the ✦ Ask button), AI reading of messy BOQ files and the AI WBS proposal use Claude. Inside claude.ai they work on their own. On your Railway site they need an Anthropic API key; without one, the assistant gives search answers from the SOPs and the BOQ / WBS use the built-in rules. Everything else in the software works the same either way.
+
+1. Create an API key at console.anthropic.com (Settings → API keys) and add a payment method there. Usage is billed by Anthropic to that account.
+2. In Railway → your service → **Variables**, add:
+   - `ANTHROPIC_API_KEY` = the key (keep it secret; it is never sent to the browser)
+   - optional `AI_MODEL` = the model to use (default `claude-sonnet-5-5`)
+   - optional `AI_DAILY_LIMIT` = AI requests per user per day (default 300; `0` turns AI off)
+3. Railway redeploys. Open the site, click **✦ Ask**: the badge next to "Ask" shows **AI** when it is on, **Search only** when it is off.
+
+Only signed-in users can use it, each within the daily limit. Test it with `npm run test:ai` (uses a fake AI service, no key needed).
+
 ## Backups
 
 Neon keeps point-in-time history: **Branches → Restore** lets you go back to any moment in the retention window. For your own copy, an admin can use **Settings → Export all data (JSON)** at any time.
