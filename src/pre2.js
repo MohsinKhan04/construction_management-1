@@ -282,9 +282,14 @@ function workTab() {
 
 /* ---------- Excel export ---------- */
 function loadXLSX() { return window.XLSX ? Promise.resolve(window.XLSX) : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => res(window.XLSX); s.onerror = () => rej(new Error('load')); document.head.appendChild(s); }); }
+const shareFirst = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const mimeOf = n => ({ xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pdf: 'application/pdf', json: 'application/json', csv: 'text/csv', xml: 'application/xml', txt: 'text/plain', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' })[(n.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
 async function saveFile(filename, data) {
   let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (x) { dl = null; }
-  if (!dl) { try { const b = data instanceof Blob ? data : new Blob([data]); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('Saved ' + filename); } catch (x) { toast('Could not save the file here'); } return; }
+  if (!dl) { try { const b = data instanceof Blob ? data : new Blob([data]);
+    /* iPhone/iPad: a downloaded file often cannot be reached from the installed app, so offer the share sheet (Save to Files, WhatsApp, Mail…) */
+    if (shareFirst()) { const f = new File([b], filename, { type: b.type || mimeOf(filename) }); if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: filename }); toast('Shared ' + filename); return; } catch (x) { if (x && x.name === 'AbortError') return; } } }
+    const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('Saved ' + filename); } catch (x) { toast('Could not save the file here'); } return; }
   try { await dl.save({ filename, data }); toast('Saved ' + filename); } catch (x) { if (x && x.code === 'declined') toast('Download cancelled'); else toast('Could not save the file (' + ((x && x.code) || 'error') + ')'); }
 }
 async function raXlsx(b) {

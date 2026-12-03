@@ -151,7 +151,7 @@ function chatEls() {
   if (!pn) { pn = document.createElement('aside'); pn.id = 'askpanel'; pn.className = 'askpanel'; pn.setAttribute('role', 'dialog'); pn.setAttribute('aria-label', 'Ask assistant'); pn.hidden = true; document.body.appendChild(pn);
     pn.addEventListener('keydown', ev => { if (ev.target.id === 'askin' && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); chatSend(); } if (ev.key === 'Escape') { ev.stopPropagation(); chatOpen(false); } });
     pn.addEventListener('input', ev => { if (ev.target.id === 'askin') { ev.target.style.height = 'auto'; ev.target.style.height = Math.min(120, ev.target.scrollHeight) + 'px'; } });
-    pn.addEventListener('click', ev => { const a = ev.target.closest('a.clink'); if (!a) return; const h = a.getAttribute('href'); if (h.startsWith('#doc-')) { ev.preventDefault(); docDrawer(h.slice(5)); } if (matchMedia('(max-width:820px)').matches) chatOpen(false); }); }
+    pn.addEventListener('click', ev => { const a = ev.target.closest('a.clink'); if (!a) return; const h = a.getAttribute('href'); if (h.startsWith('#doc-')) { ev.preventDefault(); docDrawer(h.slice(5)); } if (matchMedia(PHONE_MQ).matches) chatOpen(false); }); }
   return { fab, pn };
 }
 function chatPaint(keepInput) {
@@ -166,7 +166,7 @@ function chatPaint(keepInput) {
 }
 window.chatSync = () => { chatEls().fab.hidden = CHAT.open || !ACCT[S.ent]; if (CHAT.open) chatPaint(true); };
 async function chatSampler() { if (CHAT.sm !== undefined) return CHAT.sm; try { CHAT.sm = await aiSampler(); } catch (x) { CHAT.sm = null; } return CHAT.sm; }
-function chatOpen(on) { CHAT.open = on; chatPaint(); if (on) { const i = document.getElementById('askin'); if (i && !matchMedia('(max-width:820px)').matches) i.focus(); if (CHAT.sm === undefined) chatSampler().then(() => { if (CHAT.open) chatPaint(true); }); } }
+function chatOpen(on) { CHAT.open = on; chatPaint(); if (on) { const i = document.getElementById('askin'); if (i && !matchMedia(PHONE_MQ).matches) i.focus(); if (CHAT.sm === undefined) chatSampler().then(() => { if (CHAT.open) chatPaint(true); }); } }
 const CHAT_ERR = { rate_limited: 'Claude\'s usage limit is reached for now', not_granted: 'Claude access for this page is off', sampling_disabled: 'Claude is not available for this account', prompt_too_large: 'The conversation is too long — press New' };
 async function chatSend(text) {
   const inp = document.getElementById('askin'); const q = String(text != null ? text : inp ? inp.value : '').trim(); if (!q || CHAT.busy) return;

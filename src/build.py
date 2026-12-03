@@ -6,5 +6,5 @@ js="const APP_ICON = 'data:image/png;base64,"+base64.b64encode(open('../icons/ic
 open('all.js','w').write(js)
 html=open('head.html').read()+'\n<div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>\n<script>\n'+js+'\n</script>\n'
 open('siteledger.html','w').write(html)
-open('../index.html','w').write('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'+html+'</html>\n')
+open('../index.html','w').write('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">\n'+html+'</html>\n')
 print(len(html))

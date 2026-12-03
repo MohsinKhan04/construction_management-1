@@ -3,6 +3,8 @@ const SOP = __SOP__;
 /* "Today" for the whole app. On the company server it is the real date (this device's calendar date) — sync.js switches
    to it as soon as the server answers, and moves it on at midnight. The demo copy (Claude artifact, a file opened without
    the server) stays on the day its sample data was made, so the sample DPRs, bills and alerts keep making sense. */
+/* the phone layout: narrow screens, and phones turned sideways (short screen, touch) */
+const PHONE_MQ = '(max-width:820px),(max-height:500px) and (pointer:coarse)';
 const DEMO_DAY = '2026-11-16';
 const realDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 let TODAY = DEMO_DAY;

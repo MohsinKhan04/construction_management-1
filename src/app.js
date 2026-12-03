@@ -86,19 +86,22 @@ const pendingFor = r => S.approvals.filter(a => a.status === 'Pending' && (appro
 /* ================= charts ================= */
 function gantt(acts) {
   const ds = acts.flatMap(a => [a.bs, a.bf, a.as, a.af].filter(Boolean)); const min = addDays(ds.reduce((a, b) => a < b ? a : b), -10), max = addDays(ds.reduce((a, b) => a > b ? a : b), 14);
-  const W = 1060, L = 290, rh = 28, top = 30, H = top + acts.length * rh + 10, span = diff(min, max); const x = d => L + diff(min, d) / span * (W - L - 12);
-  let s = `<svg class="gantt" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Baseline vs forecast schedule">`;
-  let m = D(min); m.setUTCDate(1); m.setUTCMonth(m.getUTCMonth() + 1);
-  while (iso(m) < max) { const xi = x(iso(m)); s += `<line x1="${xi}" x2="${xi}" y1="${top - 6}" y2="${H}" style="stroke:var(--line2)"/><text class="ax" x="${xi + 3}" y="${top - 10}">${MON[m.getUTCMonth()]}${m.getUTCMonth() === 0 ? " '" + String(m.getUTCFullYear()).slice(2) : ''}</text>`; m.setUTCMonth(m.getUTCMonth() + 1); }
+  /* phones: each activity name sits above its bars and the chart fits the screen width, so nothing needs sideways scrolling */
+  const ph = window.matchMedia && matchMedia(PHONE_MQ).matches;
+  const W = ph ? 360 : 1060, L = ph ? 4 : 290, rh = ph ? 42 : 28, top = 30, H = top + acts.length * rh + 10, span = diff(min, max); const x = d => L + diff(min, d) / span * (W - L - (ph ? 34 : 12));
+  const yb = ph ? 17 : 5, ya = ph ? 24 : 12; const nameMax = ph ? 44 : 34;
+  let s = `<svg class="gantt" viewBox="0 0 ${W} ${H}" ${ph ? `width="100%" preserveAspectRatio="xMinYMin meet"` : `width="${W}" height="${H}"`} role="img" aria-label="Baseline vs forecast schedule">`;
+  let m = D(min); m.setUTCDate(1); m.setUTCMonth(m.getUTCMonth() + 1); let labEnd = -99;
+  while (iso(m) < max) { const xi = x(iso(m)); const lab = MON[m.getUTCMonth()] + (m.getUTCMonth() === 0 ? " '" + String(m.getUTCFullYear()).slice(2) : ''); s += `<line x1="${xi}" x2="${xi}" y1="${top - 6}" y2="${H}" style="stroke:var(--line2)"/>`; if (!ph || xi + 3 >= labEnd + 6) { s += `<text class="ax" x="${xi + 3}" y="${top - 10}">${lab}</text>`; labEnd = xi + 3 + lab.length * 6.4; } m.setUTCMonth(m.getUTCMonth() + 1); }
   acts.forEach((a, i) => {
-    const y = top + i * rh; if (i % 2) s += `<rect x="0" y="${y}" width="${W}" height="${rh}" style="fill:var(--sunk);opacity:.5"/>`; s += `<text class="lbl" x="8" y="${y + 17}"><tspan style="font-family:var(--f-mono);font-size:10.5px;fill:var(--muted)">${a.id}</tspan>  ${e(a.n.length > 34 ? a.n.slice(0, 33) + '…' : a.n)}</text>`;
+    const y = top + i * rh; if (i % 2) s += `<rect x="0" y="${y}" width="${W}" height="${rh}" style="fill:var(--sunk);opacity:.5"/>`; s += `<text class="lbl" x="${ph ? 4 : 8}" y="${y + (ph ? 13 : 17)}"><tspan style="font-family:var(--f-mono);font-size:${ph ? 11 : 10.5}px;fill:var(--muted)">${a.id}</tspan>  ${e(a.n.length > nameMax ? a.n.slice(0, nameMax - 1) + '…' : a.n)}</text>`;
     
-    if (a.ms) { const d1 = x(a.bf), d2 = x(a.af); s += `<path d="M${d1} ${y + 7}l7 7-7 7-7-7z" style="fill:none;stroke:var(--muted);stroke-width:1.5"/><path d="M${d2} ${y + 7}l7 7-7 7-7-7z" style="fill:${a.af > a.bf ? 'var(--bad)' : 'var(--good)'}"/>`; if (a.af > a.bf) s += `<text class="ax" x="${d2 + 10}" y="${y + 18}">+${diff(a.bf, a.af)} d</text>`; return; }
-    s += `<rect x="${x(a.bs)}" y="${y + 5}" width="${Math.max(2, x(a.bf) - x(a.bs))}" height="5" rx="2" style="fill:var(--muted);opacity:.45"/>`;
+    if (a.ms) { const d1 = x(a.bf), d2 = x(a.af), yd = ph ? y + 19 : y + 7; s += `<path d="M${d1} ${yd}l7 7-7 7-7-7z" style="fill:none;stroke:var(--muted);stroke-width:1.5"/><path d="M${d2} ${yd}l7 7-7 7-7-7z" style="fill:${a.af > a.bf ? 'var(--bad)' : 'var(--good)'}"/>`; if (a.af > a.bf) s += `<text class="ax" x="${d2 + 10}" y="${yd + 11}">+${diff(a.bf, a.af)} d</text>`; return; }
+    s += `<rect x="${x(a.bs)}" y="${y + yb}" width="${Math.max(2, x(a.bf) - x(a.bs))}" height="5" rx="2" style="fill:var(--muted);opacity:.45"/>`;
     const st = a.as || a.bs; const w = Math.max(3, x(a.af) - x(st)); const late = a.af > a.bf && diff(a.bf, a.af) > 3;
-    s += `<rect x="${x(st)}" y="${y + 12}" width="${w}" height="11" rx="2" style="fill:var(--accent-soft);stroke:${a.crit && late ? 'var(--bad)' : 'var(--accent)'};stroke-width:1"/>`;
-    if (a.pc) s += `<rect x="${x(st)}" y="${y + 12}" width="${w * a.pc / 100}" height="11" rx="2" style="fill:var(--accent)"/>`;
-    s += `<text class="ax" x="${x(st) + w + 5}" y="${y + 21}">${a.pc}%</text>`;
+    s += `<rect x="${x(st)}" y="${y + ya}" width="${w}" height="11" rx="2" style="fill:var(--accent-soft);stroke:${a.crit && late ? 'var(--bad)' : 'var(--accent)'};stroke-width:1"/>`;
+    if (a.pc) s += `<rect x="${x(st)}" y="${y + ya}" width="${w * a.pc / 100}" height="11" rx="2" style="fill:var(--accent)"/>`;
+    s += `<text class="ax" x="${x(st) + w + 5}" y="${y + ya + 9}">${a.pc}%</text>`;
   });
   const tx = x(TODAY); s += `<line x1="${tx}" x2="${tx}" y1="${top - 6}" y2="${H}" style="stroke:var(--hivis);stroke-width:2"/><text class="ax" x="${tx + 4}" y="${H - 4}" style="fill:var(--warn)">Today</text></svg>`;
   return `<div class="tbl">${s}</div><div class="legend" style="padding:10px 16px"><span><i style="background:var(--muted);opacity:.5"></i>Baseline (D-05)</span><span><i style="background:var(--accent)"></i>Actual / forecast, filled to % complete</span><span><i style="background:var(--bad)"></i>Critical activity late > 3 days</span><span><i style="background:var(--hivis)"></i>Today</span></div>`;

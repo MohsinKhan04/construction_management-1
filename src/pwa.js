@@ -39,7 +39,10 @@ function mobileChrome(route, myq) {
   }
   // compact app header avatar (phones)
   const top = document.getElementById('top');
-  if (top && !top.querySelector('.tb-av')) { const u = curUser() || {}; const ini = (u.name || '?').split(/[\s.]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase(); top.querySelector('.crumb').insertAdjacentHTML('afterend', `<button class="tb-av" data-act="menu" aria-label="Account and menu" style="--ac:${ACCT[S.ent].c}">${e(ini)}</button>`); }
+  if (top && !top.querySelector('.tb-av')) { const u = curUser() || {}; const ini = (u.name || '?').split(/[\s.]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+    let al = 0; try { al = alerts().filter(a => a.sev === 'critical' || a.sev === 'high').length; } catch (x) {}
+    /* phones: alerts and the assistant sit in the header instead of floating over the page */
+    top.querySelector('.crumb').insertAdjacentHTML('afterend', `${canSee('alerts') ? `<a class="tb-ic" href="#alerts" aria-label="Alerts${al ? ' (' + al + ')' : ''}">${typeof erpIc === 'function' ? erpIc('bell', 20) : '🔔'}${al ? `<span class="tbc">${al > 99 ? '99+' : al}</span>` : ''}</a>` : ''}<button type="button" class="tb-ic" data-act="chatOpen" aria-label="Ask the assistant"><span aria-hidden="true">✦</span></button><button class="tb-av" data-act="menu" aria-label="Account and menu" style="--ac:${ACCT[S.ent].c}">${e(ini)}</button>`); }
   // one-time install card on the dashboard (phones, when the browser offers install)
   if (route === 'dashboard' && !isStandalone() && (PWA_PROMPT || isIOS()) && !S.pwaHide) { const w = document.querySelector('#work .wrap'); if (w && !w.querySelector('.installcard')) w.insertAdjacentHTML('afterbegin', `<div class="installcard"><img src="${APP_ICON}" alt="" width="44" height="44"><div><b>Install Project Management</b><span class="sm">${PWA_PROMPT ? 'Add it to your home screen — opens full-screen like an app and works offline.' : 'On iPhone: tap Share, then “Add to Home Screen”.'}</span></div><div class="row">${PWA_PROMPT ? '<button class="btn pri sm" data-act="pwaInstall">Install</button>' : ''}<button class="btn sm" data-act="pwaHide">Not now</button></div></div>`); }
   document.documentElement.classList.toggle('standalone', isStandalone());
@@ -54,12 +57,26 @@ const ACT13 = {
 function labelTables(root) {
   (root || document).querySelectorAll('table:not([data-lb])').forEach(t => {
     t.setAttribute('data-lb', '1'); if (t.closest('.qdoc') || t.matches('.racc,.raci,.qmeta,.qkv')) return;
-    const hs = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim()); if (!hs.length) return;
+    const hs = [...t.querySelectorAll('thead th')].map(th => th.dataset.ml || th.textContent.replace(/\s*\([^)]*▏\)/, '').trim()); if (!hs.length) return;
     t.classList.add('mstack'); const rows = t.querySelectorAll('tbody tr'); if (rows.length > 5 && hs.length > 4 && !t.closest('.modal')) t.classList.add('mfold');
     t.querySelectorAll('tbody tr').forEach(tr => { let i = 0; [...tr.children].forEach(td => { if (td.colSpan > 1) { td.classList.add('mspan'); i += td.colSpan; return; } if (hs[i]) { td.setAttribute('data-label', hs[i]); if (td.childNodes.length && !(td.childNodes.length === 1 && td.firstChild.nodeType === 1 && td.firstChild.classList.contains('mv'))) { const w = document.createElement('div'); w.className = 'mv'; while (td.firstChild) w.appendChild(td.firstChild); td.appendChild(w); } } i++; }); });
   });
 }
-try { new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) labelTables(); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (x) {}
+/* phones: quantities that cannot be negative get the number pad (whole numbers: digits only; otherwise digits and a decimal point) */
+function numPads(root) { (root || document).querySelectorAll('input[type=number]:not([inputmode])').forEach(i => { const mn = i.getAttribute('min'); if (mn === null || mn === '' || +mn < 0) return; const st = i.getAttribute('step'); i.setAttribute('inputmode', st && st !== 'any' && Number.isInteger(+st) ? 'numeric' : 'decimal'); }); }
+try { new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) { labelTables(); numPads(); } }).observe(document.documentElement, { childList: true, subtree: true }); } catch (x) {}
+
+/* phones: while the keyboard is up the bottom tab bar steps aside, and the field being typed in is kept in view */
+(function phoneKeyboard() {
+  const isPhone = () => matchMedia(PHONE_MQ).matches;
+  const typing = el => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|file|color|range|image)$/.test(el.type)) || el.isContentEditable);
+  let tOut = null;
+  document.addEventListener('focusin', ev => {
+    if (!isPhone() || !typing(ev.target)) return; clearTimeout(tOut); document.documentElement.classList.add('kbd');
+    const el = ev.target; setTimeout(() => { if (document.activeElement !== el) return; const r = el.getBoundingClientRect(); const vv = window.visualViewport; const bottom = vv ? vv.offsetTop + vv.height : innerHeight; const foot = el.closest('.modal') ? ((el.closest('.modal').querySelector('footer') || {}).offsetHeight || 0) : 0; if (r.bottom > bottom - foot - 8 || r.top < 56) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 350);
+  });
+  document.addEventListener('focusout', () => { clearTimeout(tOut); tOut = setTimeout(() => { if (!typing(document.activeElement)) document.documentElement.classList.remove('kbd'); }, 120); });
+})();
 
 /* phones: long lists show 3 lines per card; tap a card to see all its fields */
-document.addEventListener('click', ev => { if (!matchMedia('(max-width:820px)').matches) return; const tr = ev.target.closest && ev.target.closest('table.mfold tbody tr'); if (!tr || ev.target.closest('a,button,input,select,textarea,label') || tr.classList.contains('click')) return; tr.classList.toggle('mx'); }, true);
+document.addEventListener('click', ev => { if (!matchMedia(PHONE_MQ).matches) return; const tr = ev.target.closest && ev.target.closest('table.mfold tbody tr'); if (!tr || ev.target.closest('a,button,input,select,textarea,label') || tr.classList.contains('click')) return; tr.classList.toggle('mx'); }, true);
