@@ -1,7 +1,12 @@
 /* ================= SOP reference (parsed from the two manuals) ================= */
 const SOP = __SOP__;
-const TODAY = '2026-11-16';
-const NOW_TIME = '08:12';
+/* "Today" for the whole app. On the company server it is the real date (this device's calendar date) — sync.js switches
+   to it as soon as the server answers, and moves it on at midnight. The demo copy (Claude artifact, a file opened without
+   the server) stays on the day its sample data was made, so the sample DPRs, bills and alerts keep making sense. */
+const DEMO_DAY = '2026-11-16';
+const realDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+let TODAY = DEMO_DAY;
+const WDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /* ---------- date + number helpers ---------- */
 const D = s => new Date(s + 'T00:00:00Z');

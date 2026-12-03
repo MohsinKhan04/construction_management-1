@@ -54,6 +54,8 @@ Release checklist:
 - **Extending behaviour:** later files override earlier functions by reassignment (`geoFactor = function …`, `dprForm = (orig => …)(dprForm)`). **File order in `build.py` matters**; new files go at the end of the list unless they must load earlier.
 - **Approvals:** records in `S.approvals` (`kind`, `ref`, `pid`, …); `decide(id, ok)` runs `DECIDE_HOOKS`; `apButtons(a)` draws approve/return buttons. Alerts are added through `ALERT_HOOKS`.
 - **UI helpers:** `modal(title, body, onSubmit, okLabel)`, `fields([...])`, `table(cols, rows)`, `card()`, `kpi()`, `pill()`, `toast()`, `inr()`, `e()` (HTML-escape — always escape user text).
+- **Today's date:** `TODAY` is the real date when the app runs on the company server (`src/sync.js` sets it once the server answers and moves it on at midnight). The demo copy keeps `DEMO_DAY` (16 Nov 2026) so its sample data stays consistent. Never write a date, month or weekday into a screen — derive it from `TODAY`.
+- **Live vs demo:** `demoCopy()` is true only without the company server. Anything that replaces all data (reset to demo, import) must be allowed only there.
 - **Screen-only state is not shared:** keys of `S` ending in `Tab`, `Q`, `Sel`, `Open`, `Mode`, `View`, `From`, `To`, `Date`, `Month`, `Week` (and the list `UI_KEYS` in `sync.js`) stay on each person's computer. Name new screen-only keys accordingly; name shared data otherwise.
 - **Buttons inside a `<form>` must have `type="button"`** unless they submit — otherwise they close the pop-up.
 - Excel downloads use the built-in writer in `src/xlsxw.js` (works without internet).

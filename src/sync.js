@@ -21,9 +21,16 @@ async function api(path, body, method) {
 (async () => {
   if (!/^https?:$/.test(location.protocol) || /claude|anthropic/.test(location.hostname)) { SYNC.mode = 'local'; return; }
   try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 5000); const r = await fetch('/api/health', { signal: c.signal, cache: 'no-store' }); clearTimeout(t); const j = r.ok ? await r.json() : null; SYNC.mode = j && j.app === 'project-management' ? 'server' : 'local'; } catch (x) { SYNC.mode = 'local'; }
-  if (SYNC.mode === 'server') { try { const me = await api('/me'); await signedInServer(me); } catch (x) { SYNC.me = null; } }
+  if (SYNC.mode === 'server') { TODAY = realDay(); setInterval(dayTick, 60000); try { const me = await api('/me'); await signedInServer(me); } catch (x) { SYNC.me = null; } }
   render();
 })();
+/* the company server works on the real date: an app left open past midnight (or a phone woken next morning) moves to the new day.
+   The screen is redrawn only when nobody is typing in a form; otherwise the new date shows at the next click. */
+function dayTick() {
+  if (SYNC.mode !== 'server') return; const d = realDay(); if (d === TODAY) return; TODAY = d;
+  if (SYNC.ready && !document.querySelector('.scrim') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { render.keep = true; render(); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') dayTick(); });
 const srvUser = u => ({ id: u.id, login: u.login, name: u.name, email: u.email, phone: u.phone, role: u.role, ents: u.ents || [], scope: u.scope || 'all', locs: u.locs || [], pids: u.pids || [], mods: u.mods || null, active: u.active, mustChange: u.mustChange, lastLogin: u.lastLogin ? u.lastLogin.slice(0, 16).replace('T', ' ') : '', srv: 1 });
 const USER_KEYS = ['name', 'email', 'phone', 'role', 'ents', 'scope', 'locs', 'pids', 'mods', 'active'];
 const userSig = u => PMM.canon(USER_KEYS.map(k => u[k] === undefined ? null : u[k]));
