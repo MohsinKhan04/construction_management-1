@@ -32,9 +32,12 @@ When the app is opened from the Railway address, it signs in on the server, load
 3. The database is empty, so you see **Load the first data**. Choose one:
    - **Upload the data in this browser**: use this if you have already been working in the app on this device.
    - **Start from the demo data**: use this for a fresh start.
+   - **Load from a backup or export file**: use this to restore a **Full backup** (see Backups below), or to bring in an **Export all data (JSON)** file made on another device. The app shows what is in the file (date, who made it, projects, users) before anything is loaded.
 4. A list of every user with a temporary password is shown once. Download it (CSV), give each person their own user ID and password, then delete the file. Each person must set their own password at first sign-in.
 
-Have data on another device? On that device, go to **Settings → Data for the shared database → Export all data (JSON)**. Then, on the device you will sign in from, use **Import data…** before step 3.
+Have data on another device? On that device, go to **Settings → Data for the shared database → Export all data (JSON)**. Copy the file to the device you will sign in from and choose **Load from a backup or export file** in step 3.
+
+While the database is empty, nothing can be saved into it from a phone or browser that still holds older data; it shows the first-load screen instead (so an old open tab cannot half-fill a new database and block the restore).
 
 ## 4. Running from now on
 
@@ -99,6 +102,21 @@ Only signed-in users can use it, each within the daily limit. Test it with `npm 
 
 ## Backups
 
-Neon keeps point-in-time history: **Branches → Restore** lets you go back to any moment in the retention window. For your own copy, an admin can use **Settings → Export all data (JSON)** at any time.
+Two kinds of backup, used together:
 
-File attachments (drawings, PDFs) are still kept in each browser. Only their register is in the database. Moving the files themselves to cloud storage is the next step if you need them shared.
+1. **Neon's own history** (nothing to do): **Branches → Restore** goes back to any moment in the retention window (Free plan 6 hours, Launch up to 7 days, Scale up to 30 days). Paid plans can also take scheduled snapshots. Neon's connections are always encrypted (TLS) and the data is encrypted on disk.
+2. **Your own copy: Settings → Full backup** (administrator, company server). **Download full backup** gives one file, `project-management-backup-YYYY-MM-DD.json`, with every list, the users (no passwords or password hashes), the images attached to support issues, the server logs (sign-ins, data changes, activity) and the date-correction history. Every download is recorded in the sign-in log.
+   - Keep it like a cheque book: it holds all company data. Copy it to a pen drive or an encrypted drive. To email it, put it in a password-protected zip (7-Zip, AES-256) and send the password separately (SMS or phone call).
+   - A suggested routine: once a week, and before any big change (moving the database, a new version of the app).
+
+**Restoring a Full backup** (for example into a new Neon database):
+
+1. Create the new, empty database and put its connection string in Railway's `DATABASE_URL`. Railway restarts the app and creates the tables.
+2. Sign in as `admin` with `ADMIN_INITIAL_PASSWORD` and choose a new password.
+3. On **Load the first data**, choose **Load from a backup or export file**, pick the backup file, check the summary, and choose **Load into the database**.
+4. The lists and users are loaded first. Then the support images and logs are added in parts, with progress shown. If the connection drops, **Try adding the rest again** carries on from where it stopped (nothing is added twice). This must be done within 6 hours, by the same administrator.
+5. Everyone gets a new temporary password (shown once, with a CSV download) — passwords are never inside a backup. Your own administrator sign-in stays as you set it in step 2.
+
+A file that was cut off during download is refused ("download it again"). An **Export all data (JSON)** file can be loaded the same way, but it has only the lists and users — no images or logs.
+
+Not inside any backup: drawings and PDFs uploaded under **Files** are still kept in the browser where they were uploaded (only their register is in the database). Moving them to cloud storage is the next step if they need to be shared and backed up.

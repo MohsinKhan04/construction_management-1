@@ -4,7 +4,7 @@
    Run: DATABASE_URL=postgres://… ADMIN_INITIAL_PASSWORD=… node server/server.js */
 const http = require('http'); const fs = require('fs'); const path = require('path'); const crypto = require('crypto'); const zlib = require('zlib'); const { promisify } = require('util');
 const { createDb, migrate } = require('./db'); const { applyPatch, kindOf } = require('./merge');
-const datefix = require('./datefix');
+const datefix = require('./datefix'); const backup = require('./backup');
 
 const PORT = +(process.env.PORT || 3000);
 const ROOT = path.resolve(process.env.STATIC_DIR || path.join(__dirname, '..'));
@@ -190,7 +190,10 @@ function validPatch(p) { if (!p || typeof p !== 'object' || !['val', 'id', 'set'
 R['POST /api/sync'] = async (req, res, u) => {
   if (!u) return fail(res, 401, 'Not signed in'); if (u.must_change) return fail(res, 403, 'Change your password first.');
   const b = await readBody(req, MAX_BODY); const patches = b.patches && typeof b.patches === 'object' ? b.patches : {}; const names = Object.keys(patches);
-  if (names.length > 120) return fail(res, 400, 'Too many collections in one request.'); const admin = await isAdmin(u); const results = {}; const logs = []; const acts = [];
+  if (names.length > 120) return fail(res, 400, 'Too many collections in one request.');
+  /* an empty database (a new one, before a backup is loaded) takes nothing from a browser that still holds the old data */
+  if (names.length && !(await db.query('SELECT 1 AS e FROM collections LIMIT 1')).length) return send(res, 409, { error: 'The shared database is empty — the administrator must load the first data before anything can be saved.', empty: true });
+  const admin = await isAdmin(u); const results = {}; const logs = []; const acts = [];
   for (const name of names) {
     if (!NAME_RE.test(name) || FORBIDDEN.has(name)) return fail(res, 400, `Collection "${str(name, 40)}" cannot be written here.`);
     if (ADMIN_ONLY.has(name) && !admin) return fail(res, 403, `Only the administrator can change ${name}.`);
@@ -239,7 +242,8 @@ R['POST /api/bootstrap'] = async (req, res, u) => {
   const created = []; const users = Array.isArray(b.users) ? b.users.slice(0, 500) : [];
   for (const x of users) { const login = str(x.login, 40).toLowerCase().replace(/[^a-z0-9._-]/g, ''); if (!login || !str(x.name) || !str(x.role)) continue; if ((await db.query('SELECT 1 AS e FROM users WHERE lower(login) = $1 OR id = $2', [login, str(x.id, 40)])).length) continue;
     const t = tempPassword(); await db.query('INSERT INTO users (id, login, pw_hash, must_change, name, email, phone, role, ents, scope, locs, pids, mods, active) VALUES ($1,$2,$3,true,$4,$5,$6,$7,$8::jsonb,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13) RETURNING id', [str(x.id, 40) || 'U' + crypto.randomBytes(4).toString('hex'), login, await hashPw(t), str(x.name, 120), str(x.email, 160), str(x.phone, 40), str(x.role, 60), JSON.stringify(arr(x.ents, 5)), ['all', 'loc', 'proj'].includes(x.scope) ? x.scope : 'all', JSON.stringify(arr(x.locs)), JSON.stringify(arr(x.pids)), Array.isArray(x.mods) ? JSON.stringify(arr(x.mods)) : null, x.active === false ? 'false' : 'true']); created.push({ login, name: str(x.name, 120), role: str(x.role, 60), tempPassword: t }); }
-  await authLog(req, u.login, u.id, 'bootstrap ' + Object.keys(clean).length + ' collections, ' + created.length + ' users', true);
+  const rs = b.restore && typeof b.restore === 'object' ? ` (restore from ${b.restore.from === 'backup' ? 'a full backup' : 'an export file'} of ${str(b.restore.created, 30)})` : '';
+  await authLog(req, u.login, u.id, 'bootstrap ' + Object.keys(clean).length + ' collections, ' + created.length + ' users' + rs, true);
   send(res, 200, { ok: true, collections: Object.keys(clean).length, created });
 };
 /* users (administrator) */
@@ -268,8 +272,26 @@ R['POST /api/users/:id/reset'] = async (req, res, u, id) => {
 };
 R['GET /api/logs'] = async (req, res, u) => {
   if (!(await isAdmin(u))) return fail(res, 403, 'Administrator only'); const q = new URL(req.url, 'http://x').searchParams; const kind = q.get('kind'); const lim = Math.min(500, Math.max(1, +q.get('limit') || 100));
-  const sql = { auth: 'SELECT at::text AS at, login, event, ok, ip FROM auth_log ORDER BY id DESC LIMIT $1', change: 'SELECT at::text AS at, user_name, collection, op, ref, ip FROM change_log ORDER BY id DESC LIMIT $1', activity: 'SELECT at::text AS at, who, what, pid, type FROM activity_log ORDER BY id DESC LIMIT $1' }[kind];
+  const sql = { auth: 'SELECT at::text AS at, login, event, ok, ip FROM auth_log ORDER BY at DESC, id DESC LIMIT $1', change: 'SELECT at::text AS at, user_name, collection, op, ref, ip FROM change_log ORDER BY at DESC, id DESC LIMIT $1', activity: 'SELECT at::text AS at, who, what, pid, type FROM activity_log ORDER BY at DESC, id DESC LIMIT $1' }[kind];
   if (!sql) return fail(res, 400, 'kind must be auth, change or activity'); send(res, 200, { rows: await db.query(sql, [lim]) });
+};
+/* full backup (administrator): every list, users without passwords, support images, logs — one JSON file, streamed */
+R['GET /api/admin/backup'] = async (req, res, u) => {
+  if (!(await adminOk(res, u))) return;
+  const day = (await db.query("SELECT to_char(now() AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS d"))[0].d; const gz = acceptsGzip(req);
+  res.writeHead(200, Object.assign({}, SEC_HEADERS, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="project-management-backup-${day}.json"` }, gz ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {}));
+  const out = gz ? zlib.createGzip({ level: 6 }) : res; if (gz) out.pipe(res);
+  let gone = false; res.on('close', () => { if (!res.writableFinished) gone = true; }); res.on('error', () => { gone = true; }); if (gz) out.on('error', () => { gone = true; });
+  try { const c = await backup.stream(db, out, { by: u.name, userCols: USER_COLS, pubUser }, () => !gone); out.end(); if (c) await authLog(req, u.login, u.id, `full backup downloaded: ${c.collections} lists, ${c.users} users, ${c.attachments} images, ${c.change + c.activity + c.auth} log entries`, true); }
+  catch (e) { console.error(new Date().toISOString(), 'backup', e.stack || e.message); out.end(); } // the file then lacks "complete": true and is refused when restoring
+};
+/* restore of a full backup, after its lists and users went in through /api/bootstrap: images and logs in parts */
+R['POST /api/admin/restore'] = async (req, res, u) => {
+  if (!(await adminOk(res, u))) return;
+  if (!(await backup.restoreOpen(db, u))) return fail(res, 403, 'Images and logs can be added only just after loading a full backup into an empty database.');
+  const b = await readBody(req, MAX_BODY);
+  const n = await backup.restorePart(db, str(b.part, 20), b.rows, { attId: ATT_ID, mimes: IMG_MIME, maxImg: MAX_IMG, magicOk });
+  send(res, 200, { restored: n });
 };
 /* date correction: records the live app stamped with the demo date (16 Nov 2026) before 3 Dec 2026 get their real date
    (administrator only: check, apply, undo — see server/datefix.js for the rules) */

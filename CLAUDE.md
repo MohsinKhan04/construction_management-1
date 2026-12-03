@@ -22,7 +22,7 @@ It is built and sold by Infinity Management Consultants (IMC), Nagpur.
 | `index.html` | **Generated** — the whole app in one file, served by the server. Never edit by hand; rebuild. |
 | `src/all.js`, `src/siteledger.html` | Generated, git-ignored. |
 | `artifact/project-management.html` | Copy of `src/siteledger.html` used for the Claude artifact. |
-| `server/` | Node server (`server.js`), PostgreSQL access (`db.js`), schema (`schema.sql`), record merge (`merge.js`, also bundled into the page). |
+| `server/` | Node server (`server.js`), PostgreSQL access (`db.js`), schema (`schema.sql`), record merge (`merge.js`, also bundled into the page), date correction (`datefix.js`), full backup and restore (`backup.js`). |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installable app (PWA) files. |
 | `test/` | Server tests (node:test). |
 | `tools/smoke.js` | Browser smoke test: every module, both accounts, fails on any JavaScript error. |
@@ -35,7 +35,7 @@ It is built and sold by Infinity Management Consultants (IMC), Nagpur.
 cd src && python3 build.py && cd ..        # rebuild index.html after ANY change in src/
 node tools/smoke.js                         # browser check (needs: npm i --no-save playwright && npx playwright install chromium)
 node --test test/merge.test.js test/datefix.test.js   # no database needed
-# test/api.test.js, test/lock.test.js, test/ai.test.js and test/datefix-api.test.js each need a NEW, EMPTY PostgreSQL database
+# test/api.test.js, test/lock.test.js, test/ai.test.js, test/datefix-api.test.js and test/backup.test.js each need a NEW, EMPTY PostgreSQL database
 #   (see the comment at the top of each file)
 npm start                                   # local server (needs DATABASE_URL); or open index.html directly for local-only mode
 ```
@@ -56,6 +56,7 @@ Release checklist:
 - **UI helpers:** `modal(title, body, onSubmit, okLabel)`, `fields([...])`, `table(cols, rows)`, `card()`, `kpi()`, `pill()`, `toast()`, `inr()`, `e()` (HTML-escape — always escape user text).
 - **Today's date:** `TODAY` is the real date when the app runs on the company server (`src/sync.js` sets it once the server answers and moves it on at midnight). The demo copy keeps `DEMO_DAY` (16 Nov 2026) so its sample data stays consistent. Never write a date, month or weekday into a screen — derive it from `TODAY`.
 - **Records stamped 16 Nov 2026 on the live app** (before the real date was switched on, 3 Dec 2026) are corrected by the administrator from Settings → "Dates stamped 16 Nov 2026" (`server/datefix.js`, routes `/api/admin/datefix`; every change is backed up in `datefix_runs` and can be undone). Record numbers are never changed, so a record number may carry a different date than the record (e.g. `DPR-P1-2026-11-16` dated 1 Dec) — look DPRs up by project + date, and keep an existing record's id when it is revised.
+- **Full backup and restore:** Settings → Full backup downloads everything (`GET /api/admin/backup`, streamed by `server/backup.js`: lists, users without hashes, support images, logs, date-correction runs; the file ends with `"complete": true`). Restore happens only into an **empty** database, from the first-load screen ("Load from a backup or export file"): `/api/bootstrap` with `restore: {from, created}`, then images and logs in parts through `POST /api/admin/restore` (only the administrator who did that first load, within 6 hours). `/api/sync` refuses every write while the database is empty, and the browser then shows the first-load screen (`bootEmpty` in `src/sync.js`).
 - **Live vs demo:** `demoCopy()` is true only without the company server. Anything that replaces all data (reset to demo, import) must be allowed only there.
   A browser that has once reached the company server is marked (`pm-company-server` in localStorage); if the server cannot be reached later, `SYNC.mode` is `'offline'` and the app shows "No connection" — never the browser-only sign-in, which would open the company data cached on that phone.
 - **Phone layout:** `PHONE_MQ` (in `data.js`) = narrow screens and phones turned sideways; use it for every `matchMedia` check, and the same media query in CSS (`@media (max-width:820px),(max-height:500px) and (pointer:coarse)`). On phones every table becomes cards (`labelTables` in `pwa.js`); a header's `data-ml` gives a shorter card label. `.mshow` / `.mhide` show or hide something on phones only. The DPR form uses compact card grids (`.dprc`, cells `m3`/`m4`/`m6` = quarter/third/half width). Inputs on phones are 16 px (smaller makes iPhones zoom) and at least 40 px tall; quantities with `min="0"` get a number pad automatically. The Ask and Alerts buttons sit in the phone header; nothing floats over the page.

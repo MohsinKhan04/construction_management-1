@@ -2,6 +2,8 @@
 
 The app currently keeps all data in each browser's `localStorage` under the key `siteledger-demo-v9`, as one JSON object `S`. **Settings → Data for the shared database → Export all data (JSON)** downloads that object as `{ format, version, exported, by, data }`. Each collection below becomes one table (or document collection) in the shared database.
 
+With the company server, **Settings → Full backup** (administrator) downloads `{ format: "project-management-backup", version: 1, created, by, data: { <collection>: … }, users: [ … no passwords … ], attachments: [ { id, owner_id, ticket_id, name, mime, size, created_at, data (base64) } ], logs: { change, activity, auth, datefix }, counts, complete: true }`. Both files can be loaded into an empty database from the first-load screen ("Load from a backup or export file").
+
 **Conventions**
 
 - Every list record has an `id` string, which is the primary key. Exceptions: `drawings` uses `no` + `pid`; `units` uses `no` + `pid`; `ts` uses `wid` + `date`.
