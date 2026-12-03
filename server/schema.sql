@@ -29,3 +29,6 @@ CREATE TABLE IF NOT EXISTS attachments (
   id text PRIMARY KEY, owner_id text NOT NULL, ticket_id text NOT NULL, name text, mime text NOT NULL, size int NOT NULL,
   data bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS attachments_ticket ON attachments (ticket_id);
+-- date correction (records the live app stamped with the demo date 16 Nov 2026): every value changed, so it can be undone
+CREATE TABLE IF NOT EXISTS datefix_runs (
+  id bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), user_id text, user_name text, n int NOT NULL DEFAULT 0, changes jsonb NOT NULL, undone_at timestamptz);

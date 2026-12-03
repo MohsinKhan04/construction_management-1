@@ -145,3 +145,4 @@ File bytes are kept in the browser's IndexedDB (database `pm-files`, store `blob
 | `activity_log` | Every activity-log entry the app writes (the `audit` list), with the signed-in user |
 | `auth_log` | Every sign-in, failed sign-in, lock-out, password change and reset, user created or changed |
 | `ip_attempts` | Failed sign-ins per IP, for blocking guessing |
+| `datefix_runs` | Each run of the 16 Nov 2026 date correction: who, when, how many values, every changed value (old and new) so it can be undone |

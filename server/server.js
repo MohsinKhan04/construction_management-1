@@ -4,6 +4,7 @@
    Run: DATABASE_URL=postgres://… ADMIN_INITIAL_PASSWORD=… node server/server.js */
 const http = require('http'); const fs = require('fs'); const path = require('path'); const crypto = require('crypto'); const zlib = require('zlib'); const { promisify } = require('util');
 const { createDb, migrate } = require('./db'); const { applyPatch, kindOf } = require('./merge');
+const datefix = require('./datefix');
 
 const PORT = +(process.env.PORT || 3000);
 const ROOT = path.resolve(process.env.STATIC_DIR || path.join(__dirname, '..'));
@@ -269,6 +270,19 @@ R['GET /api/logs'] = async (req, res, u) => {
   if (!(await isAdmin(u))) return fail(res, 403, 'Administrator only'); const q = new URL(req.url, 'http://x').searchParams; const kind = q.get('kind'); const lim = Math.min(500, Math.max(1, +q.get('limit') || 100));
   const sql = { auth: 'SELECT at::text AS at, login, event, ok, ip FROM auth_log ORDER BY id DESC LIMIT $1', change: 'SELECT at::text AS at, user_name, collection, op, ref, ip FROM change_log ORDER BY id DESC LIMIT $1', activity: 'SELECT at::text AS at, who, what, pid, type FROM activity_log ORDER BY id DESC LIMIT $1' }[kind];
   if (!sql) return fail(res, 400, 'kind must be auth, change or activity'); send(res, 200, { rows: await db.query(sql, [lim]) });
+};
+/* date correction: records the live app stamped with the demo date (16 Nov 2026) before 3 Dec 2026 get their real date
+   (administrator only: check, apply, undo — see server/datefix.js for the rules) */
+async function adminOk(res, u) { if (!(await isAdmin(u))) { fail(res, 403, 'Administrator only'); return false; } if (u.must_change) { fail(res, 403, 'Change your password first.'); return false; } return true; }
+R['GET /api/admin/datefix'] = async (req, res, u) => { if (!(await adminOk(res, u))) return; send(res, 200, await datefix.preview(db)); };
+R['POST /api/admin/datefix'] = async (req, res, u) => {
+  if (!(await adminOk(res, u))) return; const b = await readBody(req, MAX_AUTH_BODY);
+  const r = await datefix.apply(db, u, str(b.hash, 64), ipOf(req)); if (r.changed) return fail(res, 409, 'The data changed since the check. Check again, then apply.');
+  await authLog(req, u.login, u.id, 'date correction applied: ' + r.applied + ' values', true); send(res, 200, r);
+};
+R['POST /api/admin/datefix/undo'] = async (req, res, u) => {
+  if (!(await adminOk(res, u))) return; const r = await datefix.undo(db, u, ipOf(req)); if (r.none) return fail(res, 404, 'There is no date correction to undo.');
+  await authLog(req, u.login, u.id, 'date correction undone: ' + r.undone + ' values', true); send(res, 200, r);
 };
 
 /* ---------- static files (only the app's own public files) ---------- */
