@@ -7252,12 +7252,19 @@ async function api(path, body, method) {
   if (!r.ok) { const er = new Error((j && j.error) || ('Server error ' + r.status)); er.status = r.status; throw er; } return j;
 }
 /* ---------- detect the server ---------- */
-(async () => {
+/* A browser that has once used the company server remembers it. If the server cannot be reached later (no network on site,
+   server restarting), it shows "No connection" — never the browser-only sign-in, which would open this phone's cached company data. */
+const COMPANY_KEY = 'pm-company-server';
+const companyDevice = () => { try { return localStorage.getItem(COMPANY_KEY) === '1'; } catch (x) { return false; } };
+async function detectServer() {
   if (!/^https?:$/.test(location.protocol) || /claude|anthropic/.test(location.hostname)) { SYNC.mode = 'local'; return; }
   try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 5000); const r = await fetch('/api/health', { signal: c.signal, cache: 'no-store' }); clearTimeout(t); const j = r.ok ? await r.json() : null; SYNC.mode = j && j.app === 'project-management' ? 'server' : 'local'; } catch (x) { SYNC.mode = 'local'; }
-  if (SYNC.mode === 'server') { TODAY = realDay(); setInterval(dayTick, 60000); try { const me = await api('/me'); await signedInServer(me); } catch (x) { SYNC.me = null; } }
+  if (SYNC.mode === 'local' && companyDevice()) SYNC.mode = 'offline';
+  if (SYNC.mode === 'server') { try { localStorage.setItem(COMPANY_KEY, '1'); } catch (x) { /* private mode */ } TODAY = realDay(); if (!SYNC.dayT) SYNC.dayT = setInterval(dayTick, 60000); try { const me = await api('/me'); await signedInServer(me); } catch (x) { SYNC.me = null; } }
   render();
-})();
+}
+detectServer();
+window.addEventListener('online', () => { if (SYNC.mode === 'offline') { SYNC.mode = 'checking'; render(); detectServer(); } });
 /* the company server works on the real date: an app left open past midnight (or a phone woken next morning) moves to the new day.
    The screen is redrawn only when nobody is typing in a form; otherwise the new date shows at the next click. */
 function dayTick() {
@@ -7297,6 +7304,7 @@ window.authGate = () => {
   if (SYNC.mode === 'local') return _gateLocal();
   const lp = document.getElementById('acct'); const show = h => { lp.hidden = false; lp.innerHTML = h; document.getElementById('app').hidden = true; const f = document.getElementById('askfab'); if (f) f.hidden = true; return true; };
   if (SYNC.mode === 'checking') return show(syncScreen('Connecting…', '<p class="sm muted">Connecting to the company server.</p>'));
+  if (SYNC.mode === 'offline') return show(syncScreen('No connection', '<p class="sm">The company server cannot be reached right now. Signing in and the company data need the server — check mobile data or Wi-Fi, then try again. The app also tries again by itself when the network comes back.</p><button class="btn pri lbtn" data-act="syncRetry">Try again</button>'));
   if (!SYNC.me || AUTH.step === 'change') { const h = loginHtml().replace(/<details class="ldemo">[\s\S]*?<\/details>/, '').replace('Forgot your password? Ask the administrator (MD) to reset it in Masters → Users.', 'Forgot your password? Ask the administrator to reset it. Passwords are kept only as secure hashes on the server.').replace('<div class="f"><label for="np1">', AUTH.step === 'change' && !SYNC.curPw ? '<div class="f"><label for="opw">Temporary password you were given</label><input id="opw" type="password" autocomplete="current-password" required></div><div class="f"><label for="np1">' : '<div class="f"><label for="np1">'); show(h); setTimeout(() => { const f = document.getElementById(AUTH.step === 'change' ? (document.getElementById('opw') ? 'opw' : 'np1') : (AUTH.lastId ? 'lpw' : 'lid')); if (f) f.focus(); }, 0); return true; }
   if (SYNC.empty || (SYNC.boot && SYNC.boot.created)) return show(bootHtml());
   if (!SYNC.ready) return show(syncScreen('Loading…', '<p class="sm muted">Loading company data.</p>'));
@@ -7350,6 +7358,7 @@ window.addEventListener('beforeunload', ev => { if (SYNC.mode === 'server' && SY
 authInit = (orig => async () => SYNC.mode === 'server' ? false : orig())(authInit);
 /* ---------- actions ---------- */
 Object.assign(ACT15, {
+  syncRetry: () => { if (SYNC.mode !== 'offline') return; SYNC.mode = 'checking'; render(); detectServer(); },
   syncBoot: async d => { if (SYNC.boot && SYNC.boot.busy) return; SYNC.boot = { busy: true }; render();
     try { let src = S; if (d.v === 'demo') { const keep = S; S = seed(); seedAdmin(); src = S; S = keep; } else { src = Object.assign({}, S, { users: SYNC.localUsers && SYNC.localUsers.length ? SYNC.localUsers : null }); if (!src.users) { const keep = S; S = Object.assign({}, keep, { users: undefined }); seedAdmin(); src = Object.assign({}, keep, { users: S.users }); S = keep; } } const data = {}; Object.keys(src).filter(syncable).forEach(k => data[k] = src[k]); const taken = new Set(['admin', SYNC.me.login].concat((src.users || []).map(u => u.login).filter(Boolean))); const users = (src.users || S.users || []).filter(u => u && u.name && u.role && u.id !== SYNC.me.id && u.login !== SYNC.me.login).map(u => { const o = { id: u.id, login: u.login || loginOf(u.name, taken) }; taken.add(o.login); USER_KEYS.forEach(k => o[k] = u[k]); return o; });
       const r = await api('/bootstrap', { data, users }); SYNC.boot = { created: r.created }; await loadState(true); } catch (x) { SYNC.boot = { err: x.message }; }
