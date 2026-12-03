@@ -26,7 +26,7 @@ function inWords(n) {
 }
 
 /* ---------- versions ---------- */
-const qvNo = (q, r) => 'Q-26-' + enqKey(q) + '-R' + r;
+const qvNo = (q, r) => quoteBase(q) + '-R' + r;
 function quoteLines(q, disc) { const d = disc == null ? (+q.disc || 0) : disc; return q.items.filter(i => (i.chk !== 'Not in drawing' || i.keep) && +i.qty > 0).map(i => { const rate = Math.round(qNetRate(q, i, d)); return { no: i.no, desc: i.desc, unit: i.unit, qty: +i.qty, rate, amt: rate * +i.qty, c: Math.round(raRow(q, i).cost * 100) / 100, idisc: +i.disc || 0 }; }); }
 function snap(q, disc) { const L = quoteLines(q, disc); const value = L.reduce((s, x) => s + x.amt, 0); const cost = L.reduce((s, x) => s + x.c * x.qty, 0); return { items: L, value, cost, margin: value ? (value - cost) / value * 100 : 0, disc: disc == null ? (+q.disc || 0) : disc }; }
 function qvInit(q) {

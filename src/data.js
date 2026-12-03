@@ -8,6 +8,11 @@ const PHONE_MQ = '(max-width:820px),(max-height:500px) and (pointer:coarse)';
 const DEMO_DAY = '2026-11-16';
 const realDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 let TODAY = DEMO_DAY;
+/* financial year (1 April – 31 March): fyOf('2026-11-16') = '26-27', fyOf('2027-04-01') = '27-28'. Documents numbered by year
+   (enquiries ENQ/26-27/…, quotations Q-26-…, purchase orders PO/26/…) take the year of the day they are created; old numbers never change. */
+const fyOf = d => { const y = +String(d).slice(0, 4), m = +String(d).slice(5, 7); const s = m >= 4 ? y : y - 1; return String(s % 100).padStart(2, '0') + '-' + String((s + 1) % 100).padStart(2, '0'); };
+/* next number in a series = highest number already used with this prefix + 1 (a number is never given twice, even after a deletion) */
+const nextNo = (ids, prefix, first = 1) => { let m = first - 1; ids.forEach(id => { id = String(id || ''); if (id.startsWith(prefix)) { const n = parseInt(id.slice(prefix.length), 10); if (n > m) m = n; } }); return m + 1; };
 const WDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /* ---------- date + number helpers ---------- */

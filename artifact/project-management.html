@@ -885,6 +885,11 @@ const PHONE_MQ = '(max-width:820px),(max-height:500px) and (pointer:coarse)';
 const DEMO_DAY = '2026-11-16';
 const realDay = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 let TODAY = DEMO_DAY;
+/* financial year (1 April – 31 March): fyOf('2026-11-16') = '26-27', fyOf('2027-04-01') = '27-28'. Documents numbered by year
+   (enquiries ENQ/26-27/…, quotations Q-26-…, purchase orders PO/26/…) take the year of the day they are created; old numbers never change. */
+const fyOf = d => { const y = +String(d).slice(0, 4), m = +String(d).slice(5, 7); const s = m >= 4 ? y : y - 1; return String(s % 100).padStart(2, '0') + '-' + String((s + 1) % 100).padStart(2, '0'); };
+/* next number in a series = highest number already used with this prefix + 1 (a number is never given twice, even after a deletion) */
+const nextNo = (ids, prefix, first = 1) => { let m = first - 1; ids.forEach(id => { id = String(id || ''); if (id.startsWith(prefix)) { const n = parseInt(id.slice(prefix.length), 10); if (n > m) m = n; } }); return m + 1; };
 const WDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /* ---------- date + number helpers ---------- */
@@ -1715,7 +1720,7 @@ V.precon = () => {
   const b = boqCalc(); const ok = b.net >= S.doa.minMargin; const q = S.enquiries;
   const won = q.filter(x => x.status === 'Won'), lost = q.filter(x => x.status === 'Lost'), quoted = q.filter(x => x.quote);
   return head('Pre-construction', 'Enquiry → site survey → estimate & BOQ → costing & margin approval → proposal (EPC Workflows 1–4, documents D-01, D-02).', `<button class="btn pri" data-act="newEnq">+ New enquiry</button>`) +
-    `<div class="kpis">${kpi('Enquiries this year', q.length, 'ENQ/26-27 series')}${kpi('Quoted value', inr(quoted.reduce((s, x) => s + x.quoteVal, 0)), quoted.length + ' quotes')}${kpi('Win rate', pct(won.length / (won.length + lost.length) * 100), won.length + ' won · ' + lost.length + ' lost')}${kpi('Past target quote date', q.filter(x => ['Open', 'Survey', 'Costing'].includes(x.status) && x.target < TODAY).length, 'shown in red', 'warn')}</div>` +
+    `<div class="kpis">${kpi('Enquiries this year', q.filter(x => String(x.id).startsWith('ENQ/' + fyOf(TODAY) + '/')).length, 'ENQ/' + fyOf(TODAY) + ' series')}${kpi('Quoted value', inr(quoted.reduce((s, x) => s + x.quoteVal, 0)), quoted.length + ' quotes')}${kpi('Win rate', pct(won.length / (won.length + lost.length) * 100), won.length + ' won · ' + lost.length + ' lost')}${kpi('Past target quote date', q.filter(x => ['Open', 'Survey', 'Costing'].includes(x.status) && x.target < TODAY).length, 'shown in red', 'warn')}</div>` +
     card('Enquiry & Quotation Register ' + code('D-01'), enqTable(), '', true) +
     `<div class="grid g21">${card(`Estimate & BOQ ${code('D-02')} · ${e(S.boq.estNo)} · Nagpur Cold Chain LLP`, table([
       { t: 'Item', k: 0 }, { t: 'Description', k: 1 }, { t: 'Unit', k: 2 }, { t: 'Qty', num: 1, f: r => r[3].toLocaleString('en-IN') }, { t: 'Material', num: 1, f: r => r[4].toLocaleString('en-IN') }, { t: 'Labour', num: 1, f: r => r[5].toLocaleString('en-IN') }, { t: 'Other', num: 1, f: r => r[6].toLocaleString('en-IN') }, { t: 'Amount ₹', num: 1, f: r => inr(r[3] * (r[4] + r[5] + r[6])) },
@@ -2420,7 +2425,10 @@ ACT3.rmPhoto = d => { DPR_IMGS.splice(+d.i, 1); dprPrev(); };
 
 /* ================= Enquiry workflow, rate analysis, contract BOQ ↔ WBS, RA billing ================= */
 const ENQ = id => S.enquiries.find(q => q.id === id);
-const enqKey = q => q.id.split('/')[2];
+/* short key of an enquiry for links and screens: '031' for ENQ/26-27/031; from the next financial year it carries the year ('27-28-005') so numbers can repeat each year */
+const enqKey = q => { const p = String(q.id).split('/'); return p.length < 3 ? String(q.id) : p[1] === '26-27' ? p[2] : p[1] + '-' + p[2]; };
+/* quotation number follows its enquiry: ENQ/26-27/031 → Q-26-031, ENQ/27-28/005 → Q-27-005 (revisions add -R1, -R2 …) */
+const quoteBase = q => { const p = String(q.id).split('/'); return p.length < 3 ? 'Q-' + q.id : 'Q-' + p[1].slice(0, 2) + '-' + p[2]; };
 const enqByKey = k => S.enquiries.find(q => enqKey(q) === k);
 function enqInit(q) { ['docs', 'items', 'queries', 'mails', 'log'].forEach(k => { if (!q[k]) q[k] = []; }); if (q.stg == null) q.stg = 0; if (!q.rp) q.rp = { ...S.rateP }; if (q.disc == null) q.disc = 0; return q; }
 const enqStatus = q => q.lost ? 'Lost' : ENQ_STAGES[q.stg];
@@ -2526,7 +2534,7 @@ V.precon = () => {
   const quoted = qs.filter(x => x.stg >= 7 && !x.lost);
   return head('Pre-construction', 'Enquiry → BOQ & drawings → BOQ vs drawing check → client queries → BOQ finalised → rate analysis → quotation approval → submission → won, then the project and its WBS are created and the quoted BOQ is linked to the WBS for billing.', `<button class="btn pri" data-act="newEnq">+ New enquiry</button>`) +
     `<div class="chain" style="grid-template-columns:repeat(9,minmax(0,1fr))">${ENQ_STAGES.map((s, i) => `<div class="lnk" style="cursor:default"><span class="code">${String(i + 1).padStart(2, '0')}</span><b>${e(s)}</b><span>${qs.filter(x => x.stg === i && !x.lost).length}</span></div>`).join('')}</div>` +
-    `<div class="kpis">${kpi('Enquiries this year', qs.length, 'ENQ/26-27 series')}${kpi('Quoted value', inr(quoted.reduce((s, x) => s + quoteCalc(x).value, 0)), quoted.length + ' quotations')}${kpi('Win rate', pct(won / ((won + lost) || 1) * 100), won + ' won · ' + lost + ' lost')}${kpi('Open client queries', qs.reduce((s, x) => s + x.queries.filter(y => y.status !== 'Answered').length, 0), 'awaiting reply', 'warn')}${kpi('Past target quote date', qs.filter(x => x.stg < 7 && !x.lost && x.target < TODAY).length, 'shown in red', 'bad')}</div>` +
+    `<div class="kpis">${kpi('Enquiries this year', qs.filter(x => String(x.id).startsWith('ENQ/' + fyOf(TODAY) + '/')).length, 'ENQ/' + fyOf(TODAY) + ' series')}${kpi('Quoted value', inr(quoted.reduce((s, x) => s + quoteCalc(x).value, 0)), quoted.length + ' quotations')}${kpi('Win rate', pct(won / ((won + lost) || 1) * 100), won + ' won · ' + lost + ' lost')}${kpi('Open client queries', qs.reduce((s, x) => s + x.queries.filter(y => y.status !== 'Answered').length, 0), 'awaiting reply', 'warn')}${kpi('Past target quote date', qs.filter(x => x.stg < 7 && !x.lost && x.target < TODAY).length, 'shown in red', 'bad')}</div>` +
     card('Enquiry & Quotation Register ' + code('D-01'), table([
       { t: 'Enquiry', f: x => `<span class="code">${x.id}</span><div class="sm muted">${fds(x.date)} · ${e(x.source)}</div>` },
       { t: 'Client / work', f: x => `<b>${e(x.client)}</b><div class="sm muted">${e(x.work)} · ${e(x.loc)}</div>` },
@@ -2785,17 +2793,17 @@ const ACT4 = {
     f => { x.reply = f.reply; x.repliedAt = TODAY + ' ' + nowHM(); x.status = 'Answered'; if (it) { if (f.res === 'qty' || f.res === 'add') { it.qty = +f.qty || it.qty; it.chk = 'OK (revised)'; it.keep = true; } if (f.res === 'keep') it.chk = 'OK (revised)'; if (f.res === 'drop') { it.chk = 'Not in drawing'; it.keep = false; it.qty = 0; } it.remark = 'Client: ' + f.reply; } elog(q, `Reply recorded for ${x.id} — ${f.res === 'qty' ? 'quantity revised' : f.res === 'drop' ? 'item removed' : f.res === 'add' ? 'item added' : 'no change'}`); }, 'Save reply'); },
   boqFinal: d => { const q = enqByKey(d.k); if (S.approvals.some(a => a.ref === q.id && a.kind === 'boqfinal' && a.status === 'Pending')) return; const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift({ id, kind: 'boqfinal', ref: q.id, pid: null, t: `Finalise BOQ – ${q.client} (${q.id}), ${q.items.length} items`, amt: null, role: 'Project Planning Head', rule: 'Pre-construction: BOQ finalised only after every item is checked against drawings and client queries are closed', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 1), status: 'Pending' }); q.stg = 4; q.ret = null; elog(q, `BOQ sent for finalisation approval (${id})`); toast(id + ' sent to Project Planning Head'); rerender(); },
   quoteAppr: d => { const q = enqByKey(d.k); const c = quoteCalc(q); const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift({ id, kind: 'quote', ref: q.id, pid: null, t: `Quotation approval – ${q.client} (${q.id}) ${inr(c.value)}, margin ${c.margin.toFixed(1)}%${c.idisc + c.odisc > 0 ? `, discounts ${inr(c.idisc + c.odisc)} (${c.nIdisc ? c.nIdisc + ' items, ' : ''}overall ${q.disc || 0}%)` : ''}`, amt: c.value, role: 'Project Planning Head', rule: 'Rate analysis & quotation: net margin below DOA minimum → MD; otherwise Project Planning Head', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' }); q.quotePrep = TODAY + ' ' + nowHM(); q.ret = null; elog(q, `Quotation ${inr(c.value)} sent for approval (${id})`); toast(id + ' sent to ' + (c.margin < S.doa.minMargin ? 'MD' : 'Project Planning Head')); rerender(); },
-  quoteSubmit: d => { const q = enqByKey(d.k); q.submitted = TODAY + ' ' + nowHM(); q.stg = 7; q.quote = 'Q-26-' + enqKey(q) + '-R0'; q.quoteVal = Math.round(quoteCalc(q).value); q.mails.unshift({ at: q.submitted, to: q.email, subj: `Quotation ${q.quote} – ${q.work}`, n: 0 }); if (S.enqTab) delete S.enqTab[d.k]; elog(q, `Quotation ${q.quote} for ${inr(q.quoteVal)} submitted to client (valid 30 days)`); toast('Quotation submitted ' + fdt(q.submitted)); rerender(); },
+  quoteSubmit: d => { const q = enqByKey(d.k); q.submitted = TODAY + ' ' + nowHM(); q.stg = 7; q.quote = quoteBase(q) + '-R0'; q.quoteVal = Math.round(quoteCalc(q).value); q.mails.unshift({ at: q.submitted, to: q.email, subj: `Quotation ${q.quote} – ${q.work}`, n: 0 }); if (S.enqTab) delete S.enqTab[d.k]; elog(q, `Quotation ${q.quote} for ${inr(q.quoteVal)} submitted to client (valid 30 days)`); toast('Quotation submitted ' + fdt(q.submitted)); rerender(); },
   quoteRev: d => { const q = enqByKey(d.k); modal('Record revised quotation', fields([{ k: 'disc', l: 'Negotiated discount %', type: 'number', v: q.disc || 0 }, { k: 'note', l: 'Negotiation note', type: 'textarea', w: 1 }]), f => { q.disc = +f.disc || 0; q.rev = (q.rev || 0) + 1; q.quoteVal = Math.round(quoteCalc(q).value); elog(q, `Revised quotation R${q.rev} submitted: ${inr(q.quoteVal)} (discount ${q.disc}%). ${f.note || ''}`); if (quoteCalc(q).margin < S.doa.minMargin) toast('Margin now below minimum — MD approval needed for this revision'); }, 'Save revision'); },
   enqWon: d => { const q = enqByKey(d.k); modal('Mark enquiry won', fields([{ k: 'wo', l: 'Client work order / LOI no.', req: 1 }, { k: 'on', l: 'Date', type: 'date', v: TODAY }]), f => { q.won = { wo: f.wo, on: f.on }; q.stg = 8; q.status = 'Won'; elog(q, `Won — WO ${f.wo}`); S.enqTab = S.enqTab || {}; S.enqTab[d.k] = 'contract'; }, 'Mark won'); },
   enqLost: d => { const q = enqByKey(d.k); modal('Mark enquiry lost', fields([{ k: 'r', l: 'Reason', type: 'select', o: ['Price', 'Technical', 'Delivery time', 'Client dropped project', 'Other'] }, { k: 'n', l: 'Detail', w: 1 }]), f => { q.lost = f.r + (f.n ? ' – ' + f.n : ''); q.status = 'Lost'; elog(q, 'Lost — ' + q.lost); }, 'Mark lost'); },
   createProj: d => {
     const q = enqByKey(d.k); const tid = document.getElementById('cp-tpl').value, size = +document.getElementById('cp-size').value || 40000, st = document.getElementById('cp-start').value, en = document.getElementById('cp-end').value;
-    const n = S.projects.length + 1; const id = 'P' + n; const code_ = 'MG-26' + String(10 + n).padStart(2, '0'); const c = quoteCalc(q);
+    const n = S.projects.length + 1; const id = 'P' + n; const yy = fyOf(TODAY).slice(0, 2); const code_ = 'MG-' + yy + String(nextNo(S.projects.map(p => p.code), 'MG-' + yy, yy === '26' ? 10 + n : 1)).padStart(2, '0'); // project code takes the financial year: MG-26xx, from 1 April 2027 MG-2701 … const c = quoteCalc(q);
     S.projects.push({ id, code: code_, name: q.client + ' – ' + q.work, short: q.work.split(/[,(]/)[0].slice(0, 26), ent: 'EPC', client: q.client, loc: q.loc, scope: q.work, value: Math.round(c.value), vars: 0, stage: 4, start: st, end: en, fend: en, plan: 0, act: 0, pm: 'R. Deshmukh', se: '—', margin: +c.margin.toFixed(1) });
     const t = S.wbsT.find(x => x.id === tid); const p = P(id); S.wbs[id] = wbsBuild(t, id, size / t.basis, {}); S.wbs[id].by = PEOPLE[S.role]; datesGeneric(S, p); S.raci[id] = JSON.parse(JSON.stringify(S.raciT)); S.team[id] = { ...S.team.P1, SE: '—', SS: '—', STORE: '—', CON: '—' }; S.gates[id] = [0, 1, 2, 3].map(i => ({ i, date: TODAY, by: 'Project Planning Head' }));
     const els = S.wbs[id].els.filter(x => x.lvl === 2);
-    S.contracts[id] = { pid: id, quoteNo: q.quote || ('Q-26-' + enqKey(q)), value: Math.round(c.value), items: q.items.filter(i => +i.qty > 0).map((i, k) => ({ no: String(k + 1).padStart(2, '0'), wbs: mapWbs(i.desc, els), desc: i.desc, unit: i.unit, qty: +i.qty, rate: Math.round(qNetRate(q, i)) })), gst: 18, retention: S.doa.retention, tds: 2, mobAdv: 0, advRecPct: 0, advRecovered: 0, opening: addDays(st, -1), openingNote: 'New contract' };
+    S.contracts[id] = { pid: id, quoteNo: q.quote || quoteBase(q), value: Math.round(c.value), items: q.items.filter(i => +i.qty > 0).map((i, k) => ({ no: String(k + 1).padStart(2, '0'), wbs: mapWbs(i.desc, els), desc: i.desc, unit: i.unit, qty: +i.qty, rate: Math.round(qNetRate(q, i)) })), gst: 18, retention: S.doa.retention, tds: 2, mobAdv: 0, advRecPct: 0, advRecovered: 0, opening: addDays(st, -1), openingNote: 'New contract' };
     S.wbsLog.unshift({ at: TODAY + ' ' + nowHM(), pid: id, c: '', type: 'Assigned', what: `Project created from ${q.id}; WBS ${t.id} assigned; ${S.contracts[id].items.length} BOQ items linked to WBS`, by: PEOPLE[S.role], reason: 'Enquiry won – ' + q.won.wo });
     q.pid = id; elog(q, `Project ${code_} created; BOQ linked to WBS (${S.contracts[id].items.filter(x => x.wbs).length}/${S.contracts[id].items.length} auto-matched)`); toast(`${code_} created — check the BOQ ↔ WBS links on the project page`); rerender();
   },
@@ -3807,7 +3815,7 @@ function inWords(n) {
 }
 
 /* ---------- versions ---------- */
-const qvNo = (q, r) => 'Q-26-' + enqKey(q) + '-R' + r;
+const qvNo = (q, r) => quoteBase(q) + '-R' + r;
 function quoteLines(q, disc) { const d = disc == null ? (+q.disc || 0) : disc; return q.items.filter(i => (i.chk !== 'Not in drawing' || i.keep) && +i.qty > 0).map(i => { const rate = Math.round(qNetRate(q, i, d)); return { no: i.no, desc: i.desc, unit: i.unit, qty: +i.qty, rate, amt: rate * +i.qty, c: Math.round(raRow(q, i).cost * 100) / 100, idisc: +i.disc || 0 }; }); }
 function snap(q, disc) { const L = quoteLines(q, disc); const value = L.reduce((s, x) => s + x.amt, 0); const cost = L.reduce((s, x) => s + x.c * x.qty, 0); return { items: L, value, cost, margin: value ? (value - cost) / value * 100 : 0, disc: disc == null ? (+q.disc || 0) : disc }; }
 function qvInit(q) {
@@ -5228,7 +5236,7 @@ Object.assign(ACT15, {
         S.cs.unshift({ id, pid: r.pid, date: TODAY, item: r.item, qty: r.qty, unit: r.unit, quotes: top.map(q => [q[0], q[1].rate]), rec: rec[0], reason: f.reason, appr: 'Pending approval', rfq: r.id }); r.cs = id; r.status = 'Comparative raised';
         newApproval({ kind: 'cs', ref: id, pid: r.pid, t: `${id} · ${r.item} ${fq(r.qty, r.unit)} ${r.unit} · ${rec[0]} ₹${rec[1].rate.toLocaleString('en-IN')} · ${inr(rec[1].rate * r.qty)}`, amt: rec[1].rate * r.qty, role: rec[1].rate * r.qty > S.doa.contractMD ? 'MD' : 'PM – Commercial', rule: `D-20: comparative of ${qs.length} quotes; ${rec[1].rate * r.qty > S.doa.contractMD ? 'above' : 'within'} ${inr(S.doa.contractMD)} DOA limit` });
         log(`${id} raised from ${r.id} – recommended ${rec[0]}`, r.pid, 'Procurement'); toast(`${id} sent for approval`); }, 'Send for approval'); },
-  rfqPo: d => { const r = S.rfqs.find(x => x.id === d.id); const c = S.cs.find(x => x.id === r.cs); const rate = c.quotes.find(q => q[0] === c.rec)[1]; const id = 'PO/26/0' + (860 + S.pos.filter(x => /^PO\/26\/08[6-9]|^PO\/26\/09/.test(x.id)).length);
+  rfqPo: d => { const r = S.rfqs.find(x => x.id === d.id); const c = S.cs.find(x => x.id === r.cs); const rate = c.quotes.find(q => q[0] === c.rec)[1]; const yy = fyOf(TODAY).slice(0, 2); const pre = 'PO/' + yy + '/'; const id = pre + String(nextNo(S.pos.map(x => x.id), pre, yy === '26' ? 860 : 1)).padStart(4, '0');
     S.pos.unshift({ id, pid: r.pid, date: TODAY, vendor: c.rec, item: r.item, unit: r.unit, qty: r.qty, rate, ind: r.ind || r.id, due: r.need, status: 'Open' }); r.po = id; r.status = 'PO raised'; const ind = S.indents.find(i => i.id === r.ind); if (ind) { ind.status = 'PO raised'; ind.po = id; }
     if (!(S.mm[r.pid] || []).some(m => m.item === r.item)) (S.mm[r.pid] = S.mm[r.pid] || []).push({ item: r.item, unit: r.unit, rate, allow: 3, open: 0, min: 0, wbs: '', vendor: c.rec }); log(`${id} raised on ${c.rec} for ${r.item} ${r.qty} ${r.unit} @ ₹${rate}`, r.pid, 'Procurement'); toast(`${id} raised on ${c.rec}`); rerender(); },
 });
@@ -7739,7 +7747,7 @@ const NAV = [
 const SECOF = Object.fromEntries(NAV.flatMap(g => g[2].map(([k]) => [k, [g[0], g[1]]])));
 const TITLES = Object.fromEntries(NAV.flatMap(g => g[2]).map(([k, t]) => [k, t]));
 let route = 'dashboard';
-function parseRoute() { const h = (location.hash || '').replace('#', ''); route = h && (V[h] || /^project-p\d$/.test(h) || /^enq-\w+$/.test(h) || /^sop-[\w-]+$/.test(h)) ? h : 'dashboard'; }
+function parseRoute() { const h = (location.hash || '').replace('#', ''); route = h && (V[h] || /^project-p\d+$/.test(h) || /^enq-[\w-]+$/.test(h) || /^sop-[\w-]+$/.test(h)) ? h : 'dashboard'; }
 function render() {
   if (window.authGate && window.authGate()) return;
   if (window.projSync) { try { window.projSync(); } catch (x) { console.error(x); } }
@@ -7813,7 +7821,7 @@ function dprForm(pid) {
   const fm = document.getElementById('mform'); fm.addEventListener('input', ev => { const t = ev.target; if (t.name && t.name.startsWith('iss_')) { t.dataset.touched = 1; return; } if (!t.name || !t.name.startsWith('act')) return; const i = t.name.slice(3); fm.querySelectorAll(`[data-ai="${i}"]`).forEach(x => { const v = (+t.value || 0) * +x.dataset.n; const th = document.getElementById('th_' + x.name.slice(4)); if (th) th.textContent = fq(v, x.dataset.u); if (!x.dataset.touched) x.value = fq(v, x.dataset.u).replace(/,/g, ''); }); });
 }
 function enqForm() {
-  const n = 'ENQ/26-27/' + String(38 + S.enquiries.filter(q => q.new).length).padStart(3, '0'); const tgt = addWorkDays(TODAY, 7);
+  const fy = fyOf(TODAY); const pre = 'ENQ/' + fy + '/'; const n = pre + String(nextNo(S.enquiries.map(q => q.id), pre, fy === '26-27' ? 38 : 1)).padStart(3, '0'); const tgt = addWorkDays(TODAY, 7);
   modal('Register enquiry · D-01', rule(`Next number <b>${n}</b>. Target quote date = enquiry date + 7 working days → <b>${fd(tgt)}</b>. Acknowledge to the client the same day.`) + fields([{ k: 'client', l: 'Client', req: 1 }, { k: 'contact', l: 'Contact person / phone' }, { k: 'work', l: 'Work description', req: 1, w: 1 }, { k: 'loc', l: 'Location' }, { k: 'source', l: 'Source', type: 'select', o: ['Existing client', 'New client', 'Referral', 'Tender'] }, { k: 'value', l: 'Indicative value (₹)', type: 'number', v: 25000000 }]),
     f => { S.enquiries.unshift({ id: n, new: 1, date: TODAY, client: f.client, contact: f.contact, work: f.work, loc: f.loc, source: f.source, value: +f.value, target: tgt, status: 'Open', quote: '', quoteVal: null, stage: 0, follow: [] }); log('Registered enquiry ' + n + ' – ' + f.client); toast(n + ' registered · target quote ' + fds(tgt)); }, 'Register');
 }
@@ -7883,7 +7891,7 @@ const ACT = window.ACT = {
   closeNcr: d => { const n = S.ncrs.find(x => x.id === d.id); n.closed = TODAY; log('Verified & closed ' + n.id); toast(n.id + ' closed after re-inspection'); rerender(); },
   closeSnag: d => { const n = S.snags.find(x => x.id === d.id); n.closed = TODAY; n.acc = 'Y'; log('Re-inspected & closed snag ' + n.id); toast(n.id + ' closed'); rerender(); },
   hf: d => { const x = S.hfile[+d.i]; x.a = x.a === 'Y' ? 'N' : 'Y'; rerender(); },
-  proposal: () => { const b = boqCalc(); const q = S.enquiries.find(x => x.id === S.boq.ref); q.status = 'Quoted'; q.quote = 'Q-26-034'; q.quoteVal = Math.round(b.price); q.stage = 3; log('Proposal Q-26-034 sent – ' + inr(b.price)); toast('Proposal Q-26-034 for ' + inr(b.price) + ' recorded in D-01 (validity 30 days)'); rerender(); },
+  proposal: () => { const b = boqCalc(); const q = S.enquiries.find(x => x.id === S.boq.ref); q.status = 'Quoted'; q.quote = quoteBase(q); q.quoteVal = Math.round(b.price); q.stage = 3; log('Proposal Q-26-034 sent – ' + inr(b.price)); toast('Proposal Q-26-034 for ' + inr(b.price) + ' recorded in D-01 (validity 30 days)'); rerender(); },
   copyRep: () => { const el = document.getElementById('sheet'); if (!el) return; const txt = el.innerText; const ok = () => toast('Report text copied — paste into email or WhatsApp'); try { navigator.clipboard.writeText(txt).then(ok, () => { selectEl(el); toast('Text selected — press Ctrl/Cmd + C'); }); } catch (x) { selectEl(el); toast('Text selected — press Ctrl/Cmd + C'); } },
 };
 Object.assign(ACT, ACT2, ACT3, ACT4, ACT5, ACT6, ACT7, ACT8, ACT9, ACT10a, ACT10, ACT11, ACT12, ACT13, ACT14, ACT15);

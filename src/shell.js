@@ -13,7 +13,7 @@ const NAV = [
 const SECOF = Object.fromEntries(NAV.flatMap(g => g[2].map(([k]) => [k, [g[0], g[1]]])));
 const TITLES = Object.fromEntries(NAV.flatMap(g => g[2]).map(([k, t]) => [k, t]));
 let route = 'dashboard';
-function parseRoute() { const h = (location.hash || '').replace('#', ''); route = h && (V[h] || /^project-p\d$/.test(h) || /^enq-\w+$/.test(h) || /^sop-[\w-]+$/.test(h)) ? h : 'dashboard'; }
+function parseRoute() { const h = (location.hash || '').replace('#', ''); route = h && (V[h] || /^project-p\d+$/.test(h) || /^enq-[\w-]+$/.test(h) || /^sop-[\w-]+$/.test(h)) ? h : 'dashboard'; }
 function render() {
   if (window.authGate && window.authGate()) return;
   if (window.projSync) { try { window.projSync(); } catch (x) { console.error(x); } }
@@ -87,7 +87,7 @@ function dprForm(pid) {
   const fm = document.getElementById('mform'); fm.addEventListener('input', ev => { const t = ev.target; if (t.name && t.name.startsWith('iss_')) { t.dataset.touched = 1; return; } if (!t.name || !t.name.startsWith('act')) return; const i = t.name.slice(3); fm.querySelectorAll(`[data-ai="${i}"]`).forEach(x => { const v = (+t.value || 0) * +x.dataset.n; const th = document.getElementById('th_' + x.name.slice(4)); if (th) th.textContent = fq(v, x.dataset.u); if (!x.dataset.touched) x.value = fq(v, x.dataset.u).replace(/,/g, ''); }); });
 }
 function enqForm() {
-  const n = 'ENQ/26-27/' + String(38 + S.enquiries.filter(q => q.new).length).padStart(3, '0'); const tgt = addWorkDays(TODAY, 7);
+  const fy = fyOf(TODAY); const pre = 'ENQ/' + fy + '/'; const n = pre + String(nextNo(S.enquiries.map(q => q.id), pre, fy === '26-27' ? 38 : 1)).padStart(3, '0'); const tgt = addWorkDays(TODAY, 7);
   modal('Register enquiry · D-01', rule(`Next number <b>${n}</b>. Target quote date = enquiry date + 7 working days → <b>${fd(tgt)}</b>. Acknowledge to the client the same day.`) + fields([{ k: 'client', l: 'Client', req: 1 }, { k: 'contact', l: 'Contact person / phone' }, { k: 'work', l: 'Work description', req: 1, w: 1 }, { k: 'loc', l: 'Location' }, { k: 'source', l: 'Source', type: 'select', o: ['Existing client', 'New client', 'Referral', 'Tender'] }, { k: 'value', l: 'Indicative value (₹)', type: 'number', v: 25000000 }]),
     f => { S.enquiries.unshift({ id: n, new: 1, date: TODAY, client: f.client, contact: f.contact, work: f.work, loc: f.loc, source: f.source, value: +f.value, target: tgt, status: 'Open', quote: '', quoteVal: null, stage: 0, follow: [] }); log('Registered enquiry ' + n + ' – ' + f.client); toast(n + ' registered · target quote ' + fds(tgt)); }, 'Register');
 }
@@ -157,7 +157,7 @@ const ACT = window.ACT = {
   closeNcr: d => { const n = S.ncrs.find(x => x.id === d.id); n.closed = TODAY; log('Verified & closed ' + n.id); toast(n.id + ' closed after re-inspection'); rerender(); },
   closeSnag: d => { const n = S.snags.find(x => x.id === d.id); n.closed = TODAY; n.acc = 'Y'; log('Re-inspected & closed snag ' + n.id); toast(n.id + ' closed'); rerender(); },
   hf: d => { const x = S.hfile[+d.i]; x.a = x.a === 'Y' ? 'N' : 'Y'; rerender(); },
-  proposal: () => { const b = boqCalc(); const q = S.enquiries.find(x => x.id === S.boq.ref); q.status = 'Quoted'; q.quote = 'Q-26-034'; q.quoteVal = Math.round(b.price); q.stage = 3; log('Proposal Q-26-034 sent – ' + inr(b.price)); toast('Proposal Q-26-034 for ' + inr(b.price) + ' recorded in D-01 (validity 30 days)'); rerender(); },
+  proposal: () => { const b = boqCalc(); const q = S.enquiries.find(x => x.id === S.boq.ref); q.status = 'Quoted'; q.quote = quoteBase(q); q.quoteVal = Math.round(b.price); q.stage = 3; log('Proposal Q-26-034 sent – ' + inr(b.price)); toast('Proposal Q-26-034 for ' + inr(b.price) + ' recorded in D-01 (validity 30 days)'); rerender(); },
   copyRep: () => { const el = document.getElementById('sheet'); if (!el) return; const txt = el.innerText; const ok = () => toast('Report text copied — paste into email or WhatsApp'); try { navigator.clipboard.writeText(txt).then(ok, () => { selectEl(el); toast('Text selected — press Ctrl/Cmd + C'); }); } catch (x) { selectEl(el); toast('Text selected — press Ctrl/Cmd + C'); } },
 };
 Object.assign(ACT, ACT2, ACT3, ACT4, ACT5, ACT6, ACT7, ACT8, ACT9, ACT10a, ACT10, ACT11, ACT12, ACT13, ACT14, ACT15);
