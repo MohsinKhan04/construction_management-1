@@ -2,6 +2,8 @@
    Used automatically when the app is served by server/server.js (it answers /api/health).
    Opened any other way (Claude preview, a plain file), the app keeps working on this browser only. */
 const SYNC = { mode: 'checking', me: null, admin: false, ready: false, empty: false, base: {}, last: {}, ver: {}, usersVer: '', usersBase: {}, busy: false, timer: null, pullT: null, status: '', fails: 0, boot: null, curPw: '' };
+/* the demo copy: the Claude artifact or a file opened without the company server — its data lives only in this browser */
+const demoCopy = () => SYNC.mode === 'local';
 /* Per-person screen state stays on this computer and is never shared with other users:
    who is signed in, the account and project picked, tabs, filters, searches, report dates, open drafts. */
 const UI_KEYS = new Set(['role', 'ent', 'pf', 'uid', 'navG', 'sopEnt', 'sopQ', 'rb', 'billP', 'billFrom', 'atDate', 'lgFrom', 'lgTo', 'lgLed', 'vType', 'vQ', 'fileCat', 'fileQ', 'enqQ', 'enqF',
