@@ -153,7 +153,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .gantt text{font-family:var(--f-body);fill:var(--ink)}
 .gantt .lbl{font-size:12px}.gantt .ax{font-size:10.5px;fill:var(--muted)}
 /* drawer & modal */
-.scrim{position:fixed;inset:0;background:rgba(10,16,22,.45);z-index:40;display:flex;justify-content:flex-end}
+.scrim{position:fixed;inset:0;background:rgba(10,16,22,.45);z-index:55;display:flex;justify-content:flex-end}
 .scrim.center{justify-content:center;align-items:flex-start;padding:5vh max(16px,env(safe-area-inset-right,0px)) 5vh max(16px,env(safe-area-inset-left,0px));overflow-y:auto}
 .drawer{background:var(--surface);width:min(640px,100%);height:100%;overflow-y:auto;box-shadow:-8px 0 30px rgba(0,0,0,.2);padding-bottom:env(safe-area-inset-bottom,0px)}
 .modal{background:var(--surface);width:min(980px,100%);border-radius:8px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
@@ -528,7 +528,7 @@ html.standalone .demo{display:none}
 .chip{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:14px;padding:4px 10px;font:12.5px var(--f-body);cursor:pointer;white-space:nowrap}.chip:hover{border-color:var(--accent);color:var(--accent)}
 .askrow{display:flex;gap:8px;align-items:flex-end}.askrow textarea{flex:1;resize:none;min-height:38px;max-height:120px;font:14px var(--f-body);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .askrow textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
-@media (min-width:1100px){body.askon .main{margin-right:420px}}
+@media (min-width:1360px){body.askon .main{margin-right:420px}}
 @media (max-width:820px),(max-height:500px) and (pointer:coarse){
   .soplayout{grid-template-columns:1fr}.soptoc{position:static;flex-direction:row;overflow-x:auto;padding:6px;scrollbar-width:none}.soptoc a{white-space:nowrap;flex:none;padding:5px 9px;background:var(--sunk)}
   .ss-g{grid-template-columns:1fr}.sopsec{padding:12px}
@@ -828,6 +828,53 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 }
 @media (max-width:820px) and (prefers-color-scheme:dark),(max-height:500px) and (pointer:coarse) and (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.erp table.mstack tbody tr:nth-child(even) td{background:none}}
 @media (max-width:820px),(max-height:500px) and (pointer:coarse){:root[data-theme="dark"] body.erp table.mstack tbody tr:nth-child(even) td{background:none}}
+/* ---------- laptops and tablets (desktop layout, 821 px and wider; wide screens look the same as before) ---------- */
+/* top bar: on narrower screens the user list and the search box give up width, so the punch-in and sign-out buttons never fall off the edge */
+body.erp .ctx{flex:0 1 auto;min-width:0}
+body.erp .ctx>.gs{flex:0 1 auto;min-width:110px}body.erp #gsq{max-width:100%}
+body.erp .ctx>#userSel{flex:0 3 auto;min-width:120px;text-overflow:ellipsis}
+body.erp .top .crumb .menu{background:none;border-color:var(--shell-line);color:#fff;margin-right:10px;padding:2px 9px;font-size:15px;vertical-align:1px}
+body.erp .top .crumb .menu:hover{background:#2B4258}
+/* long pop-up forms (e.g. the DPR): the title bar and the Cancel / Submit bar stay in view; only the form between them scrolls (as on phones) */
+@media (min-width:821px) and (min-height:501px),(min-width:821px) and (pointer:fine){
+  .scrim.center .modal{display:flex;flex-direction:column;max-height:90vh;max-height:90dvh}
+  .scrim.center .modal>.bd{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .scrim.center .modal>.bd>*{flex-shrink:0}
+  .scrim.center .modal>header,.scrim.center .modal>footer{flex:none}
+}
+/* medium screens (small laptops, tablets on their side): the side menu opens from the menu button so pages get the full width */
+@media (min-width:821px) and (max-width:1099px) and (min-height:501px),(min-width:821px) and (max-width:1099px) and (pointer:fine){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .nav{position:fixed;inset:0 auto 0 0;width:280px;z-index:50;transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s}
+  .app.navopen .nav{transform:none;visibility:visible;transition:transform .2s;box-shadow:8px 0 30px rgba(0,0,0,.3)}
+  .top .crumb .menu{display:inline-flex}
+  .app.navopen .navscrim{display:block;position:fixed;inset:0;z-index:53;background:rgba(10,16,22,.4)}
+  .nav{z-index:54}
+}
+/* in-between widths: side-by-side panels stack, and six summary tiles sit in two rows of three instead of five and one */
+@media (min-width:821px) and (max-width:1199px){.g21{grid-template-columns:minmax(0,1fr)}}
+@media (min-width:821px) and (max-width:1355px){.kpis:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* touch screens in the desktop layout (tablets): finger-sized controls */
+@media (pointer:coarse) and (min-width:821px) and (min-height:501px){
+  body{-webkit-tap-highlight-color:transparent}
+  body.erp .nav a{min-height:40px}
+  body.erp .nav h6{min-height:34px}
+  body.erp .tbi{width:40px;height:40px}
+  body.erp .top .crumb .menu{min-width:40px;min-height:36px;justify-content:center}
+  .btn{min-height:36px}.btn.sm{min-height:32px}
+  body.erp .tabs button{padding-block:11px}
+  input[type=checkbox],input[type=radio]{width:20px;height:20px}
+  input,select,textarea{font-size:16px!important}
+  select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not(.tsin){min-height:36px}
+  input.tsin{min-height:32px}
+  input[type=file]{min-height:40px;padding:6px 0}
+  .phi{padding:7px;margin:-5px -3px}
+  a.code[data-act],button.lnk.sm{display:inline-block;padding:9px 3px;margin:-9px -1px}
+  td button.x{min-width:32px;min-height:32px}
+  .drawer>header .x,.modal>header .x,.askh .x{min-width:40px;min-height:40px}
+  .chip{min-height:32px}
+  body.erp .eyebrow a{padding:8px 4px;margin:-8px -4px}
+}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -4316,7 +4363,7 @@ function projPage(p, P_) {
 }
 const ACT15 = {
   pTab: d => { S.pTab = S.pTab || {}; S.pTab[d.pid] = d.v; rerender(); const w = document.getElementById('work'); if (w) w.scrollTop = 0; },
-  navg: d => { S.navG = S.navG || {}; S.navG[d.g] = !document.querySelector(`.ng h6[data-g="${d.g}"]`).parentElement.classList.contains('open'); rerender(); },
+  navg: d => { S.navG = S.navG || {}; S.navG[d.g] = !document.querySelector(`.ng h6[data-g="${d.g}"]`).parentElement.classList.contains('open'); const app = document.getElementById('app'); const keep = app.classList.contains('navopen'); rerender(); if (keep) app.classList.add('navopen'); }, // opening a menu group keeps the slide-out menu open
   pfTo: d => { S.pf = d.pid; },
 };
 
@@ -4912,6 +4959,9 @@ try { new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) { labe
 
 /* phones: long lists show 3 lines per card; tap a card to see all its fields */
 document.addEventListener('click', ev => { if (!matchMedia(PHONE_MQ).matches) return; const tr = ev.target.closest && ev.target.closest('table.mfold tbody tr'); if (!tr || ev.target.closest('a,button,input,select,textarea,label') || tr.classList.contains('click')) return; tr.classList.toggle('mx'); }, true);
+
+// Esc closes the slide-out menu (keyboard users on small laptops)
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { const app = document.getElementById('app'); if (app) app.classList.remove('navopen'); } });
 
 /* ================= extension hooks shared by the new modules ================= */
 var DECIDE_HOOKS = [], ALERT_HOOKS = [];

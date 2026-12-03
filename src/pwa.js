@@ -80,3 +80,6 @@ try { new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) { labe
 
 /* phones: long lists show 3 lines per card; tap a card to see all its fields */
 document.addEventListener('click', ev => { if (!matchMedia(PHONE_MQ).matches) return; const tr = ev.target.closest && ev.target.closest('table.mfold tbody tr'); if (!tr || ev.target.closest('a,button,input,select,textarea,label') || tr.classList.contains('click')) return; tr.classList.toggle('mx'); }, true);
+
+// Esc closes the slide-out menu (keyboard users on small laptops)
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { const app = document.getElementById('app'); if (app) app.classList.remove('navopen'); } });

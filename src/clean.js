@@ -28,7 +28,7 @@ function projPage(p, P_) {
 }
 const ACT15 = {
   pTab: d => { S.pTab = S.pTab || {}; S.pTab[d.pid] = d.v; rerender(); const w = document.getElementById('work'); if (w) w.scrollTop = 0; },
-  navg: d => { S.navG = S.navG || {}; S.navG[d.g] = !document.querySelector(`.ng h6[data-g="${d.g}"]`).parentElement.classList.contains('open'); rerender(); },
+  navg: d => { S.navG = S.navG || {}; S.navG[d.g] = !document.querySelector(`.ng h6[data-g="${d.g}"]`).parentElement.classList.contains('open'); const app = document.getElementById('app'); const keep = app.classList.contains('navopen'); rerender(); if (keep) app.classList.add('navopen'); }, // opening a menu group keeps the slide-out menu open
   pfTo: d => { S.pf = d.pid; },
 };
 
