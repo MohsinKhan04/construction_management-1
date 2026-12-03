@@ -2,7 +2,7 @@
 /* Project Management — API + static web server.
    Data lives in PostgreSQL (Neon). Passwords are stored only as scrypt hashes and never leave the server.
    Run: DATABASE_URL=postgres://… ADMIN_INITIAL_PASSWORD=… node server/server.js */
-const http = require('http'); const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
+const http = require('http'); const fs = require('fs'); const path = require('path'); const crypto = require('crypto'); const zlib = require('zlib'); const { promisify } = require('util');
 const { createDb, migrate } = require('./db'); const { applyPatch, kindOf } = require('./merge');
 
 const PORT = +(process.env.PORT || 3000);
@@ -77,7 +77,9 @@ const SEC_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'D
   'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" };
 const isHttps = req => (TRUST_PROXY && String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') || !!req.socket.encrypted;
 const ipOf = req => (TRUST_PROXY && req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress) || '?';
-function send(res, code, obj, extra = {}) { const body = JSON.stringify(obj); res.writeHead(code, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(body) }, SEC_HEADERS, extra)); res.end(body); }
+/* replies larger than a few KB (the shared data, mainly) go out gzip-compressed when the browser accepts it — much faster on site mobile networks */
+const acceptsGzip = req => !!req && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+function send(res, code, obj, extra = {}) { let body = Buffer.from(JSON.stringify(obj)); const h = Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, SEC_HEADERS, extra); if (body.length > 4096 && acceptsGzip(res.req)) { body = zlib.gzipSync(body, { level: 6 }); h['Content-Encoding'] = 'gzip'; h.Vary = 'Accept-Encoding'; } h['Content-Length'] = body.length; res.writeHead(code, h); res.end(body); }
 const fail = (res, code, msg, extra) => send(res, code, { error: msg }, extra);
 function readBody(req, limit) { return new Promise((resolve, reject) => { let size = 0; const chunks = []; let over = false; req.on('data', c => { if (over) return; size += c.length; if (size > limit) { over = true; chunks.length = 0; reject(Object.assign(new Error('Request too large'), { status: 413 })); } else chunks.push(c); }); req.on('end', () => { if (over) return; if (!chunks.length) return resolve({}); try { const j = JSON.parse(Buffer.concat(chunks).toString('utf8')); resolve(j && typeof j === 'object' ? j : {}); } catch (x) { reject(Object.assign(new Error('Invalid JSON'), { status: 400 })); } }); req.on('error', reject); }); }
 const cookieOf = (req, name) => { const m = String(req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(name + '=')); return m ? decodeURIComponent(m.slice(name.length + 1)) : null; };
@@ -272,16 +274,30 @@ R['GET /api/logs'] = async (req, res, u) => {
 /* ---------- static files (only the app's own public files) ---------- */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
 const PUBLIC = [/^\/$/, /^\/index\.html$/, /^\/sw\.js$/, /^\/manifest\.webmanifest$/, /^\/icons\/[A-Za-z0-9_-]+\.png$/, /^\/favicon\.ico$/];
-function serveStatic(req, res, pathname) {
+/* each file is read and compressed once (brotli and gzip), then served with an ETag: a phone that already has the current version gets a tiny "not modified" reply */
+const gzipA = promisify(zlib.gzip), brotliA = promisify(zlib.brotliCompress); const STATIC = new Map();
+async function staticFile(f) {
+  const st = await fs.promises.stat(f); const c = STATIC.get(f); if (c && c.mtime === st.mtimeMs && c.size === st.size) return c;
+  const buf = await fs.promises.readFile(f); const ent = { mtime: st.mtimeMs, size: st.size, buf, etag: 'W/"' + crypto.createHash('sha256').update(buf).digest('base64url').slice(0, 32) + '"' };
+  if (/\.(html|js|webmanifest|json|svg|ico)$/.test(f) && buf.length > 1024) { [ent.gz, ent.br] = await Promise.all([gzipA(buf, { level: 9 }), brotliA(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 10, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length } })]); }
+  STATIC.set(f, ent); return ent;
+}
+async function serveStatic(req, res, pathname) {
   if (!PUBLIC.some(r => r.test(pathname))) { res.writeHead(404, Object.assign({ 'Content-Type': 'text/plain' }, SEC_HEADERS)); return res.end('Not found'); }
   const f = path.resolve(ROOT, '.' + (pathname === '/' ? '/index.html' : pathname)); if (!f.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end(); }
-  fs.readFile(f, (err, buf) => { if (err) { res.writeHead(404, SEC_HEADERS); return res.end('Not found'); } const ext = path.extname(f); const h = Object.assign({ 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' || pathname === '/sw.js' ? 'no-cache' : 'public, max-age=86400' }, SEC_HEADERS); if (pathname === '/sw.js') h['Service-Worker-Allowed'] = '/'; if (isHttps(req)) h['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'; res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : buf); });
+  let ent; try { ent = await staticFile(f); } catch (err) { res.writeHead(404, SEC_HEADERS); return res.end('Not found'); }
+  const ext = path.extname(f); const h = Object.assign({ 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' || pathname === '/sw.js' ? 'no-cache' : 'public, max-age=86400', ETag: ent.etag }, SEC_HEADERS);
+  if (pathname === '/sw.js') h['Service-Worker-Allowed'] = '/'; if (isHttps(req)) h['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'; if (ent.gz) h.Vary = 'Accept-Encoding';
+  const inm = String(req.headers['if-none-match'] || ''); if (inm && inm.split(',').some(t => t.trim().replace(/^W\//, '') === ent.etag.replace(/^W\//, ''))) { res.writeHead(304, h); return res.end(); }
+  const enc = String(req.headers['accept-encoding'] || ''); let body = ent.buf;
+  if (ent.br && /\bbr\b/.test(enc)) { body = ent.br; h['Content-Encoding'] = 'br'; } else if (ent.gz && /\bgzip\b/.test(enc)) { body = ent.gz; h['Content-Encoding'] = 'gzip'; }
+  h['Content-Length'] = body.length; res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : body);
 }
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://local'); const p = url.pathname;
   try {
-    if (!p.startsWith('/api/')) { if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SEC_HEADERS); return res.end(); } return serveStatic(req, res, p); }
+    if (!p.startsWith('/api/')) { if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SEC_HEADERS); return res.end(); } return await serveStatic(req, res, p); }
     if (req.method !== 'GET') { // CSRF: same-origin requests from the app only
       if (req.headers['x-pm'] !== '1') return fail(res, 403, 'Missing request header');
       const origin = req.headers.origin; if (origin) { const host = req.headers['x-forwarded-host'] && TRUST_PROXY ? req.headers['x-forwarded-host'] : req.headers.host; try { if (new URL(origin).host !== host) return fail(res, 403, 'Cross-site request blocked'); } catch (x) { return fail(res, 403, 'Bad origin'); } }
