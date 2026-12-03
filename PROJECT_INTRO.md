@@ -1,0 +1,118 @@
+# Project introduction and history
+
+This file is for anyone (person or Claude Code) picking up this project for the first time. It explains what the product is, who it is for, how it is put together, what has been built so far and why, and what is still open. Working rules for code changes are in **CLAUDE.md**; database and hosting setup is in **BACKEND_SETUP.md**; every data collection is described in **DATA_MODEL.md**.
+
+Last updated: 3 December 2026.
+
+---
+
+## 1. The product in one paragraph
+
+**Project Management** is construction project management software that runs as an installable web app (phone, tablet, desktop). It follows the SOP manuals of two related companies and covers the whole life of a project: client enquiry and BOQ check, rate analysis and estimate, quotation with approval and revisions, contract baseline, WBS and schedule, daily progress reports (DPR) from site, verification and measurement book, RA billing to the client, subcontractor bills, procurement and stores, labour, quality, safety, cost control, accounts (Tally export), handover and defect liability, plus daily/weekly/monthly reports, an SOP library, a help desk and an AI assistant.
+
+## 2. Who it is for and how it is sold
+
+- **Built by:** Infinity Management Consultants (IMC Global / InfinityLab), a consulting firm in Nagpur.
+- **First users (the two accounts in the app):**
+  - **Matri Globe Turnkey** — EPC / turnkey contractor. Account code `EPC`. Most commercial features (quotation, RA billing, variations) are driven by their SOPs.
+  - **Vardan Buildcon** — developer (in-house projects). Account code `INH`. Adds sales & CRM (units, bookings, demand letters, RERA 70% account).
+- **How IMC plans to sell it:** not as software alone but as a consultancy program — the platform plus implementation hand-holding and business-process setup with proper checks and balances, because implementation is where builders struggle. Pitched to builders (e.g. at BNI). IMC has also been exploring the UAE market.
+- The original idea was to show a demo and later rebuild in Base44; that was superseded — the app itself now runs in production on Railway with a shared PostgreSQL database.
+
+## 3. Where everything lives
+
+| What | Where |
+|---|---|
+| Source code | GitHub `MohsinKhan04/construction_management-1`, branch `main` |
+| Live app | Railway service deployed automatically from `main` (the Railway URL is in the Railway dashboard) |
+| Database | Neon PostgreSQL, connected through `DATABASE_URL` on Railway |
+| Claude artifact (demo copy) | https://claude.ai/artifact/P7KGk4XgWeCyKRvsBoNQPX — private to the owner's claude.ai account; built from `artifact/project-management.html`; data stays in each viewer's browser |
+| Earlier development chat | claude.ai chat "Construction project management software" (https://claude.ai/chat/96f9b13b-1e3d-42ff-b43e-fa6e930e17de) |
+
+### Signing in
+
+- **Live app (Railway):** the first administrator is `admin`, with the first-time password set in Railway's `ADMIN_INITIAL_PASSWORD` variable; it must be changed at first sign-in. After that the administrator issues each person their own temporary password in **Masters → Users**.
+- **Artifact / local file without a server:** user `admin`, first-time password `Welcome@2026`, which must be changed at first sign-in. Each browser keeps its own copy of the data.
+- Passwords are stored only as salted hashes (scrypt on the server). See "How passwords and data are protected" in BACKEND_SETUP.md.
+
+## 4. Roles
+
+MD (sees everything; can view the app as any role), Project Planning Head, PM – Commercial, PM – Civil, PMC, Site Engineer, Quality Engineer, Safety Officer, Billing Engineer, Accounts, Sales / CRM. Each role has default modules (`ROLE_DEF` in `src/admin.js`); the MD can give a user a custom module list. A signed-in user other than the MD is locked to their own role.
+
+## 5. Module map (left menu)
+
+| Group | Modules |
+|---|---|
+| Overview | Dashboard, Attendance & GPS punch-in, Status board, Approvals, Alerts & escalations, Activity log |
+| Planning | Projects, Pre-construction (enquiry, BOQ check, discrepancies, rate analysis, quotation), Rate analysis library, WBS templates, Project WBS, Task manager, RACI matrix, Schedule & look-ahead (resources, S-curve) |
+| Site execution | Daily site diary (DPR), Verification & MB, Labour (timesheets, wages), Quality (NCR), Safety, Changes / RFIs / submittals, Equipment & machinery |
+| Procurement | Procurement & stores (indent, RFQ, comparative, PO, GRN, issues, stock, vendors) |
+| Commercial | Cost control, Billing & collections (RA bills, baseline, subcontractor bills, reports, variations), Sales & CRM (Vardan), Accounts & Tally |
+| Close-out | Handover & DLP |
+| Reporting | Reports (daily, weekly, MIS), Report builder |
+| Knowledge | SOP library, Document register, File library, Support & issues |
+| Admin | Masters (users, roles, rates, delegation of authority), Settings |
+
+Document numbers such as D-01 … D-46, S-01 … S-09 and SOP-BIL-001 refer to the clients' SOP manual formats; they are shown beside each module.
+
+## 6. Key workflows and business rules
+
+These come from the clients' SOPs and from decisions made with the owner. Ask before changing any of them.
+
+**Delegation of authority** (`DOA_DEFAULT` in `src/data.js`, editable in Masters → Delegation of Authority): quotation margin below 12% → MD; contract / work order award above ₹25 L → MD; contractor RA bill payment above ₹10 L → MD; variation above ₹5 L → MD; orders above ₹25,000 need a comparative of 3 quotes; indent over BOQ balance tolerance 10%; retention 5%; TDS 1%; advance recovery 10%. The SOP manual marks all of these as **placeholders** to be replaced with the company's real values before go-live.
+
+**Enquiry → quotation → project**
+- Client BOQ is uploaded (Excel), checked item by item, with discrepancies listed (rate not filled, no analysis, unit differs, quantity missing, differs from master, level not set) and queries raised to the client.
+- Each item gets a rate analysis (material with wastage, labour with lifting, shuttering divided by rotations, sub-contract). Rates come from the **basic rates master**, which can be set **per project**; the rate library shows **rate trends** across projects and time.
+- **Formwork (shuttering) quantity per m³** is calculated from the member type — footing, PCC, raft, rectangular column, round column, beam, ground beam, slab (with/without edge), grid slab, wall — and the formula is shown with the numbers. If the saved quantity differs by more than 0.5% the screen flags it with a one-click fix.
+- Quotation: item-wise discount % and overall discount % can be set **before** sending for approval; locked after. Approval goes to the Project Planning Head, or to the MD when the net margin is below the DOA minimum. Each revision (R0, R1, …) is frozen as a snapshot; a comparison table shows value, cost, profit and margin against the previous revision and R0, plus item-by-item comparison between any two revisions.
+- Rate approval, quotation and project creation are blocked while any item is unpriced. A won quotation creates the project with its WBS, schedule activities, budget, material master and consumption norms.
+
+**Site execution**
+- DPR: Site Engineer fills progress against the project's WBS, materials (from the rate analysis), labour, and material receipts against open POs (which post GRNs). Issues are capped to store stock. The DPR goes to **PM – Civil for approval** (approve / return with remarks / resubmit) and downloads as PDF. DPRs older than 48 hours lock until PM – Civil unlocks them.
+- Verification & MB: PM – Civil verifies, verifies with change or rejects each DPR line; verified quantities form the Measurement Book.
+
+**RA billing (SOP-BIL-001, WBS-linked)**
+- Contract baseline is validated and locked by the MD; any change is a revision (new version with history); bills record the baseline version they used.
+- RA bill quantities come only from verified MB quantities (this bill = cumulative verified − previous). Approval chain: **Billing Engineer prepares → PM – Civil checks → PM – Commercial checks → client certifies line-wise → payment.**
+- The bill shows contract qty, up to previous, this bill, up to date and **balance qty** (over-billing in red), with retention, advance and other recoveries.
+- Per item: billing by quantity or milestone %; overrun tolerance (within → billed and flagged; beyond → held as "awaiting variation"); work under an open NCR is held until the NCR is closed; verified lines can be reversed with a reason.
+- **Quantity variations** (Billing → Variations): quoted vs executed for every item; raise a VO → manager approval (**PM – Civil up to ₹5 L, MD above** — see open items) → client decision with reference → BOQ quantity/rate revised as a **new baseline version** → contract value and project variations updated; Excel summary in quantity and amount. Scope variations from the D-37 Commercial Variation Register (change requests) are shown alongside.
+- Subcontractor bills are built from PM-verified MB quantities at work-order rates with retention, TDS 194C, labour cess, material and advance recovery.
+- Billing reports: work done vs billed, billed vs certified, billed vs cost, verification ageing, receivables & retention, physical vs financial progress — each to Excel.
+
+**Other**
+- Attendance: GPS punch-in checked against the site radius; off-site punches flagged to the manager.
+- Support & issues: every user raises and follows their own issues (with screenshots); the admin sees all, with recurring-issue analysis.
+- AI assistant: answers from the SOPs, software guide and live project data. Inside claude.ai it uses Claude directly; on Railway it needs `ANTHROPIC_API_KEY` set on the server (key stays on the server, daily limit per user); without it, built-in search and rules are used.
+
+## 7. How it is built (short version — details in CLAUDE.md)
+
+- Plain browser JavaScript split across `src/*.js`, joined by `src/build.py` into one `index.html`. No framework, no npm build. Later files extend earlier ones by overriding functions, so file order matters.
+- All data is one object `S`. In the browser it is kept in `localStorage`; with the server it is synced record by record (`src/sync.js` ↔ `server/server.js`, merge rules in `server/merge.js`). Screen-only keys (tabs, filters, selections) stay on each person's computer.
+- Server: Node (no framework) + PostgreSQL. Sign-in with scrypt-hashed passwords, HttpOnly sessions, CSRF header check (`X-PM`), optional lock-out (`LOCK_MINUTES`), change/activity/auth logs, attachments table, `/api/ai` proxy.
+- Railway variables: `DATABASE_URL`, `ADMIN_INITIAL_PASSWORD`, optional `ANTHROPIC_API_KEY`, `AI_MODEL`, `AI_DAILY_LIMIT`, `SESSION_HOURS`, `LOCK_MINUTES`, `LOCK_FAILS`, `PG_POOL_MAX`.
+
+## 8. History of the work
+
+All of the work so far was done with Claude in a claude.ai chat (it was meant to be done in Claude Code; the team started it in a chat by mistake). Claude built and tested the code in its own workspace, and the owner's team deployed it by unzipping Claude's zip into VS Code and pushing to GitHub — the commits named `version_04` … `version_12` are those pushes. From 2 December 2026 Claude could push to GitHub directly. Development now moves to Claude Code working on this repository.
+
+| Date (2026) | What was done |
+|---|---|
+| Nov (first weeks) | First demo built as a Claude artifact from the Vardan Buildcon and Matri Globe SOP manuals: two accounts, roles, projects, WBS, DPR, approvals, procurement, quality, safety, billing, reports, SOP library. |
+| 28 Nov | Mobile layout (tables as cards, compact views); tabbed project page; BOQ vs drawing check with trade take-off and client queries; **RA billing per SOP-BIL-001** in three phases (verification & MB, approval chain, baseline/milestones/tolerance/NCR hold/reversals/48 h lock, billing reports, subcontractor bills); detailed SOP pages and the Ask assistant; extra modules (resources & S-curve, submittals, file library, vendors & RFQs, equipment, timesheets, Vardan sales CRM, Tally export, report builder); professional ERP look; **sign-in with user ID and password**, role lock, per-user modules, GPS punch-in; end-to-end fixes from enquiry to handover. |
+| 29–30 Nov | Source put in this repository; local setup notes. **Shared database**: Node server for Neon PostgreSQL with hashed passwords, sessions, sync and server logs. Per-person screen state; individual temporary passwords; no lock-out wait by default. **Support & issues** module with image attachments and admin analysis. |
+| 1 Dec | Pre-construction rework: BOQ-only upload, basic rates master, discrepancies tab, sheet pop-up, shuttering rotations, built-in Excel writer. DPR rework: rows from the quotation WBS, materials from the rate analysis, GRNs against open POs, **PM – Civil approval and PDF**. **Project-wise rate library and rate trends.** Fix for blank bands when scrolling and other phone layout fixes. |
+| 2 Dec | **AI through the company server** (`/api/ai`). Pop-up fix (buttons inside forms no longer close them). **Formwork formulas by member type; quotation item/overall discounts and revision comparison; RA bill balance qty; quantity variations with manager and client approval and BOQ revision.** |
+| 3 Dec | CLAUDE.md, this file and `tools/smoke.js` added for the move to Claude Code. |
+
+Outside the code, the chat also produced sales material for IMC: a pitch for selling the software as a consultancy program, a comparison with the UAE market, a list of other target countries (including Europe), and customer personas. Those live in the chat, not in this repository.
+
+## 9. Open items and things to know
+
+- **Formwork library quantities to check:** item **L09 (lintel)** holds 9.36 m²/m³, the formula gives 13.70; item **L17 (grade beam)** holds 7.33, the formula gives 5.33. Use the "Use … for formwork qty" button on each after the owner confirms.
+- **Variation approver below ₹5 L needs confirming:** the quantity-variation flow (Billing → Variations, `voMgrRole` in `src/var.js`) sends variations up to ₹5 L to **PM – Civil**, but the DOA screen's hint for the same threshold says **Project Planning Head**. Ask the owner which is right and make the two match.
+- The AI assistant on Railway works only after `ANTHROPIC_API_KEY` is set there (see BACKEND_SETUP.md, "Turning on the AI assistant").
+- `test/api.test.js`, `test/lock.test.js` and `test/ai.test.js` each need a fresh empty PostgreSQL database; `test/merge.test.js` and `tools/smoke.js` run anywhere.
+- The Claude artifact does not update from GitHub. To refresh it, publish `artifact/project-management.html` again from a claude.ai session (or treat the Railway app as the real product and the artifact as a demo).
+- Offered but not done: updating the SOP manual text to describe the newest screens (discounts, revision comparison, variations, formwork panel).

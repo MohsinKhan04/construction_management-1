@@ -8,7 +8,7 @@ Project Management – run locally (VS Code)
    Without VS Code:  python -m http.server 8000   then open http://localhost:8000
 
 Sign in: user ID  admin   password  Welcome@2026  (you will be asked to change it).
-Other user IDs are listed under "Demo user IDs" on the sign-in screen.
+The administrator then gives each person their own temporary password in Masters > Users.
 
 Data is saved in your browser on this computer until the shared database is connected.
 GPS punch-in works on localhost; on a phone it needs the https Railway link.

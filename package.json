@@ -9,8 +9,13 @@
     "test": "node --test test/merge.test.js test/api.test.js",
     "test:ai": "node --test test/ai.test.js",
     "test:lock": "node --test test/lock.test.js",
-    "build": "cd src && python3 build.py"
+    "build": "cd src && python3 build.py",
+    "smoke": "node tools/smoke.js"
   },
-  "engines": { "node": ">=20" },
-  "dependencies": { "pg": "^8.13.0" }
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
 }

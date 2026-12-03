@@ -1,0 +1,76 @@
+# CLAUDE.md — Project Management (construction PM software)
+
+Read this at the start of every session. For the full background — what the product is, who it is for, what has been built and why, and the history of the work — read **PROJECT_INTRO.md** once at the start of a new piece of work.
+
+## What this is
+
+A construction project management web app ("Project Management") for two accounts in one install:
+**Matri Globe Turnkey** (EPC contractor, account code `EPC`) and **Vardan Buildcon** (developer, account code `INH`).
+It is built from their SOP manuals and covers enquiry → estimate → quotation → contract → WBS → site execution (DPR) → billing → handover.
+It is built and sold by Infinity Management Consultants (IMC), Nagpur.
+
+- **Live app:** Railway, auto-deployed from `main` of `MohsinKhan04/construction_management-1`. Pushing to `main` deploys.
+- **Database:** Neon PostgreSQL (`DATABASE_URL` on Railway).
+- **Demo copy:** a Claude artifact on claude.ai that is built from the same source, `artifact/project-management.html` (details in PROJECT_INTRO.md).
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `src/*.js`, `src/head.html`, `src/sop.json` | **The app source. Edit here.** Plain browser JavaScript, no framework, no bundler. |
+| `src/build.py` | Joins the source files in a fixed order into one page. Writes `index.html` (repo root) and `src/siteledger.html`. |
+| `index.html` | **Generated** — the whole app in one file, served by the server. Never edit by hand; rebuild. |
+| `src/all.js`, `src/siteledger.html` | Generated, git-ignored. |
+| `artifact/project-management.html` | Copy of `src/siteledger.html` used for the Claude artifact. |
+| `server/` | Node server (`server.js`), PostgreSQL access (`db.js`), schema (`schema.sql`), record merge (`merge.js`, also bundled into the page). |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Installable app (PWA) files. |
+| `test/` | Server tests (node:test). |
+| `tools/smoke.js` | Browser smoke test: every module, both accounts, fails on any JavaScript error. |
+| `BACKEND_SETUP.md` | Railway + Neon setup, env vars, password protection, AI key. |
+| `DATA_MODEL.md` | Every collection in the shared data object `S` and its fields. |
+
+## Build, test, deploy
+
+```bash
+cd src && python3 build.py && cd ..        # rebuild index.html after ANY change in src/
+node tools/smoke.js                         # browser check (needs: npm i --no-save playwright && npx playwright install chromium)
+node --test test/merge.test.js              # no database needed
+# test/api.test.js, test/lock.test.js and test/ai.test.js each need a NEW, EMPTY PostgreSQL database
+#   (see the comment at the top of each file)
+npm start                                   # local server (needs DATABASE_URL); or open index.html directly for local-only mode
+```
+
+Release checklist:
+1. Edit `src/`, then rebuild. Run the smoke test, and for anything with a flow (approvals, billing), drive it in a browser and check the numbers.
+2. Bump the cache name in `sw.js` (`pm-app-vNN` → next number) so installed phones pick up the new version.
+3. `cp src/siteledger.html artifact/project-management.html`
+4. Commit (one commit per feature, message lists what changed for the user), push `main`. Railway deploys.
+
+## How the code works (read before editing)
+
+- **One global state object `S`**, loaded from `localStorage` key `siteledger-demo-v9` and synced to the server by `src/sync.js`. `save()` persists; `render()` / `rerender()` redraw.
+- **Views:** `V[route] = () => html` (route = URL hash, e.g. `#billing`). Menu and titles: `NAV` in `src/shell.js`.
+- **Actions:** buttons carry `data-act="name"` plus `data-*` values; handlers live in `ACT` objects (`ACT`, `ACT2` … `ACT15`, merged into `window.ACT`). Add new handlers to `ACT15` (`src/clean.js`) or a new `ACTn` in your file.
+- **Extending behaviour:** later files override earlier functions by reassignment (`geoFactor = function …`, `dprForm = (orig => …)(dprForm)`). **File order in `build.py` matters**; new files go at the end of the list unless they must load earlier.
+- **Approvals:** records in `S.approvals` (`kind`, `ref`, `pid`, …); `decide(id, ok)` runs `DECIDE_HOOKS`; `apButtons(a)` draws approve/return buttons. Alerts are added through `ALERT_HOOKS`.
+- **UI helpers:** `modal(title, body, onSubmit, okLabel)`, `fields([...])`, `table(cols, rows)`, `card()`, `kpi()`, `pill()`, `toast()`, `inr()`, `e()` (HTML-escape — always escape user text).
+- **Screen-only state is not shared:** keys of `S` ending in `Tab`, `Q`, `Sel`, `Open`, `Mode`, `View`, `From`, `To`, `Date`, `Month`, `Week` (and the list `UI_KEYS` in `sync.js`) stay on each person's computer. Name new screen-only keys accordingly; name shared data otherwise.
+- **Buttons inside a `<form>` must have `type="button"`** unless they submit — otherwise they close the pop-up.
+- Excel downloads use the built-in writer in `src/xlsxw.js` (works without internet).
+- AI features call `aiSampler()` (`src/aisrv.js`): Claude inside claude.ai, otherwise the server's `/api/ai` (needs `ANTHROPIC_API_KEY` on Railway), otherwise built-in rules.
+
+## Rules that must not be broken
+
+- **Passwords and secrets:** only salted hashes are stored (scrypt on the server, SHA-256 in the browser-only copy); never store, log, display or send a password or the API key. The owner asked for this explicitly.
+- **`it.q0` (quoted quantity on a contract item) never changes.** `cumQ` uses it to turn WBS progress into contract units. Approved variations change `it.qty` / rate and create a new baseline version; `q0` stays as quoted.
+- **`S.vos` belongs to the D-37 Commercial Variation Register** (from change requests). Quantity variations raised from billing live in **`S.qvars`** (ids `QV/<code>/NN`, approval kind `qv`). Don't mix them.
+- **Locked baselines** change only through a revision (new version with history), never in place.
+- Quotation discounts (item % and overall %) are editable only before the quotation is sent for approval.
+- Keep both accounts working (`EPC` and `INH`) and keep the phone layout working (the app is installed on phones).
+- Don't break offline/local mode: the page must still work when opened without the server.
+
+## Working with the owner
+
+- The owner is not a programmer. Explain results in plain business language (what changed on which screen), not code.
+- Issues usually arrive as screenshots or short descriptions from site/office users. Reproduce in a browser before fixing, then verify the fix the same way.
+- Approval chains, thresholds and document numbers come from the client's SOPs (see PROJECT_INTRO.md) — ask before changing any of them.
