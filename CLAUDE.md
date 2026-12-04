@@ -71,6 +71,7 @@ Release checklist:
 
 - **Passwords and secrets:** only salted hashes are stored (scrypt on the server, SHA-256 in the browser-only copy); never store, log, display or send a password or the API key. The owner asked for this explicitly.
 - **`it.q0` (quoted quantity on a contract item) never changes.** `cumQ` uses it to turn WBS progress into contract units. Approved variations change `it.qty` / rate and create a new baseline version; `q0` stays as quoted.
+- **Vardan Sales & CRM** follows the VB CRM and Sales SOP v1.2 (`src/crm.js`, `crm2.js`, `crm3.js`, loaded last; lists in DATA_MODEL.md). Only **realised** receipts count as paid (`rcReal`); a booking's payment plan comes from `planFor` (Vardan Tower B keeps `CLP`). It runs only for `INH` — keep Matri Globe untouched.
 - **`S.vos` belongs to the D-37 Commercial Variation Register** (from change requests). Quantity variations raised from billing live in **`S.qvars`** (ids `QV/<code>/NN`, approval kind `qv`). Don't mix them.
 - **Locked baselines** change only through a revision (new version with history), never in place.
 - Quotation discounts (item % and overall %) are editable only before the quotation is sent for approval.

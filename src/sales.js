@@ -24,7 +24,7 @@ function salesInit() {
   L('Omkar Pande', 'P5', 'Website', '3 BHK row house', 7500000, 'Contacted', '2026-11-09', '2026-11-20', 'EOI for Greens Ph-1'); L('Sheetal Wadhwa', 'P5', 'Channel partner', '4 BHK row house', 9800000, 'New', '2026-11-14', '2026-11-18', 'EOI – corner plot'); L('Harshal Barve', 'P5', 'Referral', '3 BHK row house', 7200000, 'Site visit', '2026-11-01', '2026-11-15', 'Visited sample site');
   L('Nandini Iyer', 'P2', 'MagicBricks', '2 BHK', 5600000, 'Site visit', '2026-11-11', '2026-11-19', 'Home loan pre-approved SBI'); L('Kiran Rewatkar', 'P2', 'Walk-in', '2 BHK', 4800000, 'Contacted', '2026-11-12', '2026-11-14', 'Budget tight');
 }
-const bkPaid = bid => S.receipts.filter(r => r.bid === bid).reduce((s, r) => s + r.amt, 0);
+const bkPaid = bid => S.receipts.filter(r => r.bid === bid && rcReal(r)).reduce((s, r) => s + r.amt, 0);
 const bkDem = bid => S.demands.filter(d => d.bid === bid).reduce((s, d) => s + d.amt + d.gst, 0);
 function demStatus(dm) { const ds = S.demands.filter(d => d.bid === dm.bid).sort((a, b) => a.date.localeCompare(b.date) || a.stage - b.stage); let paid = bkPaid(dm.bid); for (const d of ds) { const t = d.amt + d.gst; if (d === dm) return paid >= t - 1 ? { st: 'Paid', bal: 0 } : { st: d.due < TODAY ? 'Overdue' : 'Due', bal: t - Math.max(0, paid), part: paid > 0 }; paid -= t; } return { st: 'Due', bal: 0 }; }
 function toRaise(pid) { const out = []; S.bookings.filter(b => b.pid === pid && !b.cancel).forEach(b => CLP.forEach((st, k) => { if (stageReached(pid, st) && !S.demands.some(d => d.bid === b.id && d.stage === k)) out.push({ b, k }); })); return out; }

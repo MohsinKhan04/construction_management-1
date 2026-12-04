@@ -712,6 +712,12 @@ body.erp #gsq{width:250px}body.erp .chain .lnk{text-decoration:none;font-size:in
 .dprfin td{color:var(--muted)}
 .dprdesc{max-width:420px;white-space:normal;line-height:1.35;margin-top:2px}
 .isswarn{color:var(--warn);font-size:11px;margin-top:2px;white-space:nowrap}
+/* Vardan Sales & CRM (crm*.js) — new classes only */
+.kanban.k9{grid-template-columns:repeat(9,minmax(150px,1fr))}
+.unit.ps{background:var(--good);color:var(--surface)}.unit.nf{background:var(--sunk);border-style:dashed;color:var(--muted)}
+.crmtl{display:flex;flex-direction:column;gap:8px;border-left:2px solid var(--line);padding-left:12px}.crmtl>div{display:grid;grid-template-columns:96px 1fr;gap:8px}
+.drawer.wide{width:min(1000px,100%)}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){.kanban.k9{grid-template-columns:repeat(9,78%)}.crmtl>div{grid-template-columns:1fr;gap:2px}}
 </style>
 <style>.syncst{font-size:12px;color:var(--muted);margin-right:8px;white-space:nowrap}.syncst.saving{color:var(--warn,#b26a00)}.syncst.offline,.syncst.error{color:var(--bad)}.syncst.saved::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--good,#2e7d32);margin-right:5px;vertical-align:1px}</style>
 <style>

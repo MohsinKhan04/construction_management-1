@@ -92,16 +92,31 @@ Accounting vouchers are **not stored**. They are calculated from `clientBills`, 
 
 ## Sales & CRM (Vardan)
 
+Built from the **VB CRM and Sales SOP v1.2** (code in `src/sales.js` — base — then `src/crm.js` leads, `src/crm2.js` post sales and payments, `src/crm3.js` marketing, targets, reports, masters and the page). Fields marked *new* were added for the SOP; old records without them still work (missing values are read as the old behaviour).
+
 | Collection | Holds | Key fields |
 |---|---|---|
-| `units` | Unit inventory | pid → [no, floor, type, carpet, rate, park, facing, status (Available / Hold / Booked / Agreement / Registered / Not released), bid] |
-| `leads` | Lead pipeline | id, date, name, phone, src, pid, need, budget, stage, next, owner, notes |
-| `bookings` | Bookings | id, pid, unit, cust, phone, email, date, value, agr (agreement date), src, plan (CLP), loan |
-| `demands` | Demand letters | id, bid → bookings.id, stage (index in the payment plan), date, amt, gst, due |
-| `receipts` | Customer receipts | id, bid, date, amt, mode, ref |
+| `units` | Unit inventory | pid → [no, floor, type, carpet, rate, park, facing, status (Available / Hold / Booked / Agreement / Registered / Sale Deed / Possession / Not for Sale / Not released), bid, *holdBy, holdLead, holdUntil* ('YYYY-MM-DD HH:MM', 72 h by default)] |
+| `leads` | Lead pipeline (SOP 6) | id, date, name, phone, src, pid, need, budget, stage, next, owner, notes; *new:* at (time received), hist[] (stage history), reenq[] (repeat enquiries — a known mobile never makes a second lead), brange, alt, email, city, occ, purpose, qual, camp, broker, refBy, interest, closeDate, closeRem, revive, lostReason, lostNote, lostReq, wonOn, bid, nextT. Old stage names are read as new ones ('Site visit' → Visited, 'Booked' → Won) |
+| `bookings` | Bookings and post sales (SOP 9) | id, pid, unit, cust, phone, email, date, value, agr, src, plan, loan; *new:* cid (customer id), list (list price), fund (Self / Loan), lead, owner, crm, apps[] (applicants), chg[] (charges as on the cost sheet), docs{'stage\|doc': {st, ref, by, at}}, pst (post-sales stages closed, 0–5), cs (cost sheet prep/check/final), loanT{L1..L7}, allot, ats, nodues, waive, deed, poss, cfu[] (collection follow-ups), cancel |
+| `demands` | Demand letters | id, bid, stage (index in the booking's payment plan; null for a charge), date, amt, gst, due; *new:* chg (charge name, for charge demands) |
+| `receipts` | Customer receipts | id, bid, date, amt, mode, ref; *new:* st (Provisional / Realised / Bounced / Reversed — missing means realised), payer, head (Instalment / Charges), inst, alloc[{dm, amt}] (manual allocation), ovr, clr (clearing date), why, rev. Only realised receipts count as paid anywhere (sales, accounts) |
 | `salesCfg` | GST %, RERA bank account, days to pay | gst, bank, due |
+| `crmActs` | *New.* Calls and activities (T2) | id AC-n, lead, pid, at, by, type (Call / WhatsApp / Meeting …), out (outcome), conn (connected), rem |
+| `crmFu` | *New.* Follow-ups (T13) | id FU-n, lead, pid, date, slot, time, type, purpose, src (Customer requested / Self-scheduled), owner, st (Open / Done / Cancelled), resch[] (each reschedule with reason), made, by |
+| `crmVisits` | *New.* Site visits (T3, T14) | id SV-n, lead, pid, no, date, time, type, sp (sales person), people, pickup, units, rem, conf, st (Planned / Done / Missed / Cancelled), resch[], prev (lead stage before), act {date, by, with, units, interest, obj, fb, next, nextT} (visit report) |
+| `crmBrokers` | *New.* Channel partners (T15) | id BR-n, name, firm, mobile, rera, office, area, meet, svisit, rate (brokerage %) |
+| `crmSpend` | *New.* Marketing spend (7) | id MS-n, pid, cat, camp, date, vendor, inv, amt, gst, pay, st (Recorded / Pending approval / Returned), ver {by, at} (verified by accounts), by, at. Pending or returned spend is not counted |
+| `crmBudget` | *New.* Monthly marketing budget | id MB-<pid>-<YYYY-MM>-<cat no>, pid, month, cat, amt |
+| `crmTargets` | *New.* Sales targets (8) | id TG-n, user, pid (or All), from, to, t{leads, calls, qual, visits, neg, units, value, coll}, split (Even / Weighted), st (Draft / Pending approval / Approved), rev, prev (target it revises), ap |
+| `crmCommit` | *New.* Daily commitment | id CM-<user>-<date>, user, date, and one number per measure (leads, calls, qual, visits, neg, units) |
+| `crmReqs` | *New.* Change / name / cancellation requests (9.6) | id RQ-n, bid, pid, kind (Change request / Name addition or transfer / Cancellation), date, desc, to, phone, mode, cost, ded (cancellation deduction), refund, st, by, at, ap |
+| `crmCfg` | *New.* Settings and master lists edited by the MD | set {slaHrs, holdHrs, cnrN, cnrDays, nurtureLost, discLimit, credit, agrDays, interest, cashLimit, brokerage, cplTarget, weeklyOff, wkndWeight, rLeadQual, rQualVisit, rVisitNeg, rNegBkg}, plans {code: plan}, planFor {pid: plan code}, and any master (src, groups, lost, team, docs, chg, holidays, spendCat …) that differs from the SOP default |
+| `crmSeeded` | Demo copy only: sample CRM records added once | true |
 
-The construction-linked payment plan (`CLP` in the code) links each stage to a WBS group and a % complete. A stage counts as reached only from **PM – Civil-verified** progress.
+Approval kinds: `crmlost` (Lost after a visit → Sales / CRM), `crmdisc` (discount above the limit → MD), `crmreq` (change, name addition/transfer, cancellation → MD), `crmwaive` (interest waiver → MD), `crmspend` (spend over budget → MD), `crmtgt` (targets → MD).
+
+Payment plans: `CLP` is the original plan (still used by Vardan Tower B, `planFor: {P2: 'CLP'}`); `PB-CLP` is the Prerna Bliss plan from the SOP (fixed ₹1,00,000 booking amount deducted from the 10% agreement instalment, then WBS-linked stages) and is the default for other projects. A WBS stage counts as reached only from **PM – Civil-verified** progress. Receipts settle the oldest due demand first within their head (instalments or charges); anything left over is an advance.
 
 ## Attendance (GPS punch-in)
 
