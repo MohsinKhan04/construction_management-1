@@ -167,7 +167,7 @@ function stageGroups(p, st) { const w = S.wbs[p.id]; if (!w) return []; const g 
 function stageEls(p, st) { const w = S.wbs[p.id]; if (!w) return []; const gs = stageGroups(p, st); return w.els.filter(x => x.lvl === 2 && gs.includes(x.c.split('.')[0])); }
 const taskEl = t => t.wbs && S.wbs[t.pid] ? S.wbs[t.pid].els.find(x => x.c === t.wbs) : null;
 function taskAlign(t) { const x = taskEl(t); if (!x) return t.wbs ? '' : '<span class="sm muted">Stage-level</span>'; return t.due > x.rf ? pill('After WBS finish ' + fds(x.rf), 'bad') : t.align ? pill('Aligned to WBS', 'info') : `<span class="sm muted">WBS finish ${fds(x.rf)}</span>`; }
-const taskOverdue = t => t.status !== 'Done' && t.due < TODAY;
+const taskOverdue = t => t.status !== 'Done' && !['Draft', 'Pending Approval', 'Returned', 'Pending Verification'].includes(t.st) && t.due < TODAY;
 V.tasks = () => {
   const view = S.taskView || 'board'; let list = S.tasks.filter(t => entOk(P(t.pid)) && (S.pf === 'ALL' || t.pid === S.pf)); if (S.taskMine) list = list.filter(t => roleName(t.who) === S.role || t.who === S.role);
   const open = list.filter(t => t.status !== 'Done'), done = list.filter(t => t.status === 'Done');
