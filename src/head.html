@@ -722,6 +722,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .pgback{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:2px 10px;font:600 12px var(--f-body,inherit);cursor:pointer;margin:0 0 6px}
 .pgback:hover{border-color:var(--accent);color:var(--accent)}
 .ovback{margin-right:6px;font-size:22px;line-height:1}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){.pgback{min-height:40px;padding:6px 14px;font-size:14px}}
 /* DPR v5 and stores (dpr5.js, store5.js) — new classes only */
 .dprnil{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:6px 10px;border:1px dashed var(--line);border-radius:8px;cursor:pointer}
 .dprnil input{width:auto;min-height:0;margin:0}
