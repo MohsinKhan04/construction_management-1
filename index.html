@@ -727,6 +727,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .pgback{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:2px 10px;font:600 12px var(--f-body,inherit);cursor:pointer;margin:0 0 6px}
 .pgback:hover{border-color:var(--accent);color:var(--accent)}
 .ovback{margin-right:6px;font-size:22px;line-height:1}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){.pgback{min-height:40px;padding:6px 14px;font-size:14px}}
 /* DPR v5 and stores (dpr5.js, store5.js) — new classes only */
 .dprnil{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:6px 10px;border:1px dashed var(--line);border-radius:8px;cursor:pointer}
 .dprnil input{width:auto;min-height:0;margin:0}
@@ -1713,9 +1714,9 @@ V.approvals = () => {
     card('Audit trail', table([{ t: 'When', k: 't' }, { t: 'Who', k: 'who' }, { t: 'Action', k: 'what' }], S.audit.filter(x => entOk(x.pid ? P(x.pid) : null)).slice(0, 12)), '', true);
 };
 
-V.projects = () => head('Projects', 'Every project from enquiry to handover. Click a project for its lifecycle, baseline schedule and S-curve.', (S.ent === 'EPC' ? `<button class="btn" data-act="newEnq">+ New enquiry</button>` : '')) +
+V.projects = () => head('Projects', 'Every project from enquiry to handover. Click a project for its lifecycle, baseline schedule and S-curve.', (S.ent === 'EPC' && canSee('precon') ? `<button class="btn" data-act="newEnq">+ New enquiry</button>` : '')) +
   `<div class="grid g3">${projs().map(p => { const r = rag(p); return `<a class="card" href="#project-${p.id.toLowerCase()}" style="text-decoration:none;color:inherit;display:block"><div class="bd stack"><div class="spread"><span class="code">${p.code} · ${p.ent === 'EPC' ? 'Matri Globe EPC' : 'Vardan In-house'}</span>${pill(p.stage === 9 ? 'DLP' : ragTxt[r], p.stage === 9 ? 'info' : ragTone[r])}</div><div><div style="font:700 17px var(--f-display)">${e(p.name)}</div><div class="sm muted">${e(p.client)} · ${e(p.loc)}</div></div><div class="minilife">${STAGES.map((s, i) => `<i class="${i < p.stage ? 'd' : i === p.stage ? 'c' : ''}"></i>`).join('')}</div><div class="sm"><b>${e(p.ent === 'INH' ? STAGES[p.stage].inh : STAGES[p.stage].t)}</b> · stage ${p.stage + 1} of 10</div><div class="spread sm"><span>Value <b>${inr(p.value + p.vars)}</b></span><span>Progress <b>${p.act}%</b> / ${p.plan}%</span><span>Handover <b>${fds(p.fend)}</b></span></div></div></a>`; }).join('')}</div>` +
-  (S.ent === 'EPC' ? card('Enquiry & quotation pipeline (D-01)', enqTable(), `<a class="btn sm" href="#precon">Pre-construction</a>`, true) : '');
+  (S.ent === 'EPC' && canSee('precon') ? card('Enquiry & quotation pipeline (D-01)', enqTable(), `<a class="btn sm" href="#precon">Pre-construction</a>`, true) : '');
 
 V.project = id => {
   const p = P(id.toUpperCase()); if (!p) return '<div class="empty">Project not found.</div>';
@@ -2346,7 +2347,7 @@ function reschedForm(pid, c) {
   const x = S.wbs[pid].els.find(y => y.c === c); const p = P(pid);
   modal(`Reschedule ${c} · ${e(x.n)}`, rule(`Target (R0) <b>${fd(x.ts)} → ${fd(x.tf)}</b> · current <b>${fd(x.rs)} → ${fd(x.rf)}</b> · revised ${(x.revs || []).length} time(s). A change of more than 14 days or beyond the target by more than 14 days goes to <b>MD</b>; otherwise <b>PM – Civil</b> approves. Target date for the approval: ${SLA.resched} working days.`) +
     fields([{ k: 'rs', l: 'New start', type: 'date', v: x.rs }, { k: 'rf', l: 'New finish', type: 'date', v: addDays(x.rf, 7), req: 1 }, { k: 'reason', l: 'Reason for revision', type: 'select', o: ['Drawing / RFI awaited', 'Material delivery delay', 'Labour shortage', 'Client change (CR/VO)', 'Weather', 'Quality rework (NCR)', 'Predecessor delayed', 'Other'] }, { k: 'detail', l: 'Details', type: 'textarea', req: 1, w: 1 }]),
-    f => { const toMD = Math.abs(diff(x.rf, f.rf)) > 14 || diff(x.tf, f.rf) > 14; const id = 'AP-' + (1051 + S.approvals.length); const at = TODAY + ' ' + nowHM();
+    f => { const toMD = Math.abs(diff(x.rf, f.rf)) > 14 || diff(x.tf, f.rf) > 14; const id = nextApId(); const at = TODAY + ' ' + nowHM();
       S.approvals.unshift({ id, kind: 'resched', ref: 'WBS ' + pid + ' · ' + c, pid, t: `Reschedule WBS ${c} ${x.n} – finish ${fds(x.rf)} → ${fds(f.rf)}`, amt: null, role: toMD ? 'MD' : 'PM – Civil', rule: toMD ? 'D-05: change > 14 days → MD' : 'D-05: minor revision → PM – Civil', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at, due: addWorkDays(TODAY, SLA.resched), status: 'Pending', pay: { pid, c, toS: f.rs, toF: f.rf, reason: f.reason + ' – ' + f.detail } });
       x.pend = id; S.wbsLog.unshift({ at, pid, c, type: 'Revision requested', what: `${c} ${x.n}: finish ${fds(x.rf)} → ${fds(f.rf)} sent to ${toMD ? 'MD' : 'PM – Civil'} (${id})`, by: PEOPLE[S.role], reason: f.reason + ' – ' + f.detail });
       log(`Requested reschedule of ${c} ${x.n} (${id})`, pid, 'WBS'); toast(`${id} sent to ${toMD ? 'MD' : 'PM – Civil'} · target approval ${fds(addWorkDays(TODAY, SLA.resched))}`); }, 'Send for approval');
@@ -2820,8 +2821,8 @@ const ACT4 = {
   mailSent: d => { const q = enqByKey(d.k); const open = q.queries.filter(x => x.status === 'Open'); const at = TODAY + ' ' + nowHM(); const to = (document.getElementById('mailto-' + d.k) || {}).value || q.email; open.forEach(x => { x.status = 'Sent'; x.sentAt = at; }); q.mails.unshift({ at, to, subj: `Queries on BOQ – ${q.work} (${q.id})`, n: open.length }); elog(q, `Query mail sent to ${to} (${open.length} queries)`); toast('Mail logged as sent ' + fdt(at)); rerender(); },
   qReply: d => { const q = enqByKey(d.k); const x = q.queries.find(y => y.id === d.id); const it = q.items.find(i => i.no === x.item); modal('Record client reply · ' + x.id, rule(e(x.q)) + fields([{ k: 'reply', l: 'Client reply', type: 'textarea', req: 1, w: 1 }, { k: 'res', l: 'Resolution', type: 'select', o: [['keep', 'No change to BOQ'], ['qty', 'Revise BOQ quantity'], ['add', 'Add / keep item in scope'], ['drop', 'Remove item from scope']] }, { k: 'qty', l: 'Revised quantity (if revising)', type: 'number', v: it ? (it.drgQty ?? it.qty) : '' }]),
     f => { x.reply = f.reply; x.repliedAt = TODAY + ' ' + nowHM(); x.status = 'Answered'; if (it) { if (f.res === 'qty' || f.res === 'add') { it.qty = +f.qty || it.qty; it.chk = 'OK (revised)'; it.keep = true; } if (f.res === 'keep') it.chk = 'OK (revised)'; if (f.res === 'drop') { it.chk = 'Not in drawing'; it.keep = false; it.qty = 0; } it.remark = 'Client: ' + f.reply; } elog(q, `Reply recorded for ${x.id} — ${f.res === 'qty' ? 'quantity revised' : f.res === 'drop' ? 'item removed' : f.res === 'add' ? 'item added' : 'no change'}`); }, 'Save reply'); },
-  boqFinal: d => { const q = enqByKey(d.k); if (S.approvals.some(a => a.ref === q.id && a.kind === 'boqfinal' && a.status === 'Pending')) return; const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift({ id, kind: 'boqfinal', ref: q.id, pid: null, t: `Finalise BOQ – ${q.client} (${q.id}), ${q.items.length} items`, amt: null, role: 'Project Planning Head', rule: 'Pre-construction: BOQ finalised only after every item is checked against drawings and client queries are closed', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 1), status: 'Pending' }); q.stg = 4; q.ret = null; elog(q, `BOQ sent for finalisation approval (${id})`); toast(id + ' sent to Project Planning Head'); rerender(); },
-  quoteAppr: d => { const q = enqByKey(d.k); const c = quoteCalc(q); const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift({ id, kind: 'quote', ref: q.id, pid: null, t: `Quotation approval – ${q.client} (${q.id}) ${inr(c.value)}, margin ${c.margin.toFixed(1)}%${c.idisc + c.odisc > 0 ? `, discounts ${inr(c.idisc + c.odisc)} (${c.nIdisc ? c.nIdisc + ' items, ' : ''}overall ${q.disc || 0}%)` : ''}`, amt: c.value, role: 'Project Planning Head', rule: 'Rate analysis & quotation: net margin below DOA minimum → MD; otherwise Project Planning Head', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' }); q.quotePrep = TODAY + ' ' + nowHM(); q.ret = null; elog(q, `Quotation ${inr(c.value)} sent for approval (${id})`); toast(id + ' sent to ' + (c.margin < S.doa.minMargin ? 'MD' : 'Project Planning Head')); rerender(); },
+  boqFinal: d => { const q = enqByKey(d.k); if (S.approvals.some(a => a.ref === q.id && a.kind === 'boqfinal' && a.status === 'Pending')) return; const id = nextApId(); S.approvals.unshift({ id, kind: 'boqfinal', ref: q.id, pid: null, t: `Finalise BOQ – ${q.client} (${q.id}), ${q.items.length} items`, amt: null, role: 'Project Planning Head', rule: 'Pre-construction: BOQ finalised only after every item is checked against drawings and client queries are closed', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 1), status: 'Pending' }); q.stg = 4; q.ret = null; elog(q, `BOQ sent for finalisation approval (${id})`); toast(id + ' sent to Project Planning Head'); rerender(); },
+  quoteAppr: d => { const q = enqByKey(d.k); const c = quoteCalc(q); const id = nextApId(); S.approvals.unshift({ id, kind: 'quote', ref: q.id, pid: null, t: `Quotation approval – ${q.client} (${q.id}) ${inr(c.value)}, margin ${c.margin.toFixed(1)}%${c.idisc + c.odisc > 0 ? `, discounts ${inr(c.idisc + c.odisc)} (${c.nIdisc ? c.nIdisc + ' items, ' : ''}overall ${q.disc || 0}%)` : ''}`, amt: c.value, role: 'Project Planning Head', rule: 'Rate analysis & quotation: net margin below DOA minimum → MD; otherwise Project Planning Head', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' }); q.quotePrep = TODAY + ' ' + nowHM(); q.ret = null; elog(q, `Quotation ${inr(c.value)} sent for approval (${id})`); toast(id + ' sent to ' + (c.margin < S.doa.minMargin ? 'MD' : 'Project Planning Head')); rerender(); },
   quoteSubmit: d => { const q = enqByKey(d.k); q.submitted = TODAY + ' ' + nowHM(); q.stg = 7; q.quote = quoteBase(q) + '-R0'; q.quoteVal = Math.round(quoteCalc(q).value); q.mails.unshift({ at: q.submitted, to: q.email, subj: `Quotation ${q.quote} – ${q.work}`, n: 0 }); if (S.enqTab) delete S.enqTab[d.k]; elog(q, `Quotation ${q.quote} for ${inr(q.quoteVal)} submitted to client (valid 30 days)`); toast('Quotation submitted ' + fdt(q.submitted)); rerender(); },
   quoteRev: d => { const q = enqByKey(d.k); modal('Record revised quotation', fields([{ k: 'disc', l: 'Negotiated discount %', type: 'number', v: q.disc || 0 }, { k: 'note', l: 'Negotiation note', type: 'textarea', w: 1 }]), f => { q.disc = +f.disc || 0; q.rev = (q.rev || 0) + 1; q.quoteVal = Math.round(quoteCalc(q).value); elog(q, `Revised quotation R${q.rev} submitted: ${inr(q.quoteVal)} (discount ${q.disc}%). ${f.note || ''}`); if (quoteCalc(q).margin < S.doa.minMargin) toast('Margin now below minimum — MD approval needed for this revision'); }, 'Save revision'); },
   enqWon: d => { const q = enqByKey(d.k); modal('Mark enquiry won', fields([{ k: 'wo', l: 'Client work order / LOI no.', req: 1 }, { k: 'on', l: 'Date', type: 'date', v: TODAY }]), f => { q.won = { wo: f.wo, on: f.on }; q.stg = 8; q.status = 'Won'; elog(q, `Won — WO ${f.wo}`); S.enqTab = S.enqTab || {}; S.enqTab[d.k] = 'contract'; }, 'Mark won'); },
@@ -3420,7 +3421,7 @@ const ACT7 = {
     const unp = q.items.filter(i => !(i.an && anCalc(i.an).rate > 0)); const miss = unp.length;
     if (miss && !force) { modal('Some items have no rate', rule(`<b>${miss} of ${q.items.length} item(s)</b> have no rate yet: ${unp.map(i => e(i.no) + ' ' + e(i.desc.slice(0, 40))).join('; ')}.`) + '<p class="sm">Price them first, or submit now and these items are flagged to the Project Planning Head.</p>', () => { setTimeout(() => ACT7.rateSubmit(d, true), 0); }, 'Submit with items flagged'); return; }
     const val = q.items.reduce((s, i) => s + (+i.qty || 0) * raRow(q, i).rate, 0), cost = q.items.reduce((s, i) => s + (+i.qty || 0) * raRow(q, i).cost, 0);
-    const id = 'AP-' + (1100 + S.approvals.length); const at = TODAY + ' ' + nowHM();
+    const id = nextApId(); const at = TODAY + ' ' + nowHM();
     S.approvals.unshift({ id, kind: 'rates', ref: q.id, pid: null, t: `Rate analysis – ${q.client} (${q.id}), ${q.items.length} items${miss ? ' (' + miss + ' without rate)' : ''}, cost ${inr(cost)}, quoted ${inr(val)}`, amt: val, role: 'Project Planning Head', rule: 'Pre-construction: every BOQ item priced with a rate analysis (material, labour, lift, staging, PF/ESIC, wastage, profit) before the quotation is prepared', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at, due: addWorkDays(TODAY, 1), status: 'Pending' });
     q.rateSub = at; q.ret = null; elog(q, `Rate analysis sent for approval (${id}) — quoted ${inr(val)}`); toast(id + ' sent to Project Planning Head'); rerender();
   },
@@ -4492,7 +4493,7 @@ const certTotals = b => billTotals(Object.assign({}, b, { _cert: true }));
 /* ---------- RA bill approval chain: Billing Engineer → PM – Civil → PM – Commercial → client ---------- */
 const RA_FLOW = ['Draft', 'With PM – Civil', 'With PM – Commercial', 'Submitted to client', 'Certified', 'Paid'];
 function raApproval(b, role) {
-  const T = billTotals(b); const id = 'AP-' + (1100 + S.approvals.length); const at = TODAY + ' ' + nowHM();
+  const T = billTotals(b); const id = nextApId(); const at = TODAY + ' ' + nowHM();
   S.approvals.unshift({ id, kind: 'rabill', ref: b.id, pid: b.pid, t: `${b.no} · ${P(b.pid).short} · ${fds(b.from)}–${fds(b.to)} · gross ${inr(T.gross)}, net ${inr(T.net)}`, amt: T.gross, role, rule: role === 'PM – Civil' ? 'SOP-BIL-001: PM – Civil checks the bill quantities against the Measurement Book and site' : 'SOP-BIL-001: PM – Commercial checks rates, deductions and the bill value before it goes to the client', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at, due: addWorkDays(TODAY, 1), status: 'Pending' });
   return id;
 }
@@ -4673,7 +4674,7 @@ function baseChecks(c) {
   return out;
 }
 const basePend = pid => S.approvals.find(a => a.kind === 'baseline' && a.pid === pid && a.status === 'Pending');
-function baseApproval(pid, t, payload) { const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift(Object.assign({ id, kind: 'baseline', ref: pid, pid, t, role: 'MD', rule: 'SOP-BIL-001 §4: the baseline is approved by the Project Director; any change creates a new version with reason and approval', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' }, payload)); return id; }
+function baseApproval(pid, t, payload) { const id = nextApId(); S.approvals.unshift(Object.assign({ id, kind: 'baseline', ref: pid, pid, t, role: 'MD', rule: 'SOP-BIL-001 §4: the baseline is approved by the Project Director; any change creates a new version with reason and approval', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' }, payload)); return id; }
 function applyBaseline(a, ok) {
   const c = S.contracts[a.pid]; if (!c) return; const at = TODAY + ' ' + nowHM(), who = PEOPLE[S.role] + ' (' + S.role + ')';
   if (!ok) { log(`Baseline request ${a.id} returned${a.remark ? ': ' + a.remark : ''}`, a.pid, 'Billing'); return; }
@@ -4900,7 +4901,7 @@ Object.assign(ACT15, {
       f => { if (!['Billing Engineer', 'MD'].includes(S.role)) S.role = 'Billing Engineer'; const n = S.contractorBills.filter(b => b.wo === w.id).length + 1; const code2 = w.con.split(/\s+/).map(x => x[0]).join('').toUpperCase().slice(0, 3);
         const b = { id: `CB/${code2}/MB-${String(n).padStart(2, '0')}`, pid: w.pid, con: w.con, wo: w.id, period: 'up to ' + fds(to), upto: to, rec: TODAY, mb: true, lines: L.map(l => ({ c: l.c, desc: l.desc, u: l.u, qty: l.qty, rate: l.rate })), ded: { ret: +f.ret, tds: +f.tds, cess: +f.cess, mat: +f.mat || 0, adv: +f.adv || 0 }, advRec: (+f.adv || 0) > 0, status: 'With PM – Civil', stage: 3 };
         b.billed = b.measured = Math.round(cbCalc(b).g); S.contractorBills.unshift(b);
-        const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift({ id, kind: 'cbill', ref: b.id, pid: w.pid, t: `${b.id} · ${w.con} · MB up to ${fds(to)} · net ${inr(cbCalc(b).net)}`, amt: cbCalc(b).g, role: 'PM – Civil', rule: 'SOP-BIL-001: subcontractor bill from verified MB quantities at work-order rates; PM – Civil certifies', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' });
+        const id = nextApId(); S.approvals.unshift({ id, kind: 'cbill', ref: b.id, pid: w.pid, t: `${b.id} · ${w.con} · MB up to ${fds(to)} · net ${inr(cbCalc(b).net)}`, amt: cbCalc(b).g, role: 'PM – Civil', rule: 'SOP-BIL-001: subcontractor bill from verified MB quantities at work-order rates; PM – Civil certifies', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' });
         log(`${b.id} prepared from MB for ${w.con}: ${inr(cbCalc(b).g)}`, w.pid, 'Billing'); toast(b.id + ' sent to PM – Civil (' + id + ')'); }, 'Prepare bill'); },
   sbView: d => { const b = S.contractorBills.find(x => x.id === d.id); const c = cbCalc(b); const ap = S.approvals.find(a => a.kind === 'cbill' && a.ref === b.id && a.status === 'Pending');
     drawer(`Subcontractor bill · ${e(b.id)}`, `<div class="code">${e(b.con)} · ${e(b.wo)} · MB up to ${fd(b.upto)}</div><div class="tbl" style="margin:10px 0"><table><thead><tr><th>WBS</th><th>Element</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>${b.lines.map(l => `<tr><td>${code(l.c)}</td><td class="sm">${e(l.desc)}</td><td class="num">${fq(l.qty, l.u)} ${e(l.u)}</td><td class="num">${inrFull(l.rate)}</td><td class="num">${inr(l.qty * l.rate)}</td></tr>`).join('')}</tbody></table></div>
@@ -5002,7 +5003,7 @@ var DECIDE_HOOKS = [], ALERT_HOOKS = [];
 const nid = (pre, arr, base = 1) => pre + String(base + arr.length).padStart(3, '0');
 const tsNow = () => TODAY + ' ' + nowHM();
 const whoNow = () => PEOPLE[S.role] + ' (' + S.role + ')';
-function newApproval(o) { const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift(Object.assign({ id, status: 'Pending', on: TODAY, at: tsNow(), from: whoNow(), due: addDays(TODAY, 2), amt: null }, o)); return id; }
+function newApproval(o) { const id = nextApId(); S.approvals.unshift(Object.assign({ id, status: 'Pending', on: TODAY, at: tsNow(), from: whoNow(), due: addDays(TODAY, 2), amt: null }, o)); return id; }
 const optsOf = (arr, v) => arr.map(o => Array.isArray(o) ? `<option value="${e(o[0])}" ${o[0] === v ? 'selected' : ''}>${e(o[1])}</option>` : `<option ${o === v ? 'selected' : ''}>${e(o)}</option>`).join('');
 const tabsHtml = (cur, list, act) => `<div class="tabs">${list.map(([k, t]) => `<button class="${cur === k ? 'on' : ''}" data-act="${act}" data-v="${k}">${t}</button>`).join('')}</div>`;
 const projOpts = (f = () => true) => projs().filter(f).map(p => [p.id, p.code + ' · ' + p.short]);
@@ -6798,7 +6799,7 @@ const DPR_APPROVER = 'PM – Civil';
 function dprSt(d) { if (!d) return ''; if (d.status === 'Approved' || d.status === 'Reviewed') return 'Approved'; if (d.status === 'Returned') return 'Returned'; return 'Pending'; }
 function dprStPill(d) { const s = dprSt(d); return s === 'Approved' ? pill('Approved', 'good') : s === 'Returned' ? pill('Returned', 'bad') : pill('Awaiting approval', 'warn'); }
 const dprApOf = d => S.approvals.find(a => a.kind === 'dpr' && a.ref === d.id && a.status === 'Pending');
-function dprApNew(d, by) { const p = P(d.pid); const id = 'AP-' + (1050 + S.approvals.length); S.approvals.unshift({ id, kind: 'dpr', ref: d.id, pid: d.pid, t: `DPR ${p.short} – ${fd(d.date)}`, amt: null, role: DPR_APPROVER, rule: 'D-08: PM – Civil reviews the DPR by 7 pm (approve, or return with remarks) and forwards it to MD', from: by || d.se || PEOPLE['Site Engineer'], on: TODAY, at: TODAY + ' ' + nowHM(), status: 'Pending' }); return S.approvals[0]; }
+function dprApNew(d, by) { const p = P(d.pid); const id = nextApId(); S.approvals.unshift({ id, kind: 'dpr', ref: d.id, pid: d.pid, t: `DPR ${p.short} – ${fd(d.date)}`, amt: null, role: DPR_APPROVER, rule: 'D-08: PM – Civil reviews the DPR by 7 pm (approve, or return with remarks) and forwards it to MD', from: by || d.se || PEOPLE['Site Engineer'], on: TODAY, at: TODAY + ' ' + nowHM(), status: 'Pending' }); return S.approvals[0]; }
 const canDprDecide = () => S.role === DPR_APPROVER || S.role === 'MD';
 
 dprForm = function (pid, keep) {
@@ -7215,6 +7216,9 @@ function voInit() { b3Init(); if (!Array.isArray(S.qvars)) S.qvars = [];
   Object.values(S.contracts).forEach(c => c.items.forEach(it => { if (it.r0 == null) it.r0 = it.rate; if (it.q0 == null) it.q0 = it.qty;
   })); }
 /* quoted quantity: the contract quantity at quotation; extra (VO) items were not quoted. it.q0 also converts WBS progress to contract units, so it is never changed */
+/* who raises a quantity variation and records the client's decision on it (it revises the contract BOQ): PM – Commercial, Billing Engineer, MD.
+   In the demo copy (no sign-in) another role is switched to PM – Commercial, as before. */
+const voClientOk = () => ['PM – Commercial', 'Billing Engineer', 'MD'].includes(S.role) || !roleLocked();
 const qtdQ = it => it.vo ? 0 : it.q0;
 const VO_OPEN = ['With manager', 'With client'];
 const voOpenFor = (pid, no) => (S.qvars || []).find(v => v.pid === pid && v.no === no && VO_OPEN.includes(v.status));
@@ -7268,7 +7272,7 @@ function voTab() {
       { t: 'Manager', f: v => v.mgr ? `<span class="sm">${v.mgr.ok ? '✓' : '↩'} ${e(v.mgr.by)}<br>${fdt(v.mgr.at)}${v.mgr.rem ? '<br>“' + e(v.mgr.rem) + '”' : ''}</span>` : `<span class="sm muted">${e(voRole(v))}</span>` },
       { t: 'Client', f: v => v.cli ? `<span class="sm">${v.cli.ok ? '✓' : '✗'} ${e(v.cli.who)}<br>${e(v.cli.ref)} · ${fds(v.cli.on)}</span>` : '<span class="sm muted">—</span>' },
       { t: 'Status', f: v => pill(v.status, v.status === 'Approved' ? 'good' : /Returned|Rejected/.test(v.status) ? 'bad' : 'warn') },
-      { t: '', f: v => { const ap = S.approvals.find(a => a.kind === 'qv' && a.ref === v.id && a.status === 'Pending'); return ap ? `<div class="row" style="gap:4px;flex-wrap:nowrap">${apButtons(ap, true)}</div>` : v.status === 'With client' ? `<button type="button" class="btn sm pri" data-act="voClient" data-id="${e(v.id)}">Record client decision</button>` : ''; } },
+      { t: '', f: v => { const ap = S.approvals.find(a => a.kind === 'qv' && a.ref === v.id && a.status === 'Pending'); return ap ? `<div class="row" style="gap:4px;flex-wrap:nowrap">${apButtons(ap, true)}</div>` : v.status === 'With client' && voClientOk() ? `<button type="button" class="btn sm pri" data-act="voClient" data-id="${e(v.id)}">Record client decision</button>` : ''; } },
     ], T.vos.slice().reverse(), { empty: 'No quantity variation raised yet.' }), '', true) +
     (T.scope.length ? card('Scope variation orders from change requests (D-37)', table([{ t: 'VO', f: v => `<b class="code">${e(v.id)}</b><div class="sm muted">${e(v.cr || '')}</div>` }, { t: 'Description', f: v => e(v.d) }, { t: 'Value', num: 1, f: v => inr(v.val) }, { t: 'Approved value', num: 1, f: v => v.valAppr ? inr(v.valAppr) : '—' }, { t: 'Status', f: v => pill(v.status, /Approved/.test(v.status) ? 'good' : 'warn') }], T.scope), `<span class="sm muted">Approved ${inr(T.scopeAppr)} · pending ${inr(T.scopePend)}. These come from the change register (Changes page) and are added to the contract as new items when billed.</span>`, true) : '');
 }
@@ -7303,6 +7307,7 @@ async function voXls(pid) {
 }
 Object.assign(ACT15, {
   voNew: d => {
+    if (!voClientOk()) { toast('Quantity variations are raised by the Billing Engineer, PM – Commercial or the MD'); return; }
     voInit(); const c = S.contracts[d.pid]; const R = voRows(d.pid); const r0 = d.no ? R.find(r => r.it.no === d.no) : R.find(r => r.need) || null; const it0 = r0 ? r0.it : null;
     if (it0 && voOpenFor(d.pid, it0.no)) { toast('A variation for this item is already with the manager / client'); return; }
     const dp = it0 && it0.unit === 'MT' ? 3 : 2; const sug = r0 && r0.need ? +r0.ex.toFixed(dp) : it0 ? it0.qty : '';
@@ -7321,13 +7326,14 @@ Object.assign(ACT15, {
         const amt = qTo * rTo - (it ? it.qty * it.rate : 0); const role = voMgrRole(amt); const n = (S.qvars || []).filter(v => v.pid === d.pid).length + 1;
         const v = { id: `QV/${P(d.pid).code.replace('-', '')}/${String(n).padStart(2, '0')}`, pid: d.pid, no: it ? it.no : '', desc: it ? it.desc : f.desc, unit: it ? it.unit : f.unit, wbs: it ? it.wbs : f.wbs, qFrom: it ? it.qty : 0, qTo, rFrom: it ? it.rate : 0, rTo, amt, reason: f.reason, ref: f.ref || '', role, status: 'With manager', at: TODAY + ' ' + nowHM(), by: PEOPLE[S.role] + ' (' + S.role + ')' };
         S.qvars.push(v);
-        const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift({ id, kind: 'qv', ref: v.id, pid: d.pid, t: `Variation ${v.id} – ${it ? 'item ' + it.no + ' ' + it.desc.slice(0, 30) : 'new item ' + f.desc.slice(0, 30)}: ${fq(v.qFrom, v.unit)} → ${fq(qTo, v.unit)} ${v.unit} (${sgn(amt, inr)})`, amt: Math.abs(amt), role, rule: `Variation: Project Planning Head approves up to ${inr(S.doa.variationMD)}, MD above; then the client approves before the contract BOQ changes`, from: v.by, on: TODAY, at: v.at, due: addWorkDays(TODAY, 2), status: 'Pending' });
+        const id = nextApId(); S.approvals.unshift({ id, kind: 'qv', ref: v.id, pid: d.pid, t: `Variation ${v.id} – ${it ? 'item ' + it.no + ' ' + it.desc.slice(0, 30) : 'new item ' + f.desc.slice(0, 30)}: ${fq(v.qFrom, v.unit)} → ${fq(qTo, v.unit)} ${v.unit} (${sgn(amt, inr)})`, amt: Math.abs(amt), role, rule: `Variation: Project Planning Head approves up to ${inr(S.doa.variationMD)}, MD above; then the client approves before the contract BOQ changes`, from: v.by, on: TODAY, at: v.at, due: addWorkDays(TODAY, 2), status: 'Pending' });
         log(`${v.id} raised: ${v.desc.slice(0, 40)} ${fq(v.qFrom, v.unit)} → ${fq(qTo, v.unit)} ${v.unit} (${sgn(amt, inr)}) → ${role}`, d.pid, 'Billing'); toast(`${v.id} sent to ${role} for approval (${id})`);
         S.billTab = 'vos'; S.billP = d.pid;
       }, 'Send to manager');
   },
   voClient: d => {
     const v = S.qvars.find(x => x.id === d.id); if (!v || v.status !== 'With client') return;
+    if (!voClientOk()) { toast('Only PM – Commercial, the Billing Engineer or the MD record the client\'s decision'); return; }
     modal(`Client decision · ${e(v.id)}`, rule(`${e(v.desc)} — ${fq(v.qFrom, v.unit)} → <b>${fq(v.qTo, v.unit)} ${e(v.unit)}</b> @ ${inrFull(v.rTo)} (${sgn(v.amt, inr)}). Approved by ${e(v.mgr.by)}. Record what the client approved; on approval the contract BOQ is revised.`) + fields([
       { k: 'dec', l: 'Client decision', type: 'select', o: [['ok', 'Approved'], ['no', 'Rejected']] }, { k: 'qty', l: 'Quantity approved by the client', type: 'number', v: v.qTo },
       { k: 'who', l: 'Approved by (client / PMC officer)', req: 1 }, { k: 'ref', l: 'Letter / email / MoM reference', req: 1 }, { k: 'on', l: 'Date', type: 'date', v: TODAY }, { k: 'rem', l: 'Remarks', type: 'textarea', w: 1 }]),
@@ -8521,7 +8527,9 @@ function grnForm(opts) {
   show();
 }
 function grnReload(opts, f) { const keep = { ...f }; delete keep.pid; delete keep.po; delete keep.item; delete keep.wbs; grnForm({ ...opts, pid: f.pid, keep }); return false; }
-function nextApId() { let n = 1050 + S.approvals.length; while (S.approvals.some(a => a.id === 'AP-' + n)) n++; return 'AP-' + n; }
+/* one numbering for every approval: the next number after the highest in use (including approvals of deleted projects),
+   so two approvals never share a number — the server keeps records by number, a shared number would lose one of them */
+function nextApId() { const used = S.approvals.concat(typeof projBin === 'function' ? projBin().flatMap(x => (x.data && x.data.approvals && x.data.approvals.arr) || []) : []); let n = Math.max(1050 + S.approvals.length, ...used.map(a => +(String(a && a.id || '').match(/^AP-(\d+)$/) || [])[1] || 0).map(v => v + 1)); while (used.some(a => a && a.id === 'AP-' + n)) n++; return 'AP-' + n; }
 
 /* GRN without PO: PM – Commercial regularises (a PO is raised for it) or rejects */
 SLA.npo = 3; SLA.mis = 1;
@@ -9875,6 +9883,17 @@ Object.assign(ACT15, {
   },
 });
 
+/* ================= Screens with no project to show (QA, 5 Dec 2026) =================
+   A Site Engineer with no project assigned (e.g. a Vardan SE before the MD assigns a project) got a blank screen on
+   Project WBS and Procurement — both assumed at least one project. */
+['wbs', 'procurement'].forEach(k => { const f = V[k]; if (!f) return; V[k] = (...a) => projs().length || S.projects.some(entOk) ? f(...a) : head(TITLES[k] || 'Projects', '') + card('No project yet', `<div class="empty">No project is assigned to you in ${e(ACCT[S.ent].n)} yet. The MD assigns projects in Masters → Users or on the project page.</div>`); });
+
+/* ================= A screen that fails shows a message, not the old page =================
+   Before, a fault while drawing a screen left the previous screen in place, so the button or link that was pressed
+   seemed to do nothing. Now the screen says so; the fault still reaches the error log and the automatic tests. */
+const pageFail = (x, what) => { setTimeout(() => { throw x; }); return card('This page could not be shown', `<div class="empty">Something in <b>${e(what)}</b> could not be shown. Please send a screenshot of this message to the administrator through Support & issues.<div class="sm muted" style="margin-top:8px">${e(String(x && x.message || x))}</div><div style="margin-top:12px"><a class="btn" href="#dashboard">Go to the dashboard</a></div></div>`); };
+Object.keys(V).forEach(k => { const f = V[k]; if (typeof f !== 'function' || f.__safe) return; const g = function (...a) { try { return f.apply(this, a); } catch (x) { return pageFail(x, k === 'project' ? 'this project' : k === 'enq' ? 'this enquiry' : (TITLES[k] || k)); } }; g.__safe = 1; V[k] = g; });
+
 const PMM = (() => {
 
 /* Record-level merge shared by the server and the app (the app embeds the same code).
@@ -10503,7 +10522,7 @@ function indentForm() {
       const b = (S.boqBal[f.pid] || {})[f.item]; if (!b) { toast('Choose an item from this project\'s BOQ'); return false; }
       const bal = b.boq - b.drawn, over = f.qty > bal * (1 + S.doa.indentTol / 100); const id = 'IND/' + P(f.pid).code.replace('-', '') + '/' + (121 + S.indents.length);
       S.indents.unshift({ id, date: TODAY, pid: f.pid, need: f.need, item: f.item, spec: f.spec, unit: b.unit, qty: +f.qty, stock: 0, ref: f.ref, status: over ? 'Escalated' : 'Pending PM', esc: over ? `Exceeds BOQ balance (${bal} ${b.unit}) by ${((f.qty / bal - 1) * 100).toFixed(1)}% → Project Planning Head` : '' });
-      S.approvals.unshift({ id: 'AP-' + (1050 + S.approvals.length), kind: 'indent', ref: id, pid: f.pid, t: (over ? 'Indent exceeds BOQ balance – ' : 'Material indent – ') + f.item + ' ' + f.qty + ' ' + b.unit, amt: null, role: over ? 'Project Planning Head' : 'PM – Civil', rule: over ? 'Site Material Indent SOP: >' + S.doa.indentTol + '% over BOQ balance → Project Planning Head' : 'PM approves indent against budget', from: PEOPLE['Site Engineer'] + ' (SE)', on: TODAY, at: TODAY + ' ' + nowHM(), status: 'Pending' });
+      S.approvals.unshift({ id: nextApId(), kind: 'indent', ref: id, pid: f.pid, t: (over ? 'Indent exceeds BOQ balance – ' : 'Material indent – ') + f.item + ' ' + f.qty + ' ' + b.unit, amt: null, role: over ? 'Project Planning Head' : 'PM – Civil', rule: over ? 'Site Material Indent SOP: >' + S.doa.indentTol + '% over BOQ balance → Project Planning Head' : 'PM approves indent against budget', from: PEOPLE['Site Engineer'] + ' (SE)', on: TODAY, at: TODAY + ' ' + nowHM(), status: 'Pending' });
       log('Raised indent ' + id); toast(id + (over ? ' escalated to Project Planning Head' : ' sent to PM – Civil for approval'));
     }, 'Raise indent');
   const chk = () => { const fm = document.getElementById('mform'); if (!fm) return; const pidv = fm.pid.value; const sel = fm.item; const its = Object.keys(S.boqBal[pidv]); if (![...sel.options].some(o => o.value === sel.value) || !its.includes(sel.value)) sel.innerHTML = its.map(i => `<option>${e(i)}</option>`).join(''); const b = S.boqBal[pidv][sel.value]; const bal = b.boq - b.drawn; const q = +fm.qty.value || 0; const over = q > bal * (1 + S.doa.indentTol / 100); document.getElementById('h-qty').textContent = `BOQ ${b.boq} · drawn ${b.drawn} · balance ${bal} ${b.unit}`; document.getElementById('indChk').innerHTML = over ? `<b style="color:var(--bad)">Exceeds BOQ balance by ${((q / bal - 1) * 100).toFixed(1)}%</b> → will escalate to Project Planning Head.` : `<b style="color:var(--good)">Within BOQ balance</b> → routes to PM – Civil.`; };
@@ -10514,7 +10533,7 @@ function crForm() {
     fields([{ k: 'pid', l: 'Project', type: 'select', o: execP(), v: defP() }, { k: 'loc', l: 'Location', req: 1 }, { k: 'd', l: 'Description of change', type: 'textarea', req: 1, w: 1 }, { k: 'type', l: 'Type', type: 'select', o: ['Architectural', 'Structural', 'Specification', 'Quantity', 'Cost', 'Scope'] }, { k: 'src', l: 'Source', type: 'select', o: ['Site', 'Consultant', 'Contractor', 'Client', 'Management'] }, { k: 'cls', l: 'Class (PM – Civil)', type: 'select', o: [['C', 'Class C – PM – Civil approves'], ['B', 'Class B – MD approves'], ['A', 'Class A – MD approves']] }, { k: 'cost', l: 'Cost impact ₹ (PM – Commercial)', type: 'number', v: 0 }, { k: 'days', l: 'Time impact (days)', type: 'number', v: 0 }]),
     f => { const p = P(f.pid); const id = 'CR/' + p.code.replace('-', '') + '/' + String(17 + S.crs.length).padStart(3, '0'); const role = f.cls === 'C' ? 'PM – Civil' : 'MD';
       S.crs.unshift({ id, pid: f.pid, date: TODAY, loc: f.loc, d: f.d, type: f.type, cls: f.cls, src: f.src, by: PEOPLE['Site Engineer'], cost: +f.cost, days: +f.days, status: 'Pending ' + role, vo: '', stage: role + ' approval' });
-      S.approvals.unshift({ id: 'AP-' + (1050 + S.approvals.length), kind: 'cr', ref: id, pid: f.pid, t: `Change Request – Class ${f.cls}: ${f.d.slice(0, 60)}`, amt: +f.cost, role, rule: f.cls === 'C' ? 'D-38: PM – Civil approves Class C' : 'D-38: Class B and A change requests are approved by MD', from: PEOPLE['Site Engineer'] + ' (SE)', on: TODAY, at: TODAY + ' ' + nowHM(), status: 'Pending' });
+      S.approvals.unshift({ id: nextApId(), kind: 'cr', ref: id, pid: f.pid, t: `Change Request – Class ${f.cls}: ${f.d.slice(0, 60)}`, amt: +f.cost, role, rule: f.cls === 'C' ? 'D-38: PM – Civil approves Class C' : 'D-38: Class B and A change requests are approved by MD', from: PEOPLE['Site Engineer'] + ' (SE)', on: TODAY, at: TODAY + ' ' + nowHM(), status: 'Pending' });
       log('Raised ' + id); toast(id + ' routed to ' + role + (p.ent === 'EPC' && f.src === 'Client' ? ' · VO to client after approval' : '')); }, 'Raise CR');
 }
 function ncrForm() { modal('Raise NCR · D-28', rule('Any checklist or test failure raises an NCR with location and responsible contractor. Target closure <b>7 days</b>; closed only after re-inspection passes. Open beyond 7 days → MD.') + fields([{ k: 'pid', l: 'Project', type: 'select', o: execP(), v: defP() }, { k: 'sev', l: 'Severity', type: 'select', o: ['Minor', 'Major'] }, { k: 'loc', l: 'Location', req: 1 }, { k: 'wbs', l: 'WBS element (work held from billing until closed)', type: 'select', o: [['', '— not linked —']].concat(S.wbs[defP()] ? S.wbs[defP()].els.filter(x => x.lvl === 2).map(x => [x.c, x.c + ' ' + x.n.slice(0, 40)]) : []) }, { k: 'resp', l: 'Responsible contractor', req: 1 }, { k: 'd', l: 'Defect / non-conformance', type: 'textarea', req: 1, w: 1 }, { k: 'cause', l: 'Root cause' }, { k: 'action', l: 'Corrective action decided' }, { k: 'cost', l: 'Rework cost ₹', type: 'number', v: 0 }]),
