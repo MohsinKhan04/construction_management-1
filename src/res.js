@@ -3,7 +3,7 @@ var DECIDE_HOOKS = [], ALERT_HOOKS = [];
 const nid = (pre, arr, base = 1) => pre + String(base + arr.length).padStart(3, '0');
 const tsNow = () => TODAY + ' ' + nowHM();
 const whoNow = () => PEOPLE[S.role] + ' (' + S.role + ')';
-function newApproval(o) { const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift(Object.assign({ id, status: 'Pending', on: TODAY, at: tsNow(), from: whoNow(), due: addDays(TODAY, 2), amt: null }, o)); return id; }
+function newApproval(o) { const id = nextApId(); S.approvals.unshift(Object.assign({ id, status: 'Pending', on: TODAY, at: tsNow(), from: whoNow(), due: addDays(TODAY, 2), amt: null }, o)); return id; }
 const optsOf = (arr, v) => arr.map(o => Array.isArray(o) ? `<option value="${e(o[0])}" ${o[0] === v ? 'selected' : ''}>${e(o[1])}</option>` : `<option ${o === v ? 'selected' : ''}>${e(o)}</option>`).join('');
 const tabsHtml = (cur, list, act) => `<div class="tabs">${list.map(([k, t]) => `<button class="${cur === k ? 'on' : ''}" data-act="${act}" data-v="${k}">${t}</button>`).join('')}</div>`;
 const projOpts = (f = () => true) => projs().filter(f).map(p => [p.id, p.code + ' · ' + p.short]);

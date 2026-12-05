@@ -162,7 +162,9 @@ function grnForm(opts) {
   show();
 }
 function grnReload(opts, f) { const keep = { ...f }; delete keep.pid; delete keep.po; delete keep.item; delete keep.wbs; grnForm({ ...opts, pid: f.pid, keep }); return false; }
-function nextApId() { let n = 1050 + S.approvals.length; while (S.approvals.some(a => a.id === 'AP-' + n)) n++; return 'AP-' + n; }
+/* one numbering for every approval: the next number after the highest in use (including approvals of deleted projects),
+   so two approvals never share a number — the server keeps records by number, a shared number would lose one of them */
+function nextApId() { const used = S.approvals.concat(typeof projBin === 'function' ? projBin().flatMap(x => (x.data && x.data.approvals && x.data.approvals.arr) || []) : []); let n = Math.max(1050 + S.approvals.length, ...used.map(a => +(String(a && a.id || '').match(/^AP-(\d+)$/) || [])[1] || 0).map(v => v + 1)); while (used.some(a => a && a.id === 'AP-' + n)) n++; return 'AP-' + n; }
 
 /* GRN without PO: PM – Commercial regularises (a PO is raised for it) or rejects */
 SLA.npo = 3; SLA.mis = 1;

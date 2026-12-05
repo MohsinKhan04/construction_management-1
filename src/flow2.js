@@ -122,7 +122,7 @@ const ACT7 = {
     const unp = q.items.filter(i => !(i.an && anCalc(i.an).rate > 0)); const miss = unp.length;
     if (miss && !force) { modal('Some items have no rate', rule(`<b>${miss} of ${q.items.length} item(s)</b> have no rate yet: ${unp.map(i => e(i.no) + ' ' + e(i.desc.slice(0, 40))).join('; ')}.`) + '<p class="sm">Price them first, or submit now and these items are flagged to the Project Planning Head.</p>', () => { setTimeout(() => ACT7.rateSubmit(d, true), 0); }, 'Submit with items flagged'); return; }
     const val = q.items.reduce((s, i) => s + (+i.qty || 0) * raRow(q, i).rate, 0), cost = q.items.reduce((s, i) => s + (+i.qty || 0) * raRow(q, i).cost, 0);
-    const id = 'AP-' + (1100 + S.approvals.length); const at = TODAY + ' ' + nowHM();
+    const id = nextApId(); const at = TODAY + ' ' + nowHM();
     S.approvals.unshift({ id, kind: 'rates', ref: q.id, pid: null, t: `Rate analysis – ${q.client} (${q.id}), ${q.items.length} items${miss ? ' (' + miss + ' without rate)' : ''}, cost ${inr(cost)}, quoted ${inr(val)}`, amt: val, role: 'Project Planning Head', rule: 'Pre-construction: every BOQ item priced with a rate analysis (material, labour, lift, staging, PF/ESIC, wastage, profit) before the quotation is prepared', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at, due: addWorkDays(TODAY, 1), status: 'Pending' });
     q.rateSub = at; q.ret = null; elog(q, `Rate analysis sent for approval (${id}) — quoted ${inr(val)}`); toast(id + ' sent to Project Planning Head'); rerender();
   },

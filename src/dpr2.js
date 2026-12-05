@@ -33,7 +33,7 @@ const DPR_APPROVER = 'PM – Civil';
 function dprSt(d) { if (!d) return ''; if (d.status === 'Approved' || d.status === 'Reviewed') return 'Approved'; if (d.status === 'Returned') return 'Returned'; return 'Pending'; }
 function dprStPill(d) { const s = dprSt(d); return s === 'Approved' ? pill('Approved', 'good') : s === 'Returned' ? pill('Returned', 'bad') : pill('Awaiting approval', 'warn'); }
 const dprApOf = d => S.approvals.find(a => a.kind === 'dpr' && a.ref === d.id && a.status === 'Pending');
-function dprApNew(d, by) { const p = P(d.pid); const id = 'AP-' + (1050 + S.approvals.length); S.approvals.unshift({ id, kind: 'dpr', ref: d.id, pid: d.pid, t: `DPR ${p.short} – ${fd(d.date)}`, amt: null, role: DPR_APPROVER, rule: 'D-08: PM – Civil reviews the DPR by 7 pm (approve, or return with remarks) and forwards it to MD', from: by || d.se || PEOPLE['Site Engineer'], on: TODAY, at: TODAY + ' ' + nowHM(), status: 'Pending' }); return S.approvals[0]; }
+function dprApNew(d, by) { const p = P(d.pid); const id = nextApId(); S.approvals.unshift({ id, kind: 'dpr', ref: d.id, pid: d.pid, t: `DPR ${p.short} – ${fd(d.date)}`, amt: null, role: DPR_APPROVER, rule: 'D-08: PM – Civil reviews the DPR by 7 pm (approve, or return with remarks) and forwards it to MD', from: by || d.se || PEOPLE['Site Engineer'], on: TODAY, at: TODAY + ' ' + nowHM(), status: 'Pending' }); return S.approvals[0]; }
 const canDprDecide = () => S.role === DPR_APPROVER || S.role === 'MD';
 
 dprForm = function (pid, keep) {

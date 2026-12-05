@@ -29,7 +29,7 @@ const certTotals = b => billTotals(Object.assign({}, b, { _cert: true }));
 /* ---------- RA bill approval chain: Billing Engineer → PM – Civil → PM – Commercial → client ---------- */
 const RA_FLOW = ['Draft', 'With PM – Civil', 'With PM – Commercial', 'Submitted to client', 'Certified', 'Paid'];
 function raApproval(b, role) {
-  const T = billTotals(b); const id = 'AP-' + (1100 + S.approvals.length); const at = TODAY + ' ' + nowHM();
+  const T = billTotals(b); const id = nextApId(); const at = TODAY + ' ' + nowHM();
   S.approvals.unshift({ id, kind: 'rabill', ref: b.id, pid: b.pid, t: `${b.no} · ${P(b.pid).short} · ${fds(b.from)}–${fds(b.to)} · gross ${inr(T.gross)}, net ${inr(T.net)}`, amt: T.gross, role, rule: role === 'PM – Civil' ? 'SOP-BIL-001: PM – Civil checks the bill quantities against the Measurement Book and site' : 'SOP-BIL-001: PM – Commercial checks rates, deductions and the bill value before it goes to the client', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at, due: addWorkDays(TODAY, 1), status: 'Pending' });
   return id;
 }

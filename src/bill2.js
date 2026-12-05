@@ -58,7 +58,7 @@ function baseChecks(c) {
   return out;
 }
 const basePend = pid => S.approvals.find(a => a.kind === 'baseline' && a.pid === pid && a.status === 'Pending');
-function baseApproval(pid, t, payload) { const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift(Object.assign({ id, kind: 'baseline', ref: pid, pid, t, role: 'MD', rule: 'SOP-BIL-001 §4: the baseline is approved by the Project Director; any change creates a new version with reason and approval', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' }, payload)); return id; }
+function baseApproval(pid, t, payload) { const id = nextApId(); S.approvals.unshift(Object.assign({ id, kind: 'baseline', ref: pid, pid, t, role: 'MD', rule: 'SOP-BIL-001 §4: the baseline is approved by the Project Director; any change creates a new version with reason and approval', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' }, payload)); return id; }
 function applyBaseline(a, ok) {
   const c = S.contracts[a.pid]; if (!c) return; const at = TODAY + ' ' + nowHM(), who = PEOPLE[S.role] + ' (' + S.role + ')';
   if (!ok) { log(`Baseline request ${a.id} returned${a.remark ? ': ' + a.remark : ''}`, a.pid, 'Billing'); return; }
