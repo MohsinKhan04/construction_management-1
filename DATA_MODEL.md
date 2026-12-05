@@ -31,7 +31,7 @@ With the company server, **Settings → Full backup** (administrator) downloads 
 
 | Collection | Holds | Key fields |
 |---|---|---|
-| `enquiries` | Enquiry workspace | id, client, work, value, stg (0–8), status, items[] (BOQ lines with drawing qty, check, rate analysis), docs[], queries[], mails[], quote versions, log[] |
+| `enquiries` | Enquiry workspace | id, client, work, value, stg (0–8), status, items[] (BOQ lines with drawing qty, check, rate analysis), docs[], queries[], mails[], quote versions, log[]; **rate master of the enquiry:** prates {basic rate id → {rate, note, at, by}} (blank = company master), rmSrc {v (own / M / E:<enquiry id> / B), name, at, by, edited} = the rate master last assigned in Rate analysis, prBak {at, by, name, rates} = the rates before that (for Undo) |
 | `rateLib`, `rateP` | Rate analysis library and default parameters | code, name, unit, analysis {mat[], lab[], oth[] (d, u, q, r, gst, form = shuttering, m = basic rate code), w (wastage % on material excluding shuttering), stg, lift (% on labour), pf, adm, profit, level, rot (shuttering rotations)}; rateP and each enquiry's rp: wastage, pf, profit, liftPer, step, rot |
 | `rateMaster` | Basic rates master — entered once, used by auto-assign | id (BRxx material, BLxx labour, BSxx sub-contract), cat, name, unit, rate, gst (rate includes GST), kw (keywords), direct (item becomes its own analysis), pair (fixing labour id) |
 | `contracts` | Contract BOQ baseline per project | pid → quoteNo, value, items[] (no, desc, unit, qty, rate, wbs, method, tol, ms[]), gst, retention, tds, mobAdv, base {v, locked, hist[]} |
@@ -45,16 +45,22 @@ With the company server, **Settings → Full backup** (administrator) downloads 
 | `wbsLog` | WBS and timeline changes | at, pid, c, type, what, by, reason |
 | `acts` | Schedule activities | pid → [id, n, loc, bs, bf (baseline), as, af (actual / forecast), pc, crit, ms] |
 | `actRes` | **New.** Resource and cost loading per activity | pid → actId → {lab (crew/day), eq, cost} |
-| `lookahead`, `tasks`, `raci`, `raciT` | Look-ahead, tasks, RACI | per screen |
+| `lookahead`, `raci`, `raciT` | Look-ahead, RACI | per screen |
+| `tasks` | Task manager (Late-Stage Task SOP, `src/tasks5.js`) | id (TSK-NNN), pid, t, who (role key of the assignee), due, prio, status (legacy: Open / In progress / Blocked / Done — kept in step), **st** (Draft, Pending Approval, Returned, Assigned, Accepted, In Progress, On Hold, Pending Verification, Reopened, Closed, Cancelled), cat, desc, ver (verifier role), byK (assigner role), watch[], start, loc, disc, src, wbs, cost, costEst, costAct, sch, schD, cp, delayAct, prop (proposed new WBS node), urgent, urgAt, phase, phWhy, att[] (stage, name, type, data, at, by), prog, hold, extReq, reReq, decl, comp, rework, parent, apK, edits[] (at, by, changes [field, old, new]), editAt, editBy, post, log[] |
+| `taskCfg` | Task categories and limits (MD, Tasks → Settings) | cats[] (n, cr/crD, co/coD, ve/veD: M / O / -, ap, qe), sla {map, ap, acc, ver} hours, thr (₹ for MD approval), rework |
 
 ## Site execution
 
 | Collection | Holds | Key fields |
 |---|---|---|
-| `dprs` | Daily progress reports | id, pid, date, acts[] (a, n, wbs, u, plan, act, vs = verification status, q0), lab[] (t, c, plan, pres), mats[], iss[] (material issue slips), photos / imgs[], hind, status, sub |
+| `dprs` | Daily progress reports | id, pid, date, acts[] (a, n, wbs, u, plan, act, vs = verification status, q0, over + reason when above the WBS scope), lab[] (t, c, plan, pres), mats[], iss[] (material issue slips), photos / imgs[] (each with its remark), hind, hindRows[] (h, to = person escalated to), tom[] (plan for tomorrow per WBS element), tomorrow, tomNote, noTom, noRcv, noIss, tests, testIds[], qnote, safety, incIds[], noInc, safRep, status, sub |
 | `hindrances` | Hindrance register (D-10) | id, pid, h, party, act, from, to |
-| `checklists`, `clMaster`, `tests`, `ncrs` | Quality (D-25 to D-28) | ncrs: id, pid, wbs, d, sev, resp, closed, cost |
-| `safety`, `incidents`, `permits` | Safety (S-01 to S-09) | per register |
+| `checklists`, `clMaster` | Quality checklists (D-25/26) | per register |
+| `tests` | Tests (D-27, `src/quality5.js`) | id (T-<code>-NNN), pid, date, at, by, type, mat, loc, wbs, sid, lab, sup, rep (report file), reps[] (k = Cast / Result / 7-day / 28-day), req, res, pass, resOn, r7, r7On, due7, r28, r28On, due28, ncr (auto-raised NCR) |
+| `ncrs` | NCRs per MG-SOP-QA-002 R1 (D-28) | id (NCR/<code>/<nnn>), pid, wbs, d, sev (Minor / Major / Critical), resp, closed, cost, **st** (8 statuses), cat, ref, rtype, imm, disp, capa {why[], cat, root, ca, pa, ownK, own, due, by, at, task (linked task id), accepted / returned}, after (photos), out (cost outcome), costs, pph (Project Planning Head review), hist[], att[] |
+| `safety`, `permits` | Safety registers (S-01 to S-09) | per register |
+| `incidents` | Site incident reports per MG-SOP-HSE-003 (`src/safety5.js`) | id (SIR/…), pid, date, dt, at, lvl (L1–L5), type, loc, wbs, act, ptw, d, persons[], who, wit, fa, stop, inf, cause, ca, closed, by, onTime, lateRep, imgs[], capa[], hist[] |
+| `safDaily` | Daily safety report | id (SDR/<code>/<date>), pid, date, by, at, tbt, tbtTopic, tbtN, ppe, ptw, ptwC, walk, unsafe, notes, imgs[] |
 | `crs`, `vos`, `rfis`, `drawings` | Changes, variations, RFIs, drawing register | drawings: no, pid, t, rev, gfc, tr, iss, ack, wd |
 | `submittals` | **New.** Material / make / shop-drawing approvals | id, pid, type, item, spec, make, wbs, to, date, due, rev, status, hist[] (v, at, by, st, rm) |
 | `equip` | **New.** Equipment register | id, pid, name, type, reg, own (Owned / Hired), vendor, rate, basis (hour / day / month), svcEvery, meter, lastSvc, status, fuel |
@@ -74,7 +80,8 @@ With the company server, **Settings → Full backup** (administrator) downloads 
 | `rfqs` | **New.** Requests for quotation | id, pid, item, spec, qty, unit, need, due, vendors[], quotes {vendor: {rate, days, terms, at}}, status, cs, po, ind |
 | `cs` | Comparative statements (D-20) | id, pid, item, qty, quotes [[vendor, rate]×3], rec, reason, appr, rfq |
 | `pos` | Purchase orders (D-21) | id, pid, vendor, item, qty, unit, rate, ind, due, status |
-| `grns` | Goods receipts (D-22) | id, pid, po, sup, item, qc, qr, sd, acc |
+| `grns` | Goods receipts (D-22) per MG-SOP-MAT-001 | id, pid, po, sup, item, qc, qr, sd, acc; date, at, type (PO / without PO / NB = new item), ch, chd, inv, veh, gate, unit, qrcv, qrej, rejWhy, loc, by, ver, qcOk, sample, imgs[] (k = mat / bill); without PO: rate, why, reqBy, reg, wbs (approval kind `npo`) |
+| `mis` | Material issue slips (T6) | id (MIS/<code>/<FY>/NNNN), pid, date, at, wbs, act, tt (issued to: Supervisor / Site Engineer / Contractor), to, wo, purp, ncr (rework for NCR), lines[] (item, u, qty, rate, over), by, signed, imgs[], why, status |
 | `stock`, `recon`, `boqBal`, `physRatio` | Stock and reconciliation | per register |
 | `vendors` | **New.** Vendor and subcontractor master | id, name, type, trades[], city, contact, phone, email, gst, docs {gst, pan, bank, lic}, status, since, review, rating {q, t, p, s}, notes |
 
