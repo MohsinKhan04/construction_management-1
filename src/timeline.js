@@ -59,7 +59,7 @@ function timelineStrip(p, w) {
   const lastF = l2.filter(x => x.rf).map(x => x.rf).sort().slice(-1)[0];
   return `<div class="signoff ${late ? 'wait' : 'ok'}"><div><span class="code">PROJECT TIMELINE · ${T} DAYS · BASELINE ${w.planOn ? 'PLANNED ' + fdt(w.planOn) : 'R0'}</span>
     <div class="tlhead"><div><span class="sm muted">Project start</span><b>${fd(p.start)}</b><span class="sm muted">Day 1</span></div><div><span class="sm muted">Contract completion</span><b>${fd(p.end)}</b><span class="sm muted">Day ${T}</span></div><div><span class="sm muted">Today</span><b>${day < 1 ? 'Starts in ' + (1 - day) + ' d' : day > T ? 'Day ' + day + ' (beyond end)' : 'Day ' + day}</b><span class="sm muted">${el.toFixed(0)}% of time elapsed</span></div><div><span class="sm muted">Elements planned</span><b>${planned} / ${l2.length}</b><span class="sm muted">${late ? late + ' past target finish' : 'none past target finish'}</span></div><div><span class="sm muted">Forecast finish</span><b style="${lastF > p.end ? 'color:var(--bad)' : ''}">${lastF ? fd(lastF) : '—'}</b><span class="sm muted">${lastF ? (lastF > p.end ? diff(p.end, lastF) + ' d late' : 'on time') : ''}</span></div></div></div>
-    <div class="row"><button class="btn" data-act="tlDates" data-pid="${p.id}">Edit project dates</button><button class="btn pri" data-act="tlReplan" data-pid="${p.id}">Plan / re-plan timeline</button></div></div>`;
+    ${isSE() ? '<span class="sm muted">Project dates are set by the Project Manager.</span>' : `<div class="row"><button class="btn" data-act="tlDates" data-pid="${p.id}">Edit project dates</button><button class="btn pri" data-act="tlReplan" data-pid="${p.id}">Plan / re-plan timeline</button></div>`}</div>`;
 }
 
 /* actions */
@@ -116,14 +116,14 @@ wbsPreview = function (prop, start, end, key) {
 };
 
 /* explicit start / end / days inputs in the WBS table */
-const elEditable = (p, x) => !(x.revs || []).length && wbsElPct(S, p.id, x) <= 0;
+const elEditable = (p, x) => !isSE() && !(x.revs || []).length && wbsElPct(S, p.id, x) <= 0;
 function tlCols(p, w) {
   const span = x => x.lvl === 1 ? grpSpan(p, w, x) : x;
   return [
     { t: 'Planned start', f: x => { if (x.lvl === 1) { const s = span(x); return s ? `<b class="sm">${fds(s.ts)}</b>` : ''; } return elEditable(p, x) ? `<input class="tlin" type="date" value="${x.ts || ''}" data-tl="${p.id}|${x.c}|ts" aria-label="Planned start ${e(x.c)}">` : `<span class="sm">${x.ts ? fds(x.ts) : '—'}</span>${x.as ? `<div class="sm muted">actual ${fds(x.as)}</div>` : ''}`; } },
     { t: 'Planned end', f: x => { if (x.lvl === 1) { const s = span(x); return s ? `<b class="sm">${fds(s.tf)}</b>${s.rf > s.tf ? `<div class="sm" style="color:var(--bad)">now ${fds(s.rf)}</div>` : ''}` : ''; } const slip = x.tf && x.rf ? diff(x.tf, x.rf) : 0; return (elEditable(p, x) ? `<input class="tlin" type="date" value="${x.tf || ''}" data-tl="${p.id}|${x.c}|tf" aria-label="Planned end ${e(x.c)}">` : `<span class="sm">${x.tf ? fds(x.tf) : '—'}</span>`) + (slip > 0 ? `<div class="sm" style="color:var(--bad)">now ${fds(x.rf)} (+${slip} d, R${(x.revs || []).length})</div>` : ''); } },
     { t: 'Days', f: x => { if (x.lvl === 1) { const s = span(x); return s ? `<b class="sm">${diff(s.ts, s.tf)} d</b><div class="sm muted">Day ${elDay(p, s.ts)}–${elDay(p, s.tf)}</div>` : ''; } return (elEditable(p, x) ? `<input class="tlin num" type="number" min="1" value="${x.ts ? diff(x.ts, x.tf) : ''}" data-tl="${p.id}|${x.c}|days" aria-label="Duration days ${e(x.c)}">` : `<b class="sm">${x.ts ? diff(x.ts, x.tf) + ' d' : '—'}</b>`) + (x.ts ? `<div class="sm muted">Day ${elDay(p, x.ts)}–${elDay(p, x.tf)}${x.pred ? ' · after ' + x.pred : ''}</div>` : ''); } },
-    { t: 'Timeline', f: x => { const s = span(x); if (!s || !s.ts) return x.lvl === 2 ? `<button class="btn sm" data-act="tlEdit" data-pid="${p.id}" data-c="${x.c}">Plan</button>` : ''; return `<div style="min-width:150px">${tlBar(p, s.ts, s.tf, s.rf, x.lvl === 2 ? wbsElPct(S, p.id, x) : 0)}</div>${x.lvl === 2 ? (elEditable(p, x) ? `<button class="lnk sm" data-act="tlEdit" data-pid="${p.id}" data-c="${x.c}">predecessor…</button>` : wbsElPct(S, p.id, x) < 99.95 && !x.pend ? `<button class="lnk sm" data-act="resched" data-pid="${p.id}" data-c="${x.c}">reschedule…</button>` : '') : ''}`; } },
+    { t: 'Timeline', f: x => { const s = span(x); if (!s || !s.ts) return x.lvl === 2 && !isSE() ? `<button class="btn sm" data-act="tlEdit" data-pid="${p.id}" data-c="${x.c}">Plan</button>` : ''; return `<div style="min-width:150px">${tlBar(p, s.ts, s.tf, s.rf, x.lvl === 2 ? wbsElPct(S, p.id, x) : 0)}</div>${x.lvl === 2 ? (elEditable(p, x) ? `<button class="lnk sm" data-act="tlEdit" data-pid="${p.id}" data-c="${x.c}">predecessor…</button>` : wbsElPct(S, p.id, x) < 99.95 && !x.pend ? `<button class="lnk sm" data-act="resched" data-pid="${p.id}" data-c="${x.c}">reschedule…</button>` : '') : ''}`; } },
   ];
 }
 document.addEventListener('change', ev => {

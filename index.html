@@ -720,6 +720,13 @@ body.erp #gsq{width:250px}body.erp .chain .lnk{text-decoration:none;font-size:in
 /* number fields: no up/down arrows (owner's request, 5 Dec 2026) — quantities are typed */
 input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
+/* notifications drawer (access5.js) */
+.ntf{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}
+.ntf.unread{border-left:4px solid var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+/* back buttons (access5.js, shell.js) */
+.pgback{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:2px 10px;font:600 12px var(--f-body,inherit);cursor:pointer;margin:0 0 6px}
+.pgback:hover{border-color:var(--accent);color:var(--accent)}
+.ovback{margin-right:6px;font-size:22px;line-height:1}
 /* Vardan Sales & CRM (crm*.js) — new classes only */
 .kanban.k9{grid-template-columns:repeat(9,minmax(150px,1fr))}
 .unit.ps{background:var(--good);color:var(--surface)}.unit.nf{background:var(--sunk);border-style:dashed;color:var(--muted)}
@@ -1559,7 +1566,7 @@ const ragTone = { G: 'good', A: 'warn', R: 'bad' };
 function pfSelect(all = true) {
   return `<select data-bind="pf" aria-label="Project">${all ? `<option value="ALL" ${S.pf === 'ALL' ? 'selected' : ''}>All projects</option>` : ''}${projs().filter(p => p.stage >= 4 || !all).map(p => `<option value="${p.id}" ${S.pf === p.id ? 'selected' : ''}>${e(p.code + ' · ' + p.short)}</option>`).join('')}</select>`;
 }
-const head = (h, p, acts = '') => `<div class="ph"><div><div class="eyebrow">${e(window.SECNAME || '')}</div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div><div class="acts">${acts}</div></div>`;
+const head = (h, p, acts = '') => `<div class="ph"><div>${pgBackBtn()}<div class="eyebrow">${e(window.SECNAME || '')}</div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div><div class="acts">${acts}</div></div>`;
 const rule = (txt) => `<div class="rule">${txt}</div>`;
 
 /* ================= calculations ================= */
@@ -1662,7 +1669,7 @@ V.dashboard = () => {
   const myq = pendingFor(S.role).length; const ncrOpen = byP(S.ncrs).filter(n => !n.closed).length;
   const lastDay = addDays(TODAY, -2); const dprsY = S.dprs.filter(d => d.date === lastDay && entOk(P(d.pid)));
   return head('Portfolio overview', `${ACCT[S.ent].n} · ${act.length} projects in execution · status as of ${fd(TODAY)}, ${nowHM()}`, `<button class="btn pri" data-act="newDpr">+ Daily Progress Report</button><a class="btn" href="#reports">Open reports</a>`) +
-    `<div class="kpis">${kpi(S.ent === 'INH' ? 'Development portfolio (budget)' : 'Order book (revised value)', inr(tv), ps.length + ' projects incl. variations')}${kpi('Receivables', inr(rec), inr(od) + ' past due', od > 0 ? 'warn' : '')}${kpi('Open escalations', al.filter(a => a.sev !== 'medium').length, al.filter(a => a.sev === 'critical').length + ' critical', 'bad')}${kpi('Your approvals', myq, 'as ' + S.role, myq ? 'warn' : 'good')}${kpi('Open NCRs', ncrOpen, 'target closure 7 days')}${kpi('DPRs received ' + fds(lastDay), dprsY.length + ' / ' + act.filter(p => p.id !== 'P4' || true).length, 'due 6:30 pm, to MD by 7 pm')}</div>` +
+    `<div class="kpis">${kpi(S.ent === 'INH' ? 'Development portfolio (budget)' : 'Order book (revised value)', inr(tv), ps.length + ' projects incl. variations')}${isSE() ? kpi('Your projects', ps.length, act.length + ' in execution') : kpi('Receivables', inr(rec), inr(od) + ' past due', od > 0 ? 'warn' : '')}${kpi('Open escalations', al.filter(a => a.sev !== 'medium').length, al.filter(a => a.sev === 'critical').length + ' critical', 'bad')}${kpi('Your approvals', myq, 'as ' + S.role, myq ? 'warn' : 'good')}${kpi('Open NCRs', ncrOpen, 'target closure 7 days')}${kpi('DPRs received ' + fds(lastDay), dprsY.length + ' / ' + act.filter(p => p.id !== 'P4' || true).length, 'due 6:30 pm, to MD by 7 pm')}</div>` +
     `<div class="grid g21">${card('Projects', table([
       { t: 'Project', f: p => `<a href="#project-${p.id.toLowerCase()}" style="color:inherit;font-weight:600;text-decoration:none">${e(p.short)}</a><div class="code">${p.code} · ${p.ent === 'EPC' ? 'EPC' : 'In-house'} · ${e(p.loc)}</div>` },
       { t: 'Lifecycle', f: p => `<div class="minilife" style="width:120px" title="${STAGES[p.stage].t}">${STAGES.map((s, i) => `<i class="${i < p.stage ? 'd' : i === p.stage ? 'c' : ''}"></i>`).join('')}</div><div class="sm muted" style="margin-top:3px">${e(p.ent === 'INH' ? STAGES[p.stage].inh : STAGES[p.stage].t)}</div>` },
@@ -1673,10 +1680,10 @@ V.dashboard = () => {
     card('Escalations raised by SOP rules', `<div class="compactal">${al.slice(0, 4).map(alertRow).join('')}</div>`, `<a class="btn sm" href="#alerts">View all ${al.length}</a>`, true)}</div>` +
     `<div class="grid g3">${card('Pending approvals', pendingList(S.approvals.filter(a => a.status === 'Pending' && entOk(a.pid ? P(a.pid) : null)).slice(0, 5)), `<a class="btn sm" href="#approvals">Inbox</a>`, true)}
      ${card('Site today', `<div class="stack">${act.filter(p => S.safety[p.id]).map(p => { const s = S.safety[p.id]; const d = S.dprs.filter(x => x.pid === p.id).slice(-1)[0]; const lab = d ? d.lab.reduce((a, l) => a + l.pres, 0) : 0; return `<div class="spread"><div><b>${e(p.short)}</b><div class="sm muted">${lab} workers on last DPR · ${s.permits} permits active · ${s.safeDays} safe days</div></div>${d ? pill('DPR ' + fds(d.date), d.date >= addDays(TODAY, -2) ? 'good' : 'bad') : ''}</div>`; }).join('')}</div>`, `<a class="btn sm" href="#diary">Site diary</a>`)}
-     ${card('Cash position – EPC billing', (() => { const bills = byP(S.clientBills); const billed = bills.reduce((s, b) => s + b.certAmt, 0), got = bills.reduce((s, b) => s + b.recAmt, 0); const bands = ['Not due', '0–30', '31–60', '61–90', '>90'].map(b => [b, bills.reduce((s, x) => { const a = ageBand(x); return s + (a && a.band === b ? a.bal : 0); }, 0)]); const mx = Math.max(...bands.map(b => b[1]), 1); return `<div class="spread" style="margin-bottom:12px"><div><div class="code">CERTIFIED</div><b>${inr(billed)}</b></div><div><div class="code">COLLECTED</div><b>${inr(got)}</b></div><div><div class="code">COLLECTION</div><b>${pct(got / billed * 100)}</b></div></div>` + hbars(bands.map(([b, v]) => [b === 'Not due' ? 'Not yet due' : b + ' days overdue', v, mx, b === '>90' ? 'bad' : b === '61–90' || b === '31–60' ? 'warn' : 'accent', inr(v)])); })(), `<a class="btn sm" href="#billing">Billing</a>`)}</div>`;
+     ${isSE() ? seDprCard() : card('Cash position – EPC billing', (() => { const bills = byP(S.clientBills); const billed = bills.reduce((s, b) => s + b.certAmt, 0), got = bills.reduce((s, b) => s + b.recAmt, 0); const bands = ['Not due', '0–30', '31–60', '61–90', '>90'].map(b => [b, bills.reduce((s, x) => { const a = ageBand(x); return s + (a && a.band === b ? a.bal : 0); }, 0)]); const mx = Math.max(...bands.map(b => b[1]), 1); return `<div class="spread" style="margin-bottom:12px"><div><div class="code">CERTIFIED</div><b>${inr(billed)}</b></div><div><div class="code">COLLECTED</div><b>${inr(got)}</b></div><div><div class="code">COLLECTION</div><b>${pct(got / billed * 100)}</b></div></div>` + hbars(bands.map(([b, v]) => [b === 'Not due' ? 'Not yet due' : b + ' days overdue', v, mx, b === '>90' ? 'bad' : b === '61–90' || b === '31–60' ? 'warn' : 'accent', inr(v)])); })(), `<a class="btn sm" href="#billing">Billing</a>`)}</div>`;
 };
 const alertRow = a => `<div class="alert"><span class="sev ${a.sev}"></span><div><div class="m">${e(a.m)}</div><div class="r">${a.pid ? e(pname(a.pid)) + ' · ' : ''}${docLink(a.doc)} · ${e(a.r)}</div></div><div>${pill('→ ' + a.to, a.sev === 'critical' ? 'bad' : a.sev === 'high' ? 'warn' : 'info')}</div></div>`;
-const pendingList = list => list.length ? list.map(a => `<div class="alert"><span class="sev ${approvalRole(a) === 'MD' ? 'high' : 'medium'}"></span><div><div class="m">${e(a.t)}</div><div class="r">${a.amt ? inr(a.amt) + ' · ' : ''}requested ${fdt(apAt(a))} · target ${fds(apDue(a))}</div></div><div class="row" style="gap:4px;flex-wrap:nowrap">${dueChip(apDue(a))}${pill(approvalRole(a))}</div></div>`).join('') : `<div class="empty">Nothing waiting.</div>`;
+const pendingList = list => list.length ? list.map(a => `<div class="alert"><span class="sev ${approvalRole(a) === 'MD' ? 'high' : 'medium'}"></span><div><div class="m">${e(a.t)}</div><div class="r">${a.amt ? inr(a.amt) + ' · ' : ''}requested ${fdt(apAt(a))} · target ${fds(apDue(a))}</div>${a.kind === 'dpr' ? apActs(a, 'page') : ''}</div><div class="row" style="gap:4px;flex-wrap:nowrap">${dueChip(apDue(a))}${pill(approvalRole(a))}</div></div>`).join('') : `<div class="empty">Nothing waiting.</div>`;
 
 V.alerts = () => { const al = alerts(); return head('Alerts & escalations', 'Generated automatically from the escalation clauses of each SOP. Each line names the rule and who it goes to (Issue & Escalation Log, D-41).') +
   `<div class="kpis">${kpi('Critical', al.filter(a => a.sev === 'critical').length, 'same-day MD attention', 'bad')}${kpi('High', al.filter(a => a.sev === 'high').length, 'escalated to next level', 'warn')}${kpi('Medium', al.filter(a => a.sev === 'medium').length, 'PMC follow-up')}</div>` + card('All open escalations', al.map(alertRow).join('') || '<div class="empty">No escalations.</div>', '', true); };
@@ -1688,7 +1695,7 @@ V.approvals = () => {
     `<div class="tabs"><button class="${tab === 'mine' ? 'on' : ''}" data-act="apTab" data-v="mine">My queue (${pendingFor(S.role).length})</button><button class="${tab === 'all' ? 'on' : ''}" data-act="apTab" data-v="all">All pending (${all.filter(a => a.status === 'Pending').length})</button><button class="${tab === 'done' ? 'on' : ''}" data-act="apTab" data-v="done">Decided</button></div>` +
     card(tab === 'mine' ? 'Waiting for ' + e(S.role) : tab === 'all' ? 'All pending approvals' : 'Decided', table([
       { t: 'Ref', f: a => `<span class="code">${a.id}</span><div class="sm">${e(a.ref)}</div>` },
-      { t: 'Request', f: a => `<b>${e(a.t)}</b><div class="sm muted">${a.pid ? e(pname(a.pid)) + ' · ' : ''}from ${e(a.from)}</div>${a.kind === 'margin' ? `<div class="sm" style="margin-top:4px">Net margin now <b>${boqCalc().net.toFixed(1)}%</b> vs policy ${S.doa.minMargin}%</div>` : ''}` },
+      { t: 'Request', f: a => `<b>${e(a.t)}</b><div class="sm muted">${a.pid ? e(pname(a.pid)) + ' · ' : ''}from ${e(a.from)}</div>${a.kind === 'margin' ? `<div class="sm" style="margin-top:4px">Net margin now <b>${boqCalc().net.toFixed(1)}%</b> vs policy ${S.doa.minMargin}%</div>` : ''}${apActs(a, 'page')}` },
       { t: 'Value', num: 1, f: a => a.amt ? inr(a.amt) : '—' },
       { t: 'Requested on', f: a => `<span class="code">${fdt(apAt(a))}</span>` },
       { t: 'Target approval date', f: a => `<b>${fd(apDue(a))}</b><div>${a.status === 'Pending' ? dueChip(apDue(a)) : a.decAt && a.decAt.slice(0, 10) > apDue(a) ? pill('Decided late', 'warn') : pill('Within target', 'good')}</div>` },
@@ -3700,7 +3707,7 @@ function timelineStrip(p, w) {
   const lastF = l2.filter(x => x.rf).map(x => x.rf).sort().slice(-1)[0];
   return `<div class="signoff ${late ? 'wait' : 'ok'}"><div><span class="code">PROJECT TIMELINE · ${T} DAYS · BASELINE ${w.planOn ? 'PLANNED ' + fdt(w.planOn) : 'R0'}</span>
     <div class="tlhead"><div><span class="sm muted">Project start</span><b>${fd(p.start)}</b><span class="sm muted">Day 1</span></div><div><span class="sm muted">Contract completion</span><b>${fd(p.end)}</b><span class="sm muted">Day ${T}</span></div><div><span class="sm muted">Today</span><b>${day < 1 ? 'Starts in ' + (1 - day) + ' d' : day > T ? 'Day ' + day + ' (beyond end)' : 'Day ' + day}</b><span class="sm muted">${el.toFixed(0)}% of time elapsed</span></div><div><span class="sm muted">Elements planned</span><b>${planned} / ${l2.length}</b><span class="sm muted">${late ? late + ' past target finish' : 'none past target finish'}</span></div><div><span class="sm muted">Forecast finish</span><b style="${lastF > p.end ? 'color:var(--bad)' : ''}">${lastF ? fd(lastF) : '—'}</b><span class="sm muted">${lastF ? (lastF > p.end ? diff(p.end, lastF) + ' d late' : 'on time') : ''}</span></div></div></div>
-    <div class="row"><button class="btn" data-act="tlDates" data-pid="${p.id}">Edit project dates</button><button class="btn pri" data-act="tlReplan" data-pid="${p.id}">Plan / re-plan timeline</button></div></div>`;
+    ${isSE() ? '<span class="sm muted">Project dates are set by the Project Manager.</span>' : `<div class="row"><button class="btn" data-act="tlDates" data-pid="${p.id}">Edit project dates</button><button class="btn pri" data-act="tlReplan" data-pid="${p.id}">Plan / re-plan timeline</button></div>`}</div>`;
 }
 
 /* actions */
@@ -3757,14 +3764,14 @@ wbsPreview = function (prop, start, end, key) {
 };
 
 /* explicit start / end / days inputs in the WBS table */
-const elEditable = (p, x) => !(x.revs || []).length && wbsElPct(S, p.id, x) <= 0;
+const elEditable = (p, x) => !isSE() && !(x.revs || []).length && wbsElPct(S, p.id, x) <= 0;
 function tlCols(p, w) {
   const span = x => x.lvl === 1 ? grpSpan(p, w, x) : x;
   return [
     { t: 'Planned start', f: x => { if (x.lvl === 1) { const s = span(x); return s ? `<b class="sm">${fds(s.ts)}</b>` : ''; } return elEditable(p, x) ? `<input class="tlin" type="date" value="${x.ts || ''}" data-tl="${p.id}|${x.c}|ts" aria-label="Planned start ${e(x.c)}">` : `<span class="sm">${x.ts ? fds(x.ts) : '—'}</span>${x.as ? `<div class="sm muted">actual ${fds(x.as)}</div>` : ''}`; } },
     { t: 'Planned end', f: x => { if (x.lvl === 1) { const s = span(x); return s ? `<b class="sm">${fds(s.tf)}</b>${s.rf > s.tf ? `<div class="sm" style="color:var(--bad)">now ${fds(s.rf)}</div>` : ''}` : ''; } const slip = x.tf && x.rf ? diff(x.tf, x.rf) : 0; return (elEditable(p, x) ? `<input class="tlin" type="date" value="${x.tf || ''}" data-tl="${p.id}|${x.c}|tf" aria-label="Planned end ${e(x.c)}">` : `<span class="sm">${x.tf ? fds(x.tf) : '—'}</span>`) + (slip > 0 ? `<div class="sm" style="color:var(--bad)">now ${fds(x.rf)} (+${slip} d, R${(x.revs || []).length})</div>` : ''); } },
     { t: 'Days', f: x => { if (x.lvl === 1) { const s = span(x); return s ? `<b class="sm">${diff(s.ts, s.tf)} d</b><div class="sm muted">Day ${elDay(p, s.ts)}–${elDay(p, s.tf)}</div>` : ''; } return (elEditable(p, x) ? `<input class="tlin num" type="number" min="1" value="${x.ts ? diff(x.ts, x.tf) : ''}" data-tl="${p.id}|${x.c}|days" aria-label="Duration days ${e(x.c)}">` : `<b class="sm">${x.ts ? diff(x.ts, x.tf) + ' d' : '—'}</b>`) + (x.ts ? `<div class="sm muted">Day ${elDay(p, x.ts)}–${elDay(p, x.tf)}${x.pred ? ' · after ' + x.pred : ''}</div>` : ''); } },
-    { t: 'Timeline', f: x => { const s = span(x); if (!s || !s.ts) return x.lvl === 2 ? `<button class="btn sm" data-act="tlEdit" data-pid="${p.id}" data-c="${x.c}">Plan</button>` : ''; return `<div style="min-width:150px">${tlBar(p, s.ts, s.tf, s.rf, x.lvl === 2 ? wbsElPct(S, p.id, x) : 0)}</div>${x.lvl === 2 ? (elEditable(p, x) ? `<button class="lnk sm" data-act="tlEdit" data-pid="${p.id}" data-c="${x.c}">predecessor…</button>` : wbsElPct(S, p.id, x) < 99.95 && !x.pend ? `<button class="lnk sm" data-act="resched" data-pid="${p.id}" data-c="${x.c}">reschedule…</button>` : '') : ''}`; } },
+    { t: 'Timeline', f: x => { const s = span(x); if (!s || !s.ts) return x.lvl === 2 && !isSE() ? `<button class="btn sm" data-act="tlEdit" data-pid="${p.id}" data-c="${x.c}">Plan</button>` : ''; return `<div style="min-width:150px">${tlBar(p, s.ts, s.tf, s.rf, x.lvl === 2 ? wbsElPct(S, p.id, x) : 0)}</div>${x.lvl === 2 ? (elEditable(p, x) ? `<button class="lnk sm" data-act="tlEdit" data-pid="${p.id}" data-c="${x.c}">predecessor…</button>` : wbsElPct(S, p.id, x) < 99.95 && !x.pend ? `<button class="lnk sm" data-act="resched" data-pid="${p.id}" data-c="${x.c}">reschedule…</button>` : '') : ''}`; } },
   ];
 }
 document.addEventListener('change', ev => {
@@ -4936,9 +4943,9 @@ function mobileChrome(route, myq) {
   // compact app header avatar (phones)
   const top = document.getElementById('top');
   if (top && !top.querySelector('.tb-av')) { const u = curUser() || {}; const ini = (u.name || '?').split(/[\s.]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-    let al = 0; try { al = alerts().filter(a => a.sev === 'critical' || a.sev === 'high').length; } catch (x) {}
+    let al = 0; try { al = ntfUnread(); } catch (x) {}
     /* phones: alerts and the assistant sit in the header instead of floating over the page */
-    top.querySelector('.crumb').insertAdjacentHTML('afterend', `${canSee('alerts') ? `<a class="tb-ic" href="#alerts" aria-label="Alerts${al ? ' (' + al + ')' : ''}">${typeof erpIc === 'function' ? erpIc('bell', 20) : '🔔'}${al ? `<span class="tbc">${al > 99 ? '99+' : al}</span>` : ''}</a>` : ''}<button type="button" class="tb-ic" data-act="chatOpen" aria-label="Ask the assistant"><span aria-hidden="true">✦</span></button><button class="tb-av" data-act="menu" aria-label="Account and menu" style="--ac:${ACCT[S.ent].c}">${e(ini)}</button>`); }
+    top.querySelector('.crumb').insertAdjacentHTML('afterend', `<a class="tb-ic" href="#" data-act="ntfOpen" aria-label="Notifications${al ? ' (' + al + ' unread)' : ''}">${typeof erpIc === 'function' ? erpIc('bell', 20) : '🔔'}${al ? `<span class="tbc">${al > 99 ? '99+' : al}</span>` : ''}</a><button type="button" class="tb-ic" data-act="chatOpen" aria-label="Ask the assistant"><span aria-hidden="true">✦</span></button><button class="tb-av" data-act="menu" aria-label="Account and menu" style="--ac:${ACCT[S.ent].c}">${e(ini)}</button>`); }
   // one-time install card on the dashboard (phones, when the browser offers install)
   if (route === 'dashboard' && !isStandalone() && (PWA_PROMPT || isIOS()) && !S.pwaHide) { const w = document.querySelector('#work .wrap'); if (w && !w.querySelector('.installcard')) w.insertAdjacentHTML('afterbegin', `<div class="installcard"><img src="${APP_ICON}" alt="" width="44" height="44"><div><b>Install Project Management</b><span class="sm">${PWA_PROMPT ? 'Add it to your home screen — opens full-screen like an app and works offline.' : 'On iPhone: tap Share, then “Add to Home Screen”.'}</span></div><div class="row">${PWA_PROMPT ? '<button class="btn pri sm" data-act="pwaInstall">Install</button>' : ''}<button class="btn sm" data-act="pwaHide">Not now</button></div></div>`); }
   document.documentElement.classList.toggle('standalone', isStandalone());
@@ -6006,7 +6013,7 @@ window.erpPost = () => {
   document.querySelectorAll('#nav .ngi a').forEach(a => { if (a.querySelector('.ic')) return; const k = (a.getAttribute('href') || '').slice(1); a.insertAdjacentHTML('afterbegin', erpIc(NAV_IC[k] || 'doc')); });
   const top = document.getElementById('top'); if (top && !top.querySelector('.gs')) { const ctx = top.querySelector('.ctx'); const al = alerts().filter(a => a.sev === 'critical' || a.sev === 'high').length;
     ctx.insertAdjacentHTML('afterbegin', `<div class="gs"><span class="gsi">${erpIc('search', 15)}</span><input type="search" id="gsq" placeholder="Search projects, POs, vendors, modules" aria-label="Search" autocomplete="off"><div class="gsr" hidden></div></div>`);
-    ctx.insertAdjacentHTML('beforeend', `<a class="tbi" href="#alerts" title="Alerts & escalations" aria-label="Alerts">${erpIc('bell', 18)}${al ? `<span class="tbc">${al}</span>` : ''}</a><button class="tbi" data-act="chatOpen" title="Help & assistant" aria-label="Help">${erpIc('help', 18)}</button>`);
+    ctx.insertAdjacentHTML('beforeend', `<a class="tbi" href="#" data-act="ntfOpen" title="Notifications" aria-label="Notifications">${erpIc('bell', 18)}${ntfUnread() ? `<span class="tbc">${ntfUnread()}</span>` : ''}</a><button class="tbi" data-act="chatOpen" title="Help & assistant" aria-label="Help">${erpIc('help', 18)}</button>`);
     const lab = ctx.querySelector('label[for=userSel]'); if (lab) lab.remove(); }
   const ph = document.querySelector('#work .ph'); if (ph && !ph.querySelector('.phi')) { const p = ph.querySelector('p'); const h = ph.querySelector('h1'); const ey = ph.querySelector('.eyebrow');
     if (ey) ey.innerHTML = `<a href="#dashboard">${erpIc('home', 13)}</a><span>/</span>${e(ey.textContent)}<span>/</span><b>${e(h ? h.textContent : '')}</b>`;
@@ -8227,6 +8234,119 @@ V.project = id => {
 /* number fields: the mouse wheel must not change a quantity that has the cursor in it — the field lets go instead and the page scrolls */
 document.addEventListener('wheel', ev => { const t = ev.target; if (t && t.tagName === 'INPUT' && t.type === 'number' && t === document.activeElement) t.blur(); }, { passive: true, capture: true });
 
+/* ================= Site Engineer access (owner's request, 5 Dec 2026) =================
+   - a Site Engineer sees only the projects assigned to him: the projects ticked for him in Settings → Users,
+     or the projects that name him as Site Engineer (project record or project team)
+   - no cash position on his dashboard
+   - project dates (project start / completion, WBS timeline planning) cannot be changed by a Site Engineer */
+function isSE() { return S.role === 'Site Engineer'; }
+const nameEq = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase() && String(a || '').trim() !== '';
+function seAssigned(u, p) { if (!u || !p) return false; const t = (S.team || {})[p.id] || {}; return (u.pids || []).includes(p.id) || nameEq(p.se, u.name) || nameEq(t.SE, u.name); }
+const _scopeOk5 = scopeOk;
+scopeOk = function (p) {
+  if (!_scopeOk5(p)) return false;
+  if (!p || !p.id || !S.users || !S.uid) return true;
+  const u = curUser(); if (!u || u.role !== 'Site Engineer' || u.scope !== 'all') return true;
+  return seAssigned(u, p);
+};
+/* dashboard card shown to a Site Engineer in place of the cash position: his DPRs of the last 7 days */
+function seDprCard() {
+  const ps = projs().filter(p => dprOk(p)); const days = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(TODAY, -k)).filter(x => dow(x) !== 0);
+  if (!projs().length) return card('Your projects', `<div class="empty">No project is assigned to you yet. Ask the administrator to tick your projects in Settings → Users, or to name you as Site Engineer on the project.</div>`);
+  const rows = ps.map(p => { const ds = days.map(x => S.dprs.find(d => d.pid === p.id && d.date === x)); const miss = ds.filter(d => !d).length; const ret = ds.filter(d => d && dprSt(d) === 'Returned').length; const pend = ds.filter(d => d && dprSt(d) === 'Pending').length;
+    return `<div class="spread"><div><b>${e(p.short)}</b><div class="sm muted">${days.length - miss} of ${days.length} working days reported${pend ? ' · ' + pend + ' awaiting approval' : ''}</div></div>${ret ? pill(ret + ' returned', 'bad') : miss ? pill(miss + ' missing', 'warn') : pill('Up to date', 'good')}</div>`; }).join('');
+  return card('Your DPRs – last 7 days', `<div class="stack">${rows || '<div class="empty">None of your projects is in execution yet.</div>'}</div>`, `<button class="btn sm pri" data-act="newDpr">+ DPR</button>`);
+}
+/* project dates: blocked for a Site Engineer (buttons are hidden too) */
+Object.assign(ACT15, Object.fromEntries(['tlDates', 'tlReplan', 'tlEdit'].map(k => [k, d => { if (isSE()) { toast('Project dates are planned by the Project Manager. A Site Engineer cannot change them — ask for a reschedule if a date must move.'); return; } ACT9[k](d); }])));
+
+/* ================= Notifications (owner's request, 5 Dec 2026) =================
+   The bell in the top bar opens the notifications: approvals waiting for you, and the decision on every request you sent
+   (approved or returned). Each one can be acted on from the notification itself — approve / return, view the DPR or its PDF,
+   correct and resubmit a returned DPR, or open the record. Read marks stay on this device (S.ntfReadSel). */
+const myName = () => PEOPLE[S.role] || (curUser() || {}).name || '';
+const fromMe = a => { const n = myName(); const f = String(a.from || ''); return !!n && (f === n || f.startsWith(n + ' (') || a.fromUid === S.uid); };
+function apHref(a) {
+  const k = a.kind || '';
+  if (ENQ_AP_KINDS.includes(k) && k !== 'rabill' && k !== 'baseline') { const q = S.enquiries.find(x => x.id === a.ref || x.quote === a.ref || (a.ref && String(a.ref).includes(x.id))); if (q) return '#enq-' + enqKey(q); return '#precon'; }
+  if (k === 'rabill' || k === 'cbill' || k === 'qv' || k === 'baseline') return '#billing';
+  if (k === 'indent' || k === 'cs' || k === 'vendor' || k === 'po' || k === 'grn') return '#procurement';
+  if (k === 'resched' || k === 'rebase') return '#wbs';
+  if (k === 'cr') return '#changes';
+  if (k === 'pour' || k === 'ncr') return '#quality';
+  if (k === 'task') return '#tasks';
+  if (k.startsWith('crm')) return '#sales';
+  if (k === 'dpr') return '#diary';
+  return a.pid ? '#project-' + String(a.pid).toLowerCase() : '#approvals';
+}
+function ntfList() {
+  const ok = a => entOk(a.pid ? P(a.pid) : null); const lim = addDays(TODAY, -30); const out = [];
+  S.approvals.filter(a => a.status === 'Pending' && approvalRole(a) === S.role && ok(a)).forEach(a => out.push({ key: a.id + '|P', a, at: apAt(a), mine: 0 }));
+  S.approvals.filter(a => (a.status === 'Approved' || a.status === 'Returned') && fromMe(a) && ok(a) && String(a.decAt || '').slice(0, 10) >= lim).forEach(a => out.push({ key: a.id + '|' + a.status[0], a, at: a.decAt, mine: 1 }));
+  NTF_HOOKS.forEach(h => { try { h(out); } catch (x) { console.error(x); } });
+  return out.sort((x, y) => String(y.at || '') < String(x.at || '') ? -1 : 1);
+}
+const NTF_HOOKS = [];
+const ntfRead = () => S.ntfReadSel || {};
+const ntfUnread = () => { const r = ntfRead(); return ntfList().filter(n => !r[n.key]).length; };
+function ntfMark(keys) { S.ntfReadSel = Object.assign({}, ntfRead()); keys.forEach(k => { S.ntfReadSel[k] = 1; }); const ks = Object.keys(S.ntfReadSel); if (ks.length > 600) ks.slice(0, ks.length - 600).forEach(k => delete S.ntfReadSel[k]); save(); }
+/* buttons for one approval — used in notifications and on the Approvals page */
+function apActs(a, where) {
+  const b = []; const isD = a.kind === 'dpr' && S.dprs.some(x => x.id === a.ref);
+  if (isD) b.push(`<button type="button" class="btn sm" data-act="ntfDpr" data-id="${e(a.ref)}">View DPR</button><button type="button" class="btn sm" data-act="dprPdf" data-id="${e(a.ref)}">⬇ PDF</button>`);
+  else if (a.ntfAct) b.push(a.ntfAct);
+  else b.push(`<button type="button" class="btn sm" data-act="ntfGo" data-id="${e(a.id)}">Open</button>`);
+  if (where === 'ntf' && a.status === 'Pending' && approvalRole(a) === S.role) b.push(`<button type="button" class="btn sm good" data-act="ntfAp" data-id="${e(a.id)}">Approve</button><button type="button" class="btn sm bad" data-act="ntfRj" data-id="${e(a.id)}">Return</button>`);
+  if (where === 'ntf' && a.status === 'Returned' && isD && fromMe(a)) { const d = S.dprs.find(x => x.id === a.ref); if (d && dprSt(d) === 'Returned') b.push(`<button type="button" class="btn sm pri" data-act="dprEdit" data-id="${e(d.id)}">Correct & resubmit</button>`); }
+  return `<div class="row ntfacts" style="gap:6px;flex-wrap:wrap;margin-top:6px">${b.join('')}</div>`;
+}
+function ntfRow(n, rd) {
+  const a = n.a; const st = a.status === 'Pending' ? pill('Waiting for you', 'warn') : a.status === 'Approved' ? pill('Approved', 'good') : pill('Returned', 'bad');
+  const sub = a.status === 'Pending' ? `from ${e(a.from || '—')} · ${fdt(apAt(a))}${a.amt ? ' · ' + inr(a.amt) : ''}` : `${a.status === 'Approved' ? 'Approved' : 'Returned'} by ${e(a.by || approvalRole(a))} · ${fdt(a.decAt)}${a.remark ? ' — “' + e(a.remark) + '”' : ''}`;
+  return `<div class="ntf${rd[n.key] ? '' : ' unread'}" data-key="${e(n.key)}"><div class="spread" style="align-items:flex-start;gap:8px"><div><b>${e(a.t)}</b><div class="sm muted">${a.pid ? e(pname(a.pid)) + ' · ' : ''}${sub}</div></div>${st}</div>${apActs(a, 'ntf')}</div>`;
+}
+function ntfDrawer() {
+  const L = ntfList(); const rd = ntfRead(); const al = alerts().filter(x => x.sev === 'critical' || x.sev === 'high').length;
+  const pend = L.filter(n => !n.mine), mine = L.filter(n => n.mine);
+  drawer('Notifications', `<div class="stack">
+    <div class="spread sm"><span>${L.length ? `${L.filter(n => !rd[n.key]).length} unread` : ''}</span><span class="row" style="gap:6px">${L.some(n => !rd[n.key]) ? '<button type="button" class="btn sm" data-act="ntfAll">Mark all read</button>' : ''}<a class="btn sm" href="#alerts" data-act="close">Alerts & escalations${al ? ' (' + al + ')' : ''}</a></span></div>
+    <div class="code">WAITING FOR YOUR APPROVAL (${pend.length})</div>${pend.map(n => ntfRow(n, rd)).join('') || '<div class="empty">Nothing waiting for you.</div>'}
+    <div class="code">DECISIONS ON YOUR REQUESTS — LAST 30 DAYS (${mine.length})</div>${mine.map(n => ntfRow(n, rd)).join('') || '<div class="empty">No decisions yet.</div>'}
+  </div>`);
+}
+function ntfBadge() { const t = document.getElementById('top'); if (!t) return; const n = ntfUnread(); t.querySelectorAll('[data-act="ntfOpen"]').forEach(b => { let c = b.querySelector('.tbc'); if (!n) { if (c) c.remove(); return; } if (!c) { c = document.createElement('span'); c.className = 'tbc'; b.appendChild(c); } c.textContent = n > 99 ? '99+' : n; b.setAttribute('aria-label', 'Notifications (' + n + ' unread)'); }); }
+const ntfAp = (id, ok) => { const a = S.approvals.find(x => x.id === id); if (!a || a.status !== 'Pending') { toast('Already decided'); ntfDrawer(); return; } ntfMark([a.id + '|P']); closeOv();
+  if (a.kind === 'dpr') { const x = S.dprs.find(y => y.id === a.ref); if (x) { dprDecideForm(x, ok); return; } }
+  ACT[ok ? 'approve' : 'reject']({ id }); };
+Object.assign(ACT15, {
+  ntfOpen: () => ntfDrawer(),
+  ntfAll: () => { ntfMark(ntfList().map(n => n.key)); ntfDrawer(); ntfBadge(); },
+  ntfAp: d => ntfAp(d.id, true), ntfRj: d => ntfAp(d.id, false),
+  ntfDpr: d => { const x = S.dprs.find(y => y.id === d.id); if (!x) return; S.approvals.filter(a => a.kind === 'dpr' && a.ref === x.id).forEach(a => ntfMark([a.id + '|P', a.id + '|' + (a.status || 'P')[0]])); drawer('DPR · ' + e(pname(x.pid)) + ' · ' + fd(x.date), dprBar(x) + dprSheet(x)); },
+  ntfGo: d => { const a = S.approvals.find(x => x.id === d.id); if (!a) return; ntfMark([a.id + '|P', a.id + '|' + a.status[0]]); closeOv(); if (a.pid && P(a.pid)) S.pf = a.pid; location.hash = apHref(a); },
+});
+/* clicking anywhere on a notification marks it read */
+document.addEventListener('click', ev => { const r = ev.target.closest && ev.target.closest('.ntf[data-key]'); if (r && r.classList.contains('unread')) { r.classList.remove('unread'); ntfMark([r.dataset.key]); ntfBadge(); } }, true);
+
+/* ================= Back button on every page (owner's request, 5 Dec 2026) =================
+   "‹ Back" in the page header returns to the previous screen: the previous page, or the previous tab / section
+   on the same page. Pop-ups have their own "‹" in the title bar (shell.js, OV_STACK). */
+const NAV_BACK = [];
+const navTabKeys = () => Object.keys(S).filter(k => /(Tab2?|Sec)$/.test(k) && k !== 'pf');
+const navSnap = () => ({ h: location.hash || '#dashboard', t: JSON.stringify(Object.fromEntries(navTabKeys().map(k => [k, S[k]]))) });
+let navLast = null, navGoingBack = false;
+function navNote() { const s = navSnap(); if (navLast && !navGoingBack && (s.h !== navLast.h || s.t !== navLast.t)) { NAV_BACK.push(navLast); if (NAV_BACK.length > 60) NAV_BACK.shift(); } navLast = s; navGoingBack = false; }
+window.addEventListener('hashchange', () => setTimeout(navNote, 0));
+document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('[data-act]')) setTimeout(() => { if (navLast && (location.hash || '#dashboard') === navLast.h) navNote(); }, 0); });
+function pgBackBtn() { if (!navLast) navLast = navSnap(); const home = (location.hash || '#dashboard') === '#dashboard'; if (!NAV_BACK.length && home) return ''; return `<button type="button" class="pgback" data-act="pgBack" title="Back to the previous screen" aria-label="Back to the previous screen">‹ Back</button>`; }
+ACT15.pgBack = () => {
+  const t = NAV_BACK.pop(); navGoingBack = true;
+  if (!t) { location.hash = '#dashboard'; return; }
+  const tabs = JSON.parse(t.t || '{}'); navTabKeys().forEach(k => { if (!(k in tabs)) delete S[k]; }); Object.assign(S, tabs); save();
+  navLast = t;
+  if ((location.hash || '#dashboard') !== t.h) location.hash = t.h; else { navGoingBack = false; render(); }
+};
+
 const PMM = (() => {
 
 /* Record-level merge shared by the server and the app (the app embeds the same code).
@@ -8786,10 +8906,15 @@ function toast(m) { document.querySelectorAll('.toast').forEach(x => x.remove())
 function log(what, pid, type) { S.audit.unshift({ t: TODAY + ' ' + nowHM(), who: PEOPLE[S.role] + ' (' + S.role + ')', what, pid: pid || null, type: type || 'Update' }); }
 
 /* ---------- overlays ---------- */
-function closeOv() { document.querySelectorAll('.scrim').forEach(x => x.remove()); }
-function drawer(title, body) { closeOv(); const s = document.createElement('div'); s.className = 'scrim'; s.innerHTML = `<aside class="drawer" role="dialog" aria-label="${e(title)}"><header><h3>${title}</h3><button class="x" data-act="close" aria-label="Close">×</button></header><div class="bd">${body}</div></aside>`; s.addEventListener('click', ev => { if (ev.target === s) closeOv(); }); document.body.appendChild(s); }
+/* pop-ups stack: opening a window from inside another keeps the first one, and "‹ Back" returns to it (owner's request, 5 Dec 2026) */
+const OV_STACK = [];
+function closeOv() { document.querySelectorAll('.scrim').forEach(x => x.remove()); OV_STACK.length = 0; }
+function ovPush(title) { const cur = document.querySelector('.scrim'); if (!cur) return; const t = cur.querySelector('[role=dialog]'); if (t && t.getAttribute('aria-label') === title) { cur.remove(); return; } OV_STACK.push({ el: cur, sub: typeof formSubmit === 'undefined' ? null : formSubmit }); cur.remove(); }
+const ovBackBtn = () => OV_STACK.length ? '<button type="button" class="x ovback" data-act="ovBack" aria-label="Back to the previous window" title="Back">‹</button>' : '';
+function ovBack() { const prev = OV_STACK.pop(); document.querySelectorAll('.scrim').forEach(x => x.remove()); if (!prev) return; document.body.appendChild(prev.el); if (prev.el.querySelector('form#mform')) formSubmit = prev.sub; }
+function drawer(title, body) { ovPush(title); const s = document.createElement('div'); s.className = 'scrim'; s.innerHTML = `<aside class="drawer" role="dialog" aria-label="${e(title)}"><header>${ovBackBtn()}<h3>${title}</h3><button class="x" data-act="close" aria-label="Close">×</button></header><div class="bd">${body}</div></aside>`; s.addEventListener('click', ev => { if (ev.target === s) closeOv(); }); document.body.appendChild(s); }
 let formSubmit = null;
-function modal(title, body, onSubmit, okLabel = 'Submit') { closeOv(); const s = document.createElement('div'); s.className = 'scrim center'; s.innerHTML = `<form class="modal" role="dialog" aria-label="${e(title)}" id="mform"><header><h3>${title}</h3><button type="button" class="x" data-act="close" aria-label="Close">×</button></header><div class="bd">${body}</div><footer><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn pri">${okLabel}</button></footer></form>`; document.body.appendChild(s); formSubmit = onSubmit; s.querySelector('form').addEventListener('submit', ev => { ev.preventDefault(); if (ev.submitter && !ev.submitter.closest('footer')) return; /* a button inside the form body (add line, upload…) must not submit and close it */ const fd_ = Object.fromEntries(new FormData(ev.target).entries()); if (formSubmit(fd_, ev.target) !== false) { closeOv(); rerender(); } }); }
+function modal(title, body, onSubmit, okLabel = 'Submit') { ovPush(title); const s = document.createElement('div'); s.className = 'scrim center'; s.innerHTML = `<form class="modal" role="dialog" aria-label="${e(title)}" id="mform"><header>${ovBackBtn()}<h3>${title}</h3><button type="button" class="x" data-act="close" aria-label="Close">×</button></header><div class="bd">${body}</div><footer><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn pri">${okLabel}</button></footer></form>`; document.body.appendChild(s); formSubmit = onSubmit; s.querySelector('form').addEventListener('submit', ev => { ev.preventDefault(); if (ev.submitter && !ev.submitter.closest('footer')) return; /* a button inside the form body (add line, upload…) must not submit and close it */ const fd_ = Object.fromEntries(new FormData(ev.target).entries()); if (formSubmit(fd_, ev.target) !== false) { closeOv(); rerender(); } }); }
 function fields(list) { return `<div class="form">${list.map(f => `<div class="f ${f.w ? 'w' : ''}"><label for="f-${f.k}">${f.l}</label>${f.type === 'select' ? `<select id="f-${f.k}" name="${f.k}">${f.o.map(o => Array.isArray(o) ? `<option value="${e(o[0])}" ${o[0] === f.v ? 'selected' : ''}>${e(o[1])}</option>` : `<option ${o === f.v ? 'selected' : ''}>${e(o)}</option>`).join('')}</select>` : f.type === 'textarea' ? `<textarea id="f-${f.k}" name="${f.k}" ${f.req ? 'required' : ''}>${e(f.v || '')}</textarea>` : `<input id="f-${f.k}" name="${f.k}" type="${f.type || 'text'}" value="${e(f.v ?? '')}" ${f.req ? 'required' : ''} ${f.type === 'number' ? 'step="any"' : ''}${/^(phone|mobile|tel)$/.test(f.k) ? ' inputmode="tel" autocomplete="tel"' : /^email$/.test(f.k) ? ' inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false"' : ''}>`}${f.h ? `<span class="hint" id="h-${f.k}">${f.h}</span>` : ''}</div>`).join('')}</div>`; }
 const dprOk = p => p && p.stage >= 4 && p.stage <= 8;
 const execP = () => projs().filter(dprOk).map(p => [p.id, p.code + ' · ' + p.short]);
@@ -8892,7 +9017,7 @@ function landing() {
 const ACT = window.ACT = {
   pickAcct: d => { S.ent = d.v; S.pf = 'ALL'; save(); location.hash = '#dashboard'; render(); },
   switchAcct: () => { S.ent = null; save(); render(); },
-  close: () => closeOv(), menu: () => document.getElementById('app').classList.toggle('navopen'),
+  close: () => closeOv(), ovBack: () => ovBack(), menu: () => document.getElementById('app').classList.toggle('navopen'),
   /* demo copy only (Claude artifact / file on a computer): on the company server this would overwrite everyone's shared data */
   reset: () => { if (!demoCopy()) { toast('Not available here: the company data on the server cannot be reset.'); return; }
     modal('Reset demo data', `<p>This replaces <b>all</b> data in this browser with the original demo data. Anything entered in this browser is lost.</p><p class="sm muted">To keep it, first use Settings → Export all data (JSON).</p>`, () => { S = seed(); save(); toast('Demo data reset'); location.hash = '#dashboard'; }, 'Reset'); },
