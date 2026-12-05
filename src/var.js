@@ -7,6 +7,9 @@ function voInit() { b3Init(); if (!Array.isArray(S.qvars)) S.qvars = [];
   Object.values(S.contracts).forEach(c => c.items.forEach(it => { if (it.r0 == null) it.r0 = it.rate; if (it.q0 == null) it.q0 = it.qty;
   })); }
 /* quoted quantity: the contract quantity at quotation; extra (VO) items were not quoted. it.q0 also converts WBS progress to contract units, so it is never changed */
+/* who raises a quantity variation and records the client's decision on it (it revises the contract BOQ): PM – Commercial, Billing Engineer, MD.
+   In the demo copy (no sign-in) another role is switched to PM – Commercial, as before. */
+const voClientOk = () => ['PM – Commercial', 'Billing Engineer', 'MD'].includes(S.role) || !roleLocked();
 const qtdQ = it => it.vo ? 0 : it.q0;
 const VO_OPEN = ['With manager', 'With client'];
 const voOpenFor = (pid, no) => (S.qvars || []).find(v => v.pid === pid && v.no === no && VO_OPEN.includes(v.status));
@@ -60,7 +63,7 @@ function voTab() {
       { t: 'Manager', f: v => v.mgr ? `<span class="sm">${v.mgr.ok ? '✓' : '↩'} ${e(v.mgr.by)}<br>${fdt(v.mgr.at)}${v.mgr.rem ? '<br>“' + e(v.mgr.rem) + '”' : ''}</span>` : `<span class="sm muted">${e(voRole(v))}</span>` },
       { t: 'Client', f: v => v.cli ? `<span class="sm">${v.cli.ok ? '✓' : '✗'} ${e(v.cli.who)}<br>${e(v.cli.ref)} · ${fds(v.cli.on)}</span>` : '<span class="sm muted">—</span>' },
       { t: 'Status', f: v => pill(v.status, v.status === 'Approved' ? 'good' : /Returned|Rejected/.test(v.status) ? 'bad' : 'warn') },
-      { t: '', f: v => { const ap = S.approvals.find(a => a.kind === 'qv' && a.ref === v.id && a.status === 'Pending'); return ap ? `<div class="row" style="gap:4px;flex-wrap:nowrap">${apButtons(ap, true)}</div>` : v.status === 'With client' ? `<button type="button" class="btn sm pri" data-act="voClient" data-id="${e(v.id)}">Record client decision</button>` : ''; } },
+      { t: '', f: v => { const ap = S.approvals.find(a => a.kind === 'qv' && a.ref === v.id && a.status === 'Pending'); return ap ? `<div class="row" style="gap:4px;flex-wrap:nowrap">${apButtons(ap, true)}</div>` : v.status === 'With client' && voClientOk() ? `<button type="button" class="btn sm pri" data-act="voClient" data-id="${e(v.id)}">Record client decision</button>` : ''; } },
     ], T.vos.slice().reverse(), { empty: 'No quantity variation raised yet.' }), '', true) +
     (T.scope.length ? card('Scope variation orders from change requests (D-37)', table([{ t: 'VO', f: v => `<b class="code">${e(v.id)}</b><div class="sm muted">${e(v.cr || '')}</div>` }, { t: 'Description', f: v => e(v.d) }, { t: 'Value', num: 1, f: v => inr(v.val) }, { t: 'Approved value', num: 1, f: v => v.valAppr ? inr(v.valAppr) : '—' }, { t: 'Status', f: v => pill(v.status, /Approved/.test(v.status) ? 'good' : 'warn') }], T.scope), `<span class="sm muted">Approved ${inr(T.scopeAppr)} · pending ${inr(T.scopePend)}. These come from the change register (Changes page) and are added to the contract as new items when billed.</span>`, true) : '');
 }
@@ -95,6 +98,7 @@ async function voXls(pid) {
 }
 Object.assign(ACT15, {
   voNew: d => {
+    if (!voClientOk()) { toast('Quantity variations are raised by the Billing Engineer, PM – Commercial or the MD'); return; }
     voInit(); const c = S.contracts[d.pid]; const R = voRows(d.pid); const r0 = d.no ? R.find(r => r.it.no === d.no) : R.find(r => r.need) || null; const it0 = r0 ? r0.it : null;
     if (it0 && voOpenFor(d.pid, it0.no)) { toast('A variation for this item is already with the manager / client'); return; }
     const dp = it0 && it0.unit === 'MT' ? 3 : 2; const sug = r0 && r0.need ? +r0.ex.toFixed(dp) : it0 ? it0.qty : '';
@@ -113,13 +117,14 @@ Object.assign(ACT15, {
         const amt = qTo * rTo - (it ? it.qty * it.rate : 0); const role = voMgrRole(amt); const n = (S.qvars || []).filter(v => v.pid === d.pid).length + 1;
         const v = { id: `QV/${P(d.pid).code.replace('-', '')}/${String(n).padStart(2, '0')}`, pid: d.pid, no: it ? it.no : '', desc: it ? it.desc : f.desc, unit: it ? it.unit : f.unit, wbs: it ? it.wbs : f.wbs, qFrom: it ? it.qty : 0, qTo, rFrom: it ? it.rate : 0, rTo, amt, reason: f.reason, ref: f.ref || '', role, status: 'With manager', at: TODAY + ' ' + nowHM(), by: PEOPLE[S.role] + ' (' + S.role + ')' };
         S.qvars.push(v);
-        const id = 'AP-' + (1100 + S.approvals.length); S.approvals.unshift({ id, kind: 'qv', ref: v.id, pid: d.pid, t: `Variation ${v.id} – ${it ? 'item ' + it.no + ' ' + it.desc.slice(0, 30) : 'new item ' + f.desc.slice(0, 30)}: ${fq(v.qFrom, v.unit)} → ${fq(qTo, v.unit)} ${v.unit} (${sgn(amt, inr)})`, amt: Math.abs(amt), role, rule: `Variation: Project Planning Head approves up to ${inr(S.doa.variationMD)}, MD above; then the client approves before the contract BOQ changes`, from: v.by, on: TODAY, at: v.at, due: addWorkDays(TODAY, 2), status: 'Pending' });
+        const id = nextApId(); S.approvals.unshift({ id, kind: 'qv', ref: v.id, pid: d.pid, t: `Variation ${v.id} – ${it ? 'item ' + it.no + ' ' + it.desc.slice(0, 30) : 'new item ' + f.desc.slice(0, 30)}: ${fq(v.qFrom, v.unit)} → ${fq(qTo, v.unit)} ${v.unit} (${sgn(amt, inr)})`, amt: Math.abs(amt), role, rule: `Variation: Project Planning Head approves up to ${inr(S.doa.variationMD)}, MD above; then the client approves before the contract BOQ changes`, from: v.by, on: TODAY, at: v.at, due: addWorkDays(TODAY, 2), status: 'Pending' });
         log(`${v.id} raised: ${v.desc.slice(0, 40)} ${fq(v.qFrom, v.unit)} → ${fq(qTo, v.unit)} ${v.unit} (${sgn(amt, inr)}) → ${role}`, d.pid, 'Billing'); toast(`${v.id} sent to ${role} for approval (${id})`);
         S.billTab = 'vos'; S.billP = d.pid;
       }, 'Send to manager');
   },
   voClient: d => {
     const v = S.qvars.find(x => x.id === d.id); if (!v || v.status !== 'With client') return;
+    if (!voClientOk()) { toast('Only PM – Commercial, the Billing Engineer or the MD record the client\'s decision'); return; }
     modal(`Client decision · ${e(v.id)}`, rule(`${e(v.desc)} — ${fq(v.qFrom, v.unit)} → <b>${fq(v.qTo, v.unit)} ${e(v.unit)}</b> @ ${inrFull(v.rTo)} (${sgn(v.amt, inr)}). Approved by ${e(v.mgr.by)}. Record what the client approved; on approval the contract BOQ is revised.`) + fields([
       { k: 'dec', l: 'Client decision', type: 'select', o: [['ok', 'Approved'], ['no', 'Rejected']] }, { k: 'qty', l: 'Quantity approved by the client', type: 'number', v: v.qTo },
       { k: 'who', l: 'Approved by (client / PMC officer)', req: 1 }, { k: 'ref', l: 'Letter / email / MoM reference', req: 1 }, { k: 'on', l: 'Date', type: 'date', v: TODAY }, { k: 'rem', l: 'Remarks', type: 'textarea', w: 1 }]),
