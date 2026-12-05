@@ -19,7 +19,10 @@ const { chromium } = require('playwright'); const path = require('path');
   /* key flow: won quotation → Create project with this WBS → edit → delete → restore */
   const fails = [];
   await pg.evaluate(() => { S.ent = 'EPC'; S.role = 'MD'; const q = S.enquiries.find(x => x.won && !x.pid); S.enqTab = { [enqKey(q)]: 'contract' }; save(); location.hash = '#enq-' + enqKey(q); }); await pg.waitForTimeout(400);
-  await pg.click('button[data-act=createProj]'); await pg.waitForTimeout(400);
+  await pg.click('button[data-act=createProj]'); await pg.waitForTimeout(300);
+  if (await pg.evaluate(() => S.enquiries.some(x => x.won && x.pid))) fails.push('Create project worked without a project name');
+  await pg.fill('#cp-name', 'Smoke Test Plant'); await pg.click('button[data-act=createProj]'); await pg.waitForTimeout(400);
+  if (await pg.evaluate(() => { const q = S.enquiries.find(x => x.won && x.pid); return !q || P(q.pid).short !== 'Smoke Test Plant'; })) fails.push('Project name from Create project was not used');
   const pid = await pg.evaluate(() => (S.enquiries.find(x => x.won) || {}).pid);
   if (!pid) fails.push('Create project with this WBS did not create a project');
   else {

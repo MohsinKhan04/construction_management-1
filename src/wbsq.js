@@ -103,7 +103,7 @@ function createProjCard(q) {
   const ai = WBSQ_AI['E' + k] || {}; const prop = f.prop; const good = fit.m / (fit.n || 1) >= 0.7;
   return card('Create the project from the finalised quotation', `<div class="stack">
     ${rule(`Quotation <b>${e(q.quote || '')}</b> · ${items.length} BOQ items · <b>${inr(val)}</b> after ${q.disc || 0}% discount. The project WBS is built from these quantities, rates and amounts, in the structure of the chosen WBS template; every BOQ item becomes its own WBS element, so DPR progress bills exactly against the quotation.`)}
-    <div class="form"><div class="f"><label for="cp-tpl">WBS template (structure)</label><select id="cp-tpl" data-cpf="${k}|tid">${S.wbsT.map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${e(x.name)}</option>`).join('')}</select></div>
+    <div class="form"><div class="f w"><label for="cp-name">Project name</label><input id="cp-name" value="${e(f.name ?? q.pname ?? '')}" data-cpf="${k}|name" placeholder="Name of the project or site, e.g. Sai Hospital – New Wing" maxlength="120"><span class="hint">Shown in every project list (DPR, site diary, reports) — the work description stays as the scope.</span></div><div class="f"><label for="cp-tpl">WBS template (structure)</label><select id="cp-tpl" data-cpf="${k}|tid">${S.wbsT.map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${e(x.name)}</option>`).join('')}</select></div>
       <div class="f"><label for="cp-method">How to build the WBS</label><select id="cp-method" data-cpf="${k}|method"><option value="quote" ${f.method === 'quote' ? 'selected' : ''}>From the quotation, in the template structure (recommended)</option><option value="template" ${f.method === 'template' ? 'selected' : ''}>Template as-is, scaled by size; BOQ auto-linked</option></select></div>
       <div class="f"><label for="cp-size">Project size (sq ft)</label><input id="cp-size" type="number" value="${f.size}" data-cpf="${k}|size"></div>
       <div class="f"><label for="cp-start">Planned start</label><input id="cp-start" type="date" value="${f.start}" data-cpf="${k}|start"></div>
@@ -144,7 +144,9 @@ const ACT8 = {
   createProj: d => {
     const q = enqByKey(d.k); const { f } = cpState(q);
     if (!canMake('Project Planning Head')) { S.role = 'Project Planning Head'; toast('Acting as Project Planning Head'); }
+    const nmEl = document.getElementById('cp-name'); const nm = String((nmEl ? nmEl.value : f.name) || '').trim(); if (!nm) { toast('Enter the project name first'); if (nmEl) nmEl.focus(); return; }
     const qi = quoteItems(q); ACT4.createProj(d); const pid = q.pid; if (!pid) return;
+    P(pid).name = nm; P(pid).short = nm.slice(0, 40); q.pname = nm;
     const ct = S.contracts[pid]; if (ct) { ct.items.forEach((it, n) => { if (qi[n]) it.no = qi[n].no; }); ct.value = Math.round(ct.items.reduce((s, i) => s + i.qty * i.rate, 0)); P(pid).value = ct.value; }
     if (f.method !== 'quote' && f.tprop) { const w = S.wbs[pid]; w.els.forEach(x => { const y = f.tprop.els.find(z => z.c === x.c); if (y && y.ts) Object.assign(x, { ts: y.ts, tf: y.tf, rs: y.ts, rf: y.tf, ds: y.ds, dd: y.dd, pred: y.pred, man: y.man, basis: y.basis, revs: [] }); }); w.planOn = TODAY + ' ' + nowHM(); }
     if (f.method === 'quote') { applyQuoteWbs(pid, f.prop, 'Created from ' + q.id); elog(q, `Project WBS built from the quotation (${f.prop.how}): ${f.prop.els.filter(x => x.boq).length} BOQ items as WBS elements, ${inr(f.prop.total)}`); toast(P(pid).code + ' created — WBS carries the quoted quantities, rates and amounts'); }
