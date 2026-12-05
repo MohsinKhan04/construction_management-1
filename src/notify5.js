@@ -11,7 +11,7 @@ function apHref(a) {
   if (k === 'indent' || k === 'cs' || k === 'vendor' || k === 'po' || k === 'grn' || k === 'npo' || k === 'mis') { S.procTab = k === 'mis' ? 'issue' : k === 'npo' ? 'grn' : S.procTab; return '#procurement'; }
   if (k === 'resched' || k === 'rebase') return '#wbs';
   if (k === 'cr') return '#changes';
-  if (k === 'pour' || k === 'ncr') return '#quality';
+  if (k === 'pour' || k === 'ncr' || k === 'ncrc') return '#quality';
   if (k === 'task') return '#tasks';
   if (k.startsWith('crm')) return '#sales';
   if (k === 'dpr') return '#diary';
