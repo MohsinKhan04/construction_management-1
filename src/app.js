@@ -171,9 +171,9 @@ V.approvals = () => {
     card('Audit trail', table([{ t: 'When', k: 't' }, { t: 'Who', k: 'who' }, { t: 'Action', k: 'what' }], S.audit.filter(x => entOk(x.pid ? P(x.pid) : null)).slice(0, 12)), '', true);
 };
 
-V.projects = () => head('Projects', 'Every project from enquiry to handover. Click a project for its lifecycle, baseline schedule and S-curve.', (S.ent === 'EPC' ? `<button class="btn" data-act="newEnq">+ New enquiry</button>` : '')) +
+V.projects = () => head('Projects', 'Every project from enquiry to handover. Click a project for its lifecycle, baseline schedule and S-curve.', (S.ent === 'EPC' && canSee('precon') ? `<button class="btn" data-act="newEnq">+ New enquiry</button>` : '')) +
   `<div class="grid g3">${projs().map(p => { const r = rag(p); return `<a class="card" href="#project-${p.id.toLowerCase()}" style="text-decoration:none;color:inherit;display:block"><div class="bd stack"><div class="spread"><span class="code">${p.code} · ${p.ent === 'EPC' ? 'Matri Globe EPC' : 'Vardan In-house'}</span>${pill(p.stage === 9 ? 'DLP' : ragTxt[r], p.stage === 9 ? 'info' : ragTone[r])}</div><div><div style="font:700 17px var(--f-display)">${e(p.name)}</div><div class="sm muted">${e(p.client)} · ${e(p.loc)}</div></div><div class="minilife">${STAGES.map((s, i) => `<i class="${i < p.stage ? 'd' : i === p.stage ? 'c' : ''}"></i>`).join('')}</div><div class="sm"><b>${e(p.ent === 'INH' ? STAGES[p.stage].inh : STAGES[p.stage].t)}</b> · stage ${p.stage + 1} of 10</div><div class="spread sm"><span>Value <b>${inr(p.value + p.vars)}</b></span><span>Progress <b>${p.act}%</b> / ${p.plan}%</span><span>Handover <b>${fds(p.fend)}</b></span></div></div></a>`; }).join('')}</div>` +
-  (S.ent === 'EPC' ? card('Enquiry & quotation pipeline (D-01)', enqTable(), `<a class="btn sm" href="#precon">Pre-construction</a>`, true) : '');
+  (S.ent === 'EPC' && canSee('precon') ? card('Enquiry & quotation pipeline (D-01)', enqTable(), `<a class="btn sm" href="#precon">Pre-construction</a>`, true) : '');
 
 V.project = id => {
   const p = P(id.toUpperCase()); if (!p) return '<div class="empty">Project not found.</div>';
