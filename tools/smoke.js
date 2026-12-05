@@ -1,5 +1,6 @@
 /* Browser smoke test: opens the built index.html with fresh demo data, signs in as the MD (user U1),
    visits every module and every billing tab, and fails if any page throws a JavaScript error.
+   It also presses the buttons of one key flow: create a project from the won quotation, edit it, delete it and restore it.
    Needs Playwright once:  npm i --no-save playwright && npx playwright install chromium
    Run after building:     cd src && python3 build.py && cd .. && node tools/smoke.js */
 const { chromium } = require('playwright'); const path = require('path');
@@ -15,6 +16,25 @@ const { chromium } = require('playwright'); const path = require('path');
     for (const t of ['ra', 'baseline', 'subs', 'reports', 'vos']) { await pg.evaluate(t => { S.billTab = t; location.hash = '#billing'; rerender(); }, t); await pg.waitForTimeout(250); }
     console.log(ent, routes.length, 'modules visited');
   }
+  /* key flow: won quotation → Create project with this WBS → edit → delete → restore */
+  const fails = [];
+  await pg.evaluate(() => { S.ent = 'EPC'; S.role = 'MD'; const q = S.enquiries.find(x => x.won && !x.pid); S.enqTab = { [enqKey(q)]: 'contract' }; save(); location.hash = '#enq-' + enqKey(q); }); await pg.waitForTimeout(400);
+  await pg.click('button[data-act=createProj]'); await pg.waitForTimeout(400);
+  const pid = await pg.evaluate(() => (S.enquiries.find(x => x.won) || {}).pid);
+  if (!pid) fails.push('Create project with this WBS did not create a project');
+  else {
+    await pg.evaluate(pid => { location.hash = '#project-' + pid.toLowerCase(); }, pid); await pg.waitForTimeout(400);
+    await pg.click('main .acts [data-act=projEdit]'); await pg.fill('#f-short', 'Smoke test edit'); await pg.click('#mform footer .btn.pri'); await pg.waitForTimeout(200);
+    if (await pg.evaluate(pid => P(pid).short, pid) !== 'Smoke test edit') fails.push('Edit project did not save');
+    const code = await pg.evaluate(pid => P(pid).code, pid);
+    await pg.click('main .acts [data-act=projDel]'); await pg.fill('#f-code', code); await pg.fill('#f-why', 'smoke test'); await pg.click('#mform footer .btn.pri'); await pg.waitForTimeout(300);
+    if (await pg.evaluate(pid => !!P(pid), pid)) fails.push('Delete project did not delete');
+    await pg.evaluate(() => { location.hash = '#projects'; }); await pg.waitForTimeout(300);
+    await pg.click('[data-act=projRestore]'); await pg.click('#mform footer .btn.pri'); await pg.waitForTimeout(300);
+    if (!(await pg.evaluate(pid => !!P(pid), pid))) fails.push('Restore project did not restore');
+  }
+  console.log('Flow create → edit → delete → restore project:', fails.length ? 'FAILED' : 'ok');
+  errs.push(...fails);
   await b.close();
   if (errs.length) { console.error('JavaScript errors:\n' + errs.join('\n')); process.exit(1); }
   console.log('No JavaScript errors');

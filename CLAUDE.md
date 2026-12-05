@@ -33,7 +33,7 @@ It is built and sold by Infinity Management Consultants (IMC), Nagpur.
 
 ```bash
 cd src && python3 build.py && cd ..        # rebuild index.html after ANY change in src/
-node tools/smoke.js                         # browser check (needs: npm i --no-save playwright && npx playwright install chromium)
+node tools/smoke.js                         # browser check: every module, both accounts, and the create → edit → delete → restore project flow (needs: npm i --no-save playwright && npx playwright install chromium)
 node --test test/merge.test.js test/datefix.test.js   # no database needed
 # test/api.test.js, test/lock.test.js, test/ai.test.js, test/datefix-api.test.js and test/backup.test.js each need a NEW, EMPTY PostgreSQL database
 #   (see the comment at the top of each file)
@@ -73,6 +73,7 @@ Release checklist:
 - **`it.q0` (quoted quantity on a contract item) never changes.** `cumQ` uses it to turn WBS progress into contract units. Approved variations change `it.qty` / rate and create a new baseline version; `q0` stays as quoted.
 - **Vardan Sales & CRM** follows the VB CRM and Sales SOP v1.2 (`src/crm.js`, `crm2.js`, `crm3.js`, loaded last; lists in DATA_MODEL.md). Only **realised** receipts count as paid (`rcReal`); a booking's payment plan comes from `planFor` (Vardan Tower B keeps `CLP`). It runs only for `INH` — keep Matri Globe untouched.
 - **`S.vos` belongs to the D-37 Commercial Variation Register** (from change requests). Quantity variations raised from billing live in **`S.qvars`** (ids `QV/<code>/NN`, approval kind `qv`). Don't mix them.
+- **Deleting a project** moves it and every record carrying its `pid` (plus its bookings' demands and receipts) into `S.projBin` so the MD can restore it (`src/projadm.js`). New per-project collections are covered automatically if their records carry `pid` or the object is keyed by the project id. New project ids come from `projNextId()` — never `'P' + (S.projects.length + 1)`.
 - **Locked baselines** change only through a revision (new version with history), never in place.
 - Quotation discounts (item % and overall %) are editable only before the quotation is sent for approval.
 - Keep both accounts working (`EPC` and `INH`) and keep the phone layout working (the app is installed on phones).
