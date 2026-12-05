@@ -3,7 +3,8 @@ const wbsElOf = (pid, c) => S.wbs[pid] && c ? S.wbs[pid].els.find(x => x.c === c
 const fq = (v, u) => v == null ? '—' : (u === 'MT' ? (+v).toFixed(2) : Math.round(v).toLocaleString('en-IN'));
 const mmItem = (pid, item) => (S.mm[pid] || []).find(m => m.item === item);
 const grnQty = (pid, item) => S.grns.filter(g => g.pid === pid && g.item === item).reduce((s, g) => s + g.qr, 0);
-const issQty = (pid, item, from) => S.dprs.filter(d => d.pid === pid && (!from || d.date >= from)).reduce((s, d) => s + (d.iss || []).filter(i => i.item === item).reduce((x, i) => x + i.qty, 0), 0);
+/* issued = DPR issue lines entered before issue slips + issued slips (store5.js); DPR lines filled from slips carry .slip and are not counted twice */
+const issQty = (pid, item, from) => S.dprs.filter(d => d.pid === pid && (!from || d.date >= from)).reduce((s, d) => s + (d.iss || []).filter(i => i.item === item && !i.slip).reduce((x, i) => x + i.qty, 0), 0) + slipQty(pid, item, from);
 const theoQty = (pid, item, from) => S.dprs.filter(d => d.pid === pid && (!from || d.date >= from)).reduce((s, d) => s + (d.iss || []).filter(i => i.item === item).reduce((x, i) => x + i.theo, 0), 0);
 const bookStock = (pid, item) => { const m = mmItem(pid, item); return (m ? m.open : 0) + grnQty(pid, item) - issQty(pid, item); };
 const poRec = po => S.grns.filter(g => g.po === po.id).reduce((s, g) => s + g.qr, 0);

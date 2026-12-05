@@ -8,7 +8,7 @@ function apHref(a) {
   const k = a.kind || '';
   if (ENQ_AP_KINDS.includes(k) && k !== 'rabill' && k !== 'baseline') { const q = S.enquiries.find(x => x.id === a.ref || x.quote === a.ref || (a.ref && String(a.ref).includes(x.id))); if (q) return '#enq-' + enqKey(q); return '#precon'; }
   if (k === 'rabill' || k === 'cbill' || k === 'qv' || k === 'baseline') return '#billing';
-  if (k === 'indent' || k === 'cs' || k === 'vendor' || k === 'po' || k === 'grn') return '#procurement';
+  if (k === 'indent' || k === 'cs' || k === 'vendor' || k === 'po' || k === 'grn' || k === 'npo' || k === 'mis') { S.procTab = k === 'mis' ? 'issue' : k === 'npo' ? 'grn' : S.procTab; return '#procurement'; }
   if (k === 'resched' || k === 'rebase') return '#wbs';
   if (k === 'cr') return '#changes';
   if (k === 'pour' || k === 'ncr') return '#quality';
