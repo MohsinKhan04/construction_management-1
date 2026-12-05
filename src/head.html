@@ -722,6 +722,13 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .pgback{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:2px 10px;font:600 12px var(--f-body,inherit);cursor:pointer;margin:0 0 6px}
 .pgback:hover{border-color:var(--accent);color:var(--accent)}
 .ovback{margin-right:6px;font-size:22px;line-height:1}
+/* DPR v5 and stores (dpr5.js, store5.js) — new classes only */
+.dprnil{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:6px 10px;border:1px dashed var(--line);border-radius:8px;cursor:pointer}
+.dprnil input{width:auto;min-height:0;margin:0}
+.dprover{margin-top:4px;display:flex;flex-direction:column;gap:4px;align-items:flex-end}.dprover[hidden]{display:none}
+.dprover input{width:100%;min-width:160px}
+.dprnpo table{border-left:3px solid var(--warn)}
+.phset figure input{width:100%;margin-top:4px}
 /* Vardan Sales & CRM (crm*.js) — new classes only */
 .kanban.k9{grid-template-columns:repeat(9,minmax(150px,1fr))}
 .unit.ps{background:var(--good);color:var(--surface)}.unit.nf{background:var(--sunk);border-style:dashed;color:var(--muted)}

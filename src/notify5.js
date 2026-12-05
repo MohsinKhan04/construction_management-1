@@ -48,7 +48,7 @@ function ntfDrawer() {
   const pend = L.filter(n => !n.mine), mine = L.filter(n => n.mine);
   drawer('Notifications', `<div class="stack">
     <div class="spread sm"><span>${L.length ? `${L.filter(n => !rd[n.key]).length} unread` : ''}</span><span class="row" style="gap:6px">${L.some(n => !rd[n.key]) ? '<button type="button" class="btn sm" data-act="ntfAll">Mark all read</button>' : ''}<a class="btn sm" href="#alerts" data-act="close">Alerts & escalations${al ? ' (' + al + ')' : ''}</a></span></div>
-    <div class="code">WAITING FOR YOUR APPROVAL (${pend.length})</div>${pend.map(n => ntfRow(n, rd)).join('') || '<div class="empty">Nothing waiting for you.</div>'}
+    <div class="code">WAITING FOR YOU — APPROVALS & ESCALATIONS (${pend.length})</div>${pend.map(n => ntfRow(n, rd)).join('') || '<div class="empty">Nothing waiting for you.</div>'}
     <div class="code">DECISIONS ON YOUR REQUESTS — LAST 30 DAYS (${mine.length})</div>${mine.map(n => ntfRow(n, rd)).join('') || '<div class="empty">No decisions yet.</div>'}
   </div>`);
 }
