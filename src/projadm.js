@@ -105,3 +105,5 @@ V.project = id => {
   const i = s.indexOf('<div class="acts">'); return i < 0 ? s : s.slice(0, i + 18) + btn + s.slice(i + 18);
 };
 
+/* number fields: the mouse wheel must not change a quantity that has the cursor in it — the field lets go instead and the page scrolls */
+document.addEventListener('wheel', ev => { const t = ev.target; if (t && t.tagName === 'INPUT' && t.type === 'number' && t === document.activeElement) t.blur(); }, { passive: true, capture: true });

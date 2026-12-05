@@ -717,6 +717,9 @@ body.erp #gsq{width:250px}body.erp .chain .lnk{text-decoration:none;font-size:in
 .dprfin td{color:var(--muted)}
 .dprdesc{max-width:420px;white-space:normal;line-height:1.35;margin-top:2px}
 .isswarn{color:var(--warn);font-size:11px;margin-top:2px;white-space:nowrap}
+/* number fields: no up/down arrows (owner's request, 5 Dec 2026) — quantities are typed */
+input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
 /* Vardan Sales & CRM (crm*.js) — new classes only */
 .kanban.k9{grid-template-columns:repeat(9,minmax(150px,1fr))}
 .unit.ps{background:var(--good);color:var(--surface)}.unit.nf{background:var(--sunk);border-style:dashed;color:var(--muted)}
@@ -8221,6 +8224,8 @@ V.project = id => {
   const i = s.indexOf('<div class="acts">'); return i < 0 ? s : s.slice(0, i + 18) + btn + s.slice(i + 18);
 };
 
+/* number fields: the mouse wheel must not change a quantity that has the cursor in it — the field lets go instead and the page scrolls */
+document.addEventListener('wheel', ev => { const t = ev.target; if (t && t.tagName === 'INPUT' && t.type === 'number' && t === document.activeElement) t.blur(); }, { passive: true, capture: true });
 
 const PMM = (() => {
 

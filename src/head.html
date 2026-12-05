@@ -712,6 +712,9 @@ body.erp #gsq{width:250px}body.erp .chain .lnk{text-decoration:none;font-size:in
 .dprfin td{color:var(--muted)}
 .dprdesc{max-width:420px;white-space:normal;line-height:1.35;margin-top:2px}
 .isswarn{color:var(--warn);font-size:11px;margin-top:2px;white-space:nowrap}
+/* number fields: no up/down arrows (owner's request, 5 Dec 2026) — quantities are typed */
+input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
 /* Vardan Sales & CRM (crm*.js) — new classes only */
 .kanban.k9{grid-template-columns:repeat(9,minmax(150px,1fr))}
 .unit.ps{background:var(--good);color:var(--surface)}.unit.nf{background:var(--sunk);border-style:dashed;color:var(--muted)}
