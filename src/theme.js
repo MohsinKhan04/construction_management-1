@@ -2,8 +2,8 @@
 const THEME_KEY = 'pm-look';
 function lookGet() { let v = 'mod'; try { v = localStorage.getItem(THEME_KEY) || 'mod'; } catch (x) { /* default */ } return ['mod', 'erp', 'classic'].includes(v) ? v : 'mod'; }
 function lookSet(v) { try { localStorage.setItem(THEME_KEY, v); } catch (x) { /* per-browser preference only */ } lookApply(v); }
-// Modern (owner's sample, 6 Dec 2026) is the default; it builds on the Professional look (body.erp) and adds body.mod. Colour schemes belong to Professional only.
-function lookApply(v) { document.body.classList.toggle('erp', v === 'erp' || v === 'mod'); document.body.classList.toggle('mod', v === 'mod'); try { palApply(palGet()); } catch (x) { /* colour schemes load just below */ } }
+// Modern (owner's sample, 6 Dec 2026) is the default; it builds on the Professional look (body.erp) and adds body.mod. Each look keeps its own colour scheme.
+function lookApply(v) { document.body.classList.toggle('erp', v === 'erp' || v === 'mod'); document.body.classList.toggle('mod', v === 'mod'); try { palApply(palGet()); mpalApply(mpalGet()); } catch (x) { /* colour schemes load just below */ } }
 lookApply(lookGet());
 /* colour scheme of the Professional look (owner, 6 Dec 2026: softer, eye-soothing colours; Warm stone by default). Per browser; dark mode follows the device. */
 const PAL_KEY = 'pm-palette', PALS = [['stone', 'Warm stone', '#F2EEE8', '#3E5F7D'], ['sage', 'Sage green', '#EDF1EE', '#2F6D58'], ['teal', 'Calm teal', '#EAF2F3', '#18727C'], ['indigo', 'Soft indigo', '#EFF0F6', '#4655A6'], ['blue', 'Professional blue', '#EEF1F4', '#2459A8']];
@@ -11,9 +11,16 @@ function palGet() { let v = 'stone'; try { v = localStorage.getItem(PAL_KEY) || 
 function palApply(v) { const on = lookGet() === 'erp'; PALS.forEach(p => document.body.classList.toggle('pal-' + p[0], on && p[0] === v)); }
 function palSet(v) { try { localStorage.setItem(PAL_KEY, v); } catch (x) { /* per-browser preference only */ } palApply(v); }
 palApply(palGet());
+/* colour scheme of the Modern look (owner, 6 Dec 2026: keep colour options). Own key, so a Professional choice does not carry over; Terracotta (the sample) by default; light mode only, like Professional. */
+const MPAL_KEY = 'pm-palette-mod', MPALS = [['terra', 'Terracotta', '#F6F1EA', '#D0612D'], ['stone', 'Warm stone', '#F4F1EC', '#3E5F7D'], ['sage', 'Sage green', '#EFF3F0', '#2F6D58'], ['teal', 'Calm teal', '#EDF4F5', '#18727C'], ['indigo', 'Soft indigo', '#F1F2F8', '#4655A6'], ['blue', 'Professional blue', '#F0F3F7', '#2459A8']];
+function mpalGet() { let v = 'terra'; try { v = localStorage.getItem(MPAL_KEY) || 'terra'; } catch (x) { /* default */ } return MPALS.some(p => p[0] === v) ? v : 'terra'; }
+function mpalApply(v) { const on = lookGet() === 'mod'; MPALS.forEach(p => document.body.classList.toggle('mpal-' + p[0], on && p[0] === v && p[0] !== 'terra')); }
+function mpalSet(v) { try { localStorage.setItem(MPAL_KEY, v); } catch (x) { /* per-browser preference only */ } mpalApply(v); }
+mpalApply(mpalGet());
+const palPick = (list, cur, act, def) => `<div class="sm" style="margin:14px 0 6px;font-weight:600">Colour scheme</div><div class="row" style="gap:8px;flex-wrap:wrap">${list.map(([k, t, bg, ac]) => `<button type="button" class="btn ${cur === k ? 'pri' : ''}" data-act="${act}" data-v="${k}"><span aria-hidden="true" style="display:inline-block;width:22px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.18);background:linear-gradient(90deg,${bg} 50%,${ac} 50%)"></span>${t}${k === def ? ' (default)' : ''}</button>`).join('')}</div>`;
 const _vSettingsLook = V.settings;
-V.settings = () => _vSettingsLook() + card('Appearance', `<div class="row" style="gap:8px;flex-wrap:wrap">${[['mod', 'Modern'], ['erp', 'Professional (ERP)'], ['classic', 'Colourful']].map(([k, t]) => `<button class="btn ${lookGet() === k ? 'pri' : ''}" data-act="lookSet" data-v="${k}">${t}</button>`).join('')}</div>${lookGet() === 'erp' ? `<div class="sm" style="margin:14px 0 6px;font-weight:600">Colour scheme</div><div class="row" style="gap:8px;flex-wrap:wrap">${PALS.map(([k, t, bg, ac]) => `<button type="button" class="btn ${palGet() === k ? 'pri' : ''}" data-act="palSet" data-v="${k}"><span aria-hidden="true" style="display:inline-block;width:22px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.18);background:linear-gradient(90deg,${bg} 50%,${ac} 50%)"></span>${t}${k === 'stone' ? ' (default)' : ''}</button>`).join('')}</div>` : ''}<p class="sm muted" style="margin:8px 0 0">Status colours — red, amber and green tiles, pills, alerts and counts — stay the same in every look and scheme. On a phone or computer set to dark mode the app shows its dark colours. Saved for this browser.</p>`);
-Object.assign(ACT15, { lookSet: d => { lookSet(d.v); rerender(); }, palSet: d => { palSet(d.v); rerender(); } });
+V.settings = () => _vSettingsLook() + card('Appearance', `<div class="row" style="gap:8px;flex-wrap:wrap">${[['mod', 'Modern'], ['erp', 'Professional (ERP)'], ['classic', 'Colourful']].map(([k, t]) => `<button class="btn ${lookGet() === k ? 'pri' : ''}" data-act="lookSet" data-v="${k}">${t}</button>`).join('')}</div>${lookGet() === 'erp' ? palPick(PALS, palGet(), 'palSet', 'stone') : lookGet() === 'mod' ? palPick(MPALS, mpalGet(), 'mpalSet', 'terra') : ''}<p class="sm muted" style="margin:8px 0 0">Status colours — red, amber and green tiles, pills, alerts and counts — stay the same in every look and scheme. On a phone or computer set to dark mode the app shows its dark colours. Saved for this browser.</p>`);
+Object.assign(ACT15, { lookSet: d => { lookSet(d.v); rerender(); }, palSet: d => { palSet(d.v); rerender(); }, mpalSet: d => { mpalSet(d.v); rerender(); } });
 
 /* ---------- ERP chrome: module icons, global search, help button, compact page headers ---------- */
 const IC = {
