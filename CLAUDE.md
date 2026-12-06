@@ -64,6 +64,7 @@ Release checklist:
 - **Desktop must stay pixel-identical** when you change phone or tablet styles — compare screenshots before and after (at 1536 and 1920 px).
 - **Screen-only state is not shared:** keys of `S` ending in `Tab`, `Q`, `Sel`, `Open`, `Mode`, `View`, `From`, `To`, `Date`, `Month`, `Week` (and the list `UI_KEYS` in `sync.js`) stay on each person's computer. Name new screen-only keys accordingly; name shared data otherwise.
 - **Buttons inside a `<form>` must have `type="button"`** unless they submit — otherwise they close the pop-up.
+- **Focused screens** (`src/focus5.js`, pilot for `FOCUS_ROLES` = Site Engineer): a page starts with `focWait(items)` ("Waiting for you", one button per item), keeps the working list in view and folds the rest with `focReshape` / `focFoldHtml` (open state in the screen-only key `S.foldOpen`). A message raised while a pop-up form is submitted and refused stays at the top of that form (`.formerr`). Add other roles by extending `FOCUS_ROLES` and their own waiting items — never change what other roles see without the owner's approval.
 - Excel downloads use the built-in writer in `src/xlsxw.js` (works without internet).
 - AI features call `aiSampler()` (`src/aisrv.js`): Claude inside claude.ai, otherwise the server's `/api/ai` (needs `ANTHROPIC_API_KEY` on Railway), otherwise built-in rules.
 

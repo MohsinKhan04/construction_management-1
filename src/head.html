@@ -723,6 +723,28 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .pgback:hover{border-color:var(--accent);color:var(--accent)}
 .ovback{margin-right:6px;font-size:22px;line-height:1}
 @media (max-width:820px),(max-height:500px) and (pointer:coarse){.pgback{min-height:40px;padding:6px 14px;font-size:14px}}
+/* focused screens (focus5.js) — new classes only */
+.dprwbs:not(.showfin) tr.dprfin,.dprwbs:not(.showfin) tr.dprgfin{display:none!important}
+.dprfintog{margin-top:6px}
+.fwl{display:flex;flex-direction:column}
+.fw{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+.fw:first-child{border-top:0}
+.fwdot{width:10px;height:10px;border-radius:50%;background:var(--accent);flex:none}
+.fw.bad .fwdot{background:var(--bad)}.fw.warn .fwdot{background:var(--warn)}
+.fwt{flex:1;min-width:0}.fwt b{font-weight:600}
+.fw>.btn{flex:none}
+a.fwp{text-decoration:none;color:inherit}a.fwp:hover{background:var(--sunk)}
+.fwbar{width:180px;flex:none}
+details.fold{margin-top:16px}
+details.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:12px 16px;border:1px dashed var(--line);border-radius:10px;background:var(--surface);font-weight:600;color:var(--muted)}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:'\25B8';display:inline-block;transition:transform .15s}
+details.fold[open]>summary::before{transform:rotate(90deg)}
+details.fold>summary:hover{color:var(--accent);border-color:var(--accent)}
+details.fold>.foldin{margin-top:14px}
+.formerr{border:1px solid var(--bad);border-left-width:4px;background:color-mix(in srgb,var(--bad) 7%,var(--surface));border-radius:8px;padding:10px 14px;margin:0 0 12px;font-size:14px}
+.formerr ul{margin:6px 0 4px;padding-left:18px}.formerr li{margin:3px 0}.formerr a{color:var(--bad);font-weight:600}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){.fw{padding:12px}.fw>.btn{min-height:40px}.fwbar{width:96px}details.fold>summary{min-height:44px}.dprfintog{width:100%}}
 /* DPR v5 and stores (dpr5.js, store5.js) — new classes only */
 .dprnil{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:6px 10px;border:1px dashed var(--line);border-radius:8px;cursor:pointer}
 .dprnil input{width:auto;min-height:0;margin:0}
@@ -795,7 +817,6 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   .dprc table.mstack tr.dprg{display:block;border:0;box-shadow:none;background:none;padding:8px 2px 0}
   .dprc table.mstack tr.dprg td{border:0!important;background:none;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:0}
   .dprc table.mstack tr.dprfin{background:var(--sunk)}
-  .dprwbs:not(.showfin) tr.dprfin,.dprwbs:not(.showfin) tr.dprgfin{display:none!important}
   .dprc table.mstack td.mlast{order:1}
   .dprfintog{margin-top:6px;width:100%}
   .isswarn{font-size:12px}
