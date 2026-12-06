@@ -157,9 +157,13 @@ function grnForm(opts) {
     const ph = document.getElementById('g-poh'); if (ph) ph.textContent = po ? `${po.vendor} · ordered ${fq(po.qty, po.unit)} · received earlier ${fq(poRec(po), po.unit)} · balance ${fq(po.qty - poRec(po), po.unit)} ${po.unit}${grnTol(pid, po.item, po.unit) ? ' · tolerance +' + grnTol(pid, po.item, po.unit) + '%' : ''}` : '';
     document.getElementById('g-unit').textContent = unit ? 'in ' + unit : '';
     const rj = (+fm.qrcv.value || 0) - (+fm.qacc.value || 0); document.getElementById('g-qrej').value = rj > 0 ? +rj.toFixed(3) : 0; };
-  fm.addEventListener('change', ev => { if (ev.target.name === 'pid') { grnReload(opts, Object.fromEntries(new FormData(fm).entries())); return; } show(); });
+  /* against a PO the quantities start at what is still due on it: the full PO quantity on the first delivery, the balance on later ones (owner, 6 Dec 2026) */
+  const QN = ['qc', 'qrcv', 'qacc']; QN.forEach(n => { if (k[n] != null && k[n] !== '') fm[n].dataset.touched = 1; });
+  const autoQ = () => { const po = fm.type.value === 'PO' ? S.pos.find(x => x.id === fm.po.value) : null;
+    QN.forEach(n => { const el = fm[n]; if (el.dataset.touched) return; if (po) { el.value = +Math.max(0, po.qty - poRec(po)).toFixed(3); el.dataset.auto = 1; } else if (el.dataset.auto) { el.value = ''; delete el.dataset.auto; } }); };
+  fm.addEventListener('change', ev => { if (ev.target.name === 'pid') { grnReload(opts, Object.fromEntries(new FormData(fm).entries())); return; } if (ev.target.name === 'po' || ev.target.name === 'type') autoQ(); show(); });
   fm.addEventListener('input', ev => { const t = ev.target; if (t.name === 'qrcv' && !fm.qacc.dataset.touched) fm.qacc.value = t.value; if (t.name === 'qc' && !fm.qrcv.dataset.touched) { fm.qrcv.value = t.value; if (!fm.qacc.dataset.touched) fm.qacc.value = t.value; } if (t.name === 'qacc' || t.name === 'qrcv') t.dataset.touched = 1; show(); });
-  show();
+  autoQ(); show();
 }
 function grnReload(opts, f) { const keep = { ...f }; delete keep.pid; delete keep.po; delete keep.item; delete keep.wbs; grnForm({ ...opts, pid: f.pid, keep }); return false; }
 /* one numbering for every approval: the next number after the highest in use (including approvals of deleted projects),
