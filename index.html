@@ -591,16 +591,26 @@ i.unit{width:14px;height:14px;border-radius:3px;cursor:default}
 body.erp{--shell:#1C2B3A;--shell-ink:#E6ECF2;--shell-line:#2E4153;--side:#FFFFFF;--side-ink:#3A4654;--side-sel:#E8EFF8;--hdr:#F6F8FA;--bg:#EEF1F4;--accent:#2459A8;--accent-soft:#E6EEF9;--ink:#1C2430;--line:#D5DCE3;--line2:#E6EBF0;--r:4px}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body.erp{--shell:#0C141C;--shell-ink:#D9E2EA;--shell-line:#22313F;--side:#121A22;--side-ink:#B5C1CC;--side-sel:#1C2D42;--hdr:#18212A;--bg:#0E141A;--accent:#6FA6EC;--accent-soft:#1C2D42;--ink:#E4E9EE;--line:#2A3743;--line2:#212C36}}
 :root[data-theme="dark"] body.erp{--shell:#0C141C;--shell-ink:#D9E2EA;--shell-line:#22313F;--side:#121A22;--side-ink:#B5C1CC;--side-sel:#1C2D42;--hdr:#18212A;--bg:#0E141A;--accent:#6FA6EC;--accent-soft:#1C2D42;--ink:#E4E9EE;--line:#2A3743;--line2:#212C36}
+/* colour schemes of the Professional look (Settings → Appearance; theme.js PALS). Light mode only — dark mode keeps its own colours. */
+@media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.pal-stone{--shell-box:#3D3833;--shell:#2F2B27;--shell-ink:#EEE8E1;--shell-line:#45403A;--side:#FCFAF7;--side-ink:#4A433C;--side-sel:#EFE8DE;--hdr:#F7F4EF;--bg:#F2EEE8;--surface:#FFFDFA;--sunk:#F7F3EE;--accent:#3E5F7D;--accent-soft:#E5ECF2;--ink:#2A2520;--muted:#6E655C;--line:#E0D8CD;--line2:#ECE6DD;--nav:#2F2B27;--nav-sel:#45403A}}
+:root[data-theme="light"] body.erp.pal-stone{--shell-box:#3D3833;--shell:#2F2B27;--shell-ink:#EEE8E1;--shell-line:#45403A;--side:#FCFAF7;--side-ink:#4A433C;--side-sel:#EFE8DE;--hdr:#F7F4EF;--bg:#F2EEE8;--surface:#FFFDFA;--sunk:#F7F3EE;--accent:#3E5F7D;--accent-soft:#E5ECF2;--ink:#2A2520;--muted:#6E655C;--line:#E0D8CD;--line2:#ECE6DD;--nav:#2F2B27;--nav-sel:#45403A}
+@media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.pal-sage{--shell-box:#2E453B;--shell:#23352D;--shell-ink:#E4ECE7;--shell-line:#34493F;--side:#FBFCFA;--side-ink:#3B4A42;--side-sel:#E3EEE7;--hdr:#F3F6F3;--bg:#EDF1EE;--surface:#FDFEFD;--sunk:#F4F7F5;--accent:#2F6D58;--accent-soft:#E2EEE8;--ink:#1E2A24;--muted:#5E6E66;--line:#D4DED8;--line2:#E5ECE8;--nav:#23352D;--nav-sel:#34493F}}
+:root[data-theme="light"] body.erp.pal-sage{--shell-box:#2E453B;--shell:#23352D;--shell-ink:#E4ECE7;--shell-line:#34493F;--side:#FBFCFA;--side-ink:#3B4A42;--side-sel:#E3EEE7;--hdr:#F3F6F3;--bg:#EDF1EE;--surface:#FDFEFD;--sunk:#F4F7F5;--accent:#2F6D58;--accent-soft:#E2EEE8;--ink:#1E2A24;--muted:#5E6E66;--line:#D4DED8;--line2:#E5ECE8;--nav:#23352D;--nav-sel:#34493F}
+@media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.pal-teal{--shell-box:#1F4B54;--shell:#163A42;--shell-ink:#E1EEF0;--shell-line:#265059;--side:#FBFDFD;--side-ink:#36505A;--side-sel:#DDEFF1;--hdr:#F1F7F8;--bg:#EAF2F3;--surface:#FDFEFE;--sunk:#F2F7F8;--accent:#18727C;--accent-soft:#DDEFF1;--ink:#17282D;--muted:#58707A;--line:#CFDFE3;--line2:#E2EDEF;--nav:#163A42;--nav-sel:#265059}}
+:root[data-theme="light"] body.erp.pal-teal{--shell-box:#1F4B54;--shell:#163A42;--shell-ink:#E1EEF0;--shell-line:#265059;--side:#FBFDFD;--side-ink:#36505A;--side-sel:#DDEFF1;--hdr:#F1F7F8;--bg:#EAF2F3;--surface:#FDFEFE;--sunk:#F2F7F8;--accent:#18727C;--accent-soft:#DDEFF1;--ink:#17282D;--muted:#58707A;--line:#CFDFE3;--line2:#E2EDEF;--nav:#163A42;--nav-sel:#265059}
+@media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.pal-indigo{--shell-box:#323856;--shell:#262B45;--shell-ink:#E6E8F3;--shell-line:#383E5E;--side:#FCFCFE;--side-ink:#41465E;--side-sel:#E6E8F6;--hdr:#F4F5FA;--bg:#EFF0F6;--surface:#FFFFFF;--sunk:#F5F6FA;--accent:#4655A6;--accent-soft:#E6E8F6;--ink:#1F2233;--muted:#626781;--line:#D9DBE8;--line2:#E8E9F2;--nav:#262B45;--nav-sel:#383E5E}}
+:root[data-theme="light"] body.erp.pal-indigo{--shell-box:#323856;--shell:#262B45;--shell-ink:#E6E8F3;--shell-line:#383E5E;--side:#FCFCFE;--side-ink:#41465E;--side-sel:#E6E8F6;--hdr:#F4F5FA;--bg:#EFF0F6;--surface:#FFFFFF;--sunk:#F5F6FA;--accent:#4655A6;--accent-soft:#E6E8F6;--ink:#1F2233;--muted:#626781;--line:#D9DBE8;--line2:#E8E9F2;--nav:#262B45;--nav-sel:#383E5E}
+:where(a.btn){color:var(--ink)}
 body.erp{font-size:13.5px}
 body.erp .app{--sec:var(--accent)!important}
 /* shell bar */
 body.erp .top{background:var(--shell);color:var(--shell-ink);border-bottom:0;padding-block:8px;box-shadow:none}
 body.erp .top .crumb{font:600 15px var(--f-body);color:#fff}
 body.erp .ctx label{color:#9DB0C2}
-body.erp .ctx select{background:#24384B;border-color:var(--shell-line);color:#fff}
+body.erp .ctx select{background:var(--shell-box,#24384B);border-color:var(--shell-line);color:#fff}
 body.erp .today{color:#C3D0DC;border-color:var(--shell-line)}
 body.erp .demo{background:#3B3216;color:#F1C66A}
-body.erp .acctchip{background:#24384B;border-color:var(--shell-line);color:#fff}
+body.erp .acctchip{background:var(--shell-box,#24384B);border-color:var(--shell-line);color:#fff}
 /* side navigation */
 body.erp .nav{background:var(--side);color:var(--side-ink);border-right:1px solid var(--line)}
 body.erp .brand{color:var(--ink);border-bottom:1px solid var(--line2);margin:0 -10px 10px;padding:4px 18px 12px}
@@ -663,7 +673,7 @@ body.erp .top{gap:16px;flex-wrap:nowrap}body.erp .top .crumb{flex:1 1 auto;min-w
 body.erp .ctx{gap:10px;flex-wrap:nowrap}
 body.erp .gs{position:relative;display:flex;align-items:center}
 body.erp .gsi{position:absolute;left:9px;color:#8FA3B6;display:flex}
-body.erp #gsq{width:300px;background:#24384B;border:1px solid var(--shell-line);color:#fff;padding:6px 10px 6px 31px;border-radius:3px;font:13px var(--f-body)}
+body.erp #gsq{width:300px;background:var(--shell-box,#24384B);border:1px solid var(--shell-line);color:#fff;padding:6px 10px 6px 31px;border-radius:3px;font:13px var(--f-body)}
 body.erp #gsq::placeholder{color:#8FA3B6}body.erp #gsq:focus{outline:2px solid #6FA6EC;outline-offset:0;background:#2B4258}
 .gsr{position:absolute;top:calc(100% + 4px);left:0;width:380px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;box-shadow:0 10px 24px rgba(0,0,0,.18);z-index:70;max-height:420px;overflow:auto}
 .gsr a{display:flex;flex-direction:column;padding:8px 12px;text-decoration:none;color:var(--ink);border-bottom:1px solid var(--line2)}.gsr a:hover,.gsr a.on{background:var(--accent-soft)}.gsr small{color:var(--muted);font-size:11.5px}.gsn{padding:12px;color:var(--muted)}
@@ -6024,9 +6034,15 @@ const THEME_KEY = 'pm-look';
 function lookGet() { try { return localStorage.getItem(THEME_KEY) || 'erp'; } catch (x) { return 'erp'; } }
 function lookSet(v) { try { localStorage.setItem(THEME_KEY, v); } catch (x) { /* per-browser preference only */ } document.body.classList.toggle('erp', v === 'erp'); }
 document.body.classList.toggle('erp', lookGet() === 'erp');
+/* colour scheme of the Professional look (owner, 6 Dec 2026: softer, eye-soothing colours; Warm stone by default). Per browser; dark mode follows the device. */
+const PAL_KEY = 'pm-palette', PALS = [['stone', 'Warm stone', '#F2EEE8', '#3E5F7D'], ['sage', 'Sage green', '#EDF1EE', '#2F6D58'], ['teal', 'Calm teal', '#EAF2F3', '#18727C'], ['indigo', 'Soft indigo', '#EFF0F6', '#4655A6'], ['blue', 'Professional blue', '#EEF1F4', '#2459A8']];
+function palGet() { let v = 'stone'; try { v = localStorage.getItem(PAL_KEY) || 'stone'; } catch (x) { /* default */ } return PALS.some(p => p[0] === v) ? v : 'stone'; }
+function palApply(v) { PALS.forEach(p => document.body.classList.toggle('pal-' + p[0], p[0] === v)); }
+function palSet(v) { try { localStorage.setItem(PAL_KEY, v); } catch (x) { /* per-browser preference only */ } palApply(v); }
+palApply(palGet());
 const _vSettingsLook = V.settings;
-V.settings = () => _vSettingsLook() + card('Appearance', `<div class="row" style="gap:8px;flex-wrap:wrap">${[['erp', 'Professional (ERP)'], ['classic', 'Colourful']].map(([k, t]) => `<button class="btn ${lookGet() === k ? 'pri' : ''}" data-act="lookSet" data-v="${k}">${t}</button>`).join('')}</div><p class="sm muted" style="margin:8px 0 0">Status colours — red, amber and green tiles, pills, alerts and counts — stay the same in both. Saved for this browser.</p>`);
-Object.assign(ACT15, { lookSet: d => { lookSet(d.v); rerender(); } });
+V.settings = () => _vSettingsLook() + card('Appearance', `<div class="row" style="gap:8px;flex-wrap:wrap">${[['erp', 'Professional (ERP)'], ['classic', 'Colourful']].map(([k, t]) => `<button class="btn ${lookGet() === k ? 'pri' : ''}" data-act="lookSet" data-v="${k}">${t}</button>`).join('')}</div>${lookGet() === 'erp' ? `<div class="sm" style="margin:14px 0 6px;font-weight:600">Colour scheme</div><div class="row" style="gap:8px;flex-wrap:wrap">${PALS.map(([k, t, bg, ac]) => `<button type="button" class="btn ${palGet() === k ? 'pri' : ''}" data-act="palSet" data-v="${k}"><span aria-hidden="true" style="display:inline-block;width:22px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.18);background:linear-gradient(90deg,${bg} 50%,${ac} 50%)"></span>${t}${k === 'stone' ? ' (default)' : ''}</button>`).join('')}</div>` : ''}<p class="sm muted" style="margin:8px 0 0">Status colours — red, amber and green tiles, pills, alerts and counts — stay the same in every look and scheme. On a phone or computer set to dark mode the app shows its dark colours. Saved for this browser.</p>`);
+Object.assign(ACT15, { lookSet: d => { lookSet(d.v); rerender(); }, palSet: d => { palSet(d.v); rerender(); } });
 
 /* ---------- ERP chrome: module icons, global search, help button, compact page headers ---------- */
 const IC = {
