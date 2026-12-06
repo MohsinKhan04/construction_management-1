@@ -596,6 +596,10 @@ body.erp{--shell:#1C2B3A;--shell-ink:#E6ECF2;--shell-line:#2E4153;--side:#FFFFFF
 @media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.pal-indigo{--shell-box:#323856;--shell:#262B45;--shell-ink:#E6E8F3;--shell-line:#383E5E;--side:#FCFCFE;--side-ink:#41465E;--side-sel:#E6E8F6;--hdr:#F4F5FA;--bg:#EFF0F6;--surface:#FFFFFF;--sunk:#F5F6FA;--accent:#4655A6;--accent-soft:#E6E8F6;--ink:#1F2233;--muted:#626781;--line:#D9DBE8;--line2:#E8E9F2;--nav:#262B45;--nav-sel:#383E5E}}
 :root[data-theme="light"] body.erp.pal-indigo{--shell-box:#323856;--shell:#262B45;--shell-ink:#E6E8F3;--shell-line:#383E5E;--side:#FCFCFE;--side-ink:#41465E;--side-sel:#E6E8F6;--hdr:#F4F5FA;--bg:#EFF0F6;--surface:#FFFFFF;--sunk:#F5F6FA;--accent:#4655A6;--accent-soft:#E6E8F6;--ink:#1F2233;--muted:#626781;--line:#D9DBE8;--line2:#E8E9F2;--nav:#262B45;--nav-sel:#383E5E}
 :where(a.btn){color:var(--ink)}
+/* dashboard tiles open their details (dash6.js) */
+button.kpi.kgo{font:inherit;color:inherit;text-align:left;cursor:pointer;appearance:none;-webkit-appearance:none}
+button.kpi.kgo:hover{border-color:var(--accent)}
+button.kpi.kgo .kmore{font-size:11.5px;color:var(--accent);font-weight:500;margin-top:2px}
 body.erp{font-size:13.5px}
 body.erp .app{--sec:var(--accent)!important}
 /* shell bar */
