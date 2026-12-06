@@ -600,6 +600,23 @@ body.erp{--shell:#1C2B3A;--shell-ink:#E6ECF2;--shell-line:#2E4153;--side:#FFFFFF
 button.kpi.kgo{font:inherit;color:inherit;text-align:left;cursor:pointer;appearance:none;-webkit-appearance:none}
 button.kpi.kgo:hover{border-color:var(--accent)}
 button.kpi.kgo .kmore{font-size:11.5px;color:var(--accent);font-weight:500;margin-top:2px}
+/* status tiles and chips: soft colours that still show the issue (owner, 6 Dec 2026); tiles open their details (proj6.js) */
+.stile{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line);color:var(--ink)}
+.stile .k,.stile span:last-child{color:var(--muted);opacity:1}
+.stile.G{background:color-mix(in srgb,var(--good) 5%,var(--surface));border-color:color-mix(in srgb,var(--good) 18%,var(--line));border-left-color:var(--good);color:var(--ink)}.stile.G b{color:var(--good)}
+.stile.A{background:color-mix(in srgb,var(--warn) 8%,var(--surface));border-color:color-mix(in srgb,var(--warn) 18%,var(--line));border-left-color:var(--warn);color:var(--ink)}.stile.A b{color:var(--warn)}
+.stile.R{background:color-mix(in srgb,var(--bad) 8%,var(--surface));border-color:color-mix(in srgb,var(--bad) 18%,var(--line));border-left-color:var(--bad);color:var(--ink)}.stile.R b{color:var(--bad)}
+.stile.N{background:var(--sunk);border-left-color:var(--muted);color:var(--ink)}.stile.N b{color:var(--muted)}
+button.stile{font:inherit;text-align:left;cursor:pointer;appearance:none;-webkit-appearance:none}
+button.stile:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+.stchip.G{background:var(--good-soft);color:var(--good)}.stchip.A{background:var(--warn-soft);color:var(--warn)}.stchip.R{background:var(--bad-soft);color:var(--bad)}
+.stchip{border:1px solid currentColor}
+#work .ptab-body>.stiles{margin-bottom:16px}
+@keyframes kflash{0%,40%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 3px transparent}}
+#work section.card.kflash{animation:kflash 1.6s ease-out}
+details.pjmore>summary{cursor:pointer;padding:10px 16px;color:var(--accent);font-weight:500;font-size:13px;border-top:1px solid var(--line2);list-style:none}
+details.pjmore>summary::-webkit-details-marker{display:none}
+details.pjmore[open]>summary{border-bottom:1px solid var(--line2)}
 body.erp{font-size:13.5px}
 body.erp .app{--sec:var(--accent)!important}
 /* shell bar */
