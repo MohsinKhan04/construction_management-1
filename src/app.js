@@ -233,18 +233,18 @@ V.schedule = () => {
 V.diary = () => {
   const list = inPf(S.dprs).slice().reverse();
   return head('Daily site diary', 'Daily Progress Report (D-08) by the Site Engineer — due 6:30 pm to PM – Civil, forwarded to MD by 7 pm. Hindrance Register (D-10) alongside.', `${pfSelect()}<button class="btn pri" data-act="newDpr">+ New DPR</button>`) +
-    card('Daily Progress Reports', table([
+    card('Daily Progress Reports', '<div class="dprlist">' + table([
       { t: 'Date', f: d => `<b>${fds(d.date)}</b><div class="sm muted">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dow(d.date)]} · ${e(d.weather)}</div>` },
       { t: 'Project', f: d => e(pname(d.pid)) },
-      { t: 'Work done vs plan', f: d => d.acts.map(a => `<div class="sm">${e(a.n)}: <b>${a.act}</b> / ${a.plan} ${e(a.u)}</div>`).join('') },
+      { t: 'Work done vs plan', f: d => d.acts.map(a => `<div class="sm">${e(a.n)}: <span style="white-space:nowrap"><b>${a.act}</b> / ${a.plan} ${e(a.u)}</span></div>`).join('') },
       { t: 'Labour', num: 1, f: d => `${d.lab.reduce((s, l) => s + l.pres, 0)} / ${d.lab.reduce((s, l) => s + l.plan, 0)}` },
       { t: 'Safety', f: d => d.safety === 'Nil' ? pill('Nil', 'good') : pill(d.safety.split(':')[0], 'warn') },
       { t: 'Hindrance', f: d => d.hind ? `<span class="sm" style="color:var(--warn)">${e(d.hind)}</span>` : '<span class="muted">—</span>' },
       { t: 'Photos', num: 1, f: d => (d.imgs || []).length ? `<b style="color:var(--sec)">${d.imgs.length}</b> 📷` : (d.photos || 0) },
-      { t: 'Received', f: d => (d.late ? pill('Late entry ' + fdt(d.late.at), 'warn') + ' ' : '') + `<span class="code" style="color:${d.sub > '18:30' ? 'var(--bad)' : 'inherit'}">${e(d.sub)}</span>` },
+      { t: 'Received', f: d => d.late ? pill('Late entry', 'warn') + `<div class="sm muted" style="margin-top:4px">${fdt(d.late.at)}</div>` : `<span class="code" style="color:${d.sub > '18:30' ? 'var(--bad)' : 'inherit'}">${e(d.sub)}</span>` },
       { t: 'Approval', f: d => dprStPill(d) + (dprSt(d) === 'Approved' && d.apBy ? `<div class="sm muted">${e(d.apBy)}</div>` : dprSt(d) === 'Returned' && d.retRem ? `<div class="sm" style="color:var(--bad);max-width:180px;white-space:normal">${e(d.retRem)}</div>` : '') },
       { t: 'PDF', f: d => `<button class="btn sm" data-act="dprPdf" data-id="${e(d.id)}" aria-label="Download PDF of DPR ${fds(d.date)}">⬇ PDF</button>` },
-    ], list.slice(0, 40), { click: d => `data-act="viewDpr" data-id="${d.id}"` }), `<span class="sm muted">${list.length} reports · click a row to open</span>`, true) +
+    ], list.slice(0, 40), { click: d => `data-act="viewDpr" data-id="${d.id}"` }) + '</div>', `<span class="sm muted">${list.length} reports · click a row to open</span>`, true) +
     card('Hindrance Register ' + code('D-10'), table([
       { t: 'No.', f: r => code(r.id) }, { t: 'Project', f: r => e(pname(r.pid)) }, { t: 'Hindrance', f: r => `<b>${e(r.h)}</b><div class="sm muted">${e(r.party)}</div>` }, { t: 'Activity affected', k: 'act' }, { t: 'From', f: r => fds(r.from) }, { t: 'To', f: r => r.to ? fds(r.to) : pill('Ongoing', 'warn') }, { t: 'Days lost', num: 1, f: r => diff(r.from, r.to || TODAY) + 1 }, { t: 'Informed', k: 'informed' },
     ], inPf(S.hindrances)), '', true);

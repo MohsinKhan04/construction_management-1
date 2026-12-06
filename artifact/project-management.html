@@ -1089,6 +1089,17 @@ body.erp.mod .alert .pill::before{content:none}
 :root[data-theme="light"] body.erp.mod.mpal-indigo{--bg:#F1F2F8;--sunk:#F7F8FC;--hdr:#F7F8FC;--ink:#1F2233;--muted:#626781;--line:#DDDFEC;--line2:#EBECF4;--accent:#4655A6;--accent-soft:#E6E8F6;--shell:#F9F9FD;--shell-ink:#1F2233;--shell-line:#DDDFEC;--side:#F4F5FA;--side-ink:#41465E;--nav:#F4F5FA;--seg:#E4E6F1;--tbi:#50556E;--tbi-h:#EBECF4}
 @media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.mod.mpal-blue{--bg:#F0F3F7;--sunk:#F7F9FB;--hdr:#F7F9FB;--ink:#1E2631;--muted:#5F6B78;--line:#DBE2EA;--line2:#EAEEF3;--accent:#2459A8;--accent-soft:#E3ECF8;--shell:#F9FBFC;--shell-ink:#1E2631;--shell-line:#DBE2EA;--side:#F3F6F9;--side-ink:#3F4A57;--nav:#F3F6F9;--seg:#E2E8EF;--tbi:#4D5966;--tbi-h:#EAEEF3}}
 :root[data-theme="light"] body.erp.mod.mpal-blue{--bg:#F0F3F7;--sunk:#F7F9FB;--hdr:#F7F9FB;--ink:#1E2631;--muted:#5F6B78;--line:#DBE2EA;--line2:#EAEEF3;--accent:#2459A8;--accent-soft:#E3ECF8;--shell:#F9FBFC;--shell-ink:#1E2631;--shell-line:#DBE2EA;--side:#F3F6F9;--side-ink:#3F4A57;--nav:#F3F6F9;--seg:#E2E8EF;--tbi:#4D5966;--tbi-h:#EAEEF3}
+/* Daily site diary list: even column widths on computer screens (owner, 6 Dec 2026). Phones show cards. */
+@media (min-width:821px) and (min-height:501px),(min-width:821px) and (pointer:fine){
+.dprlist table{width:100%}
+#work .dprlist th:not(:first-child),#work .dprlist td:not(:first-child){padding-left:10px}#work .dprlist th:not(:last-child),#work .dprlist td:not(:last-child){padding-right:10px}
+.dprlist td:nth-child(4),.dprlist td:nth-child(5),.dprlist td:nth-child(7),.dprlist td:nth-child(8),.dprlist td:nth-child(9),.dprlist td:nth-child(10){white-space:nowrap;width:1%}
+.dprlist td:nth-child(1){width:1%;min-width:104px}.dprlist td:nth-child(1) b{white-space:nowrap}
+.dprlist td:nth-child(2){width:11%;min-width:104px}
+.dprlist td:nth-child(3){width:37%;min-width:180px}
+.dprlist td:nth-child(6){width:13%}
+.dprlist th:nth-child(4),.dprlist td:nth-child(4),.dprlist th:nth-child(7),.dprlist td:nth-child(7){text-align:center}
+}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -1966,18 +1977,18 @@ V.schedule = () => {
 V.diary = () => {
   const list = inPf(S.dprs).slice().reverse();
   return head('Daily site diary', 'Daily Progress Report (D-08) by the Site Engineer — due 6:30 pm to PM – Civil, forwarded to MD by 7 pm. Hindrance Register (D-10) alongside.', `${pfSelect()}<button class="btn pri" data-act="newDpr">+ New DPR</button>`) +
-    card('Daily Progress Reports', table([
+    card('Daily Progress Reports', '<div class="dprlist">' + table([
       { t: 'Date', f: d => `<b>${fds(d.date)}</b><div class="sm muted">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dow(d.date)]} · ${e(d.weather)}</div>` },
       { t: 'Project', f: d => e(pname(d.pid)) },
-      { t: 'Work done vs plan', f: d => d.acts.map(a => `<div class="sm">${e(a.n)}: <b>${a.act}</b> / ${a.plan} ${e(a.u)}</div>`).join('') },
+      { t: 'Work done vs plan', f: d => d.acts.map(a => `<div class="sm">${e(a.n)}: <span style="white-space:nowrap"><b>${a.act}</b> / ${a.plan} ${e(a.u)}</span></div>`).join('') },
       { t: 'Labour', num: 1, f: d => `${d.lab.reduce((s, l) => s + l.pres, 0)} / ${d.lab.reduce((s, l) => s + l.plan, 0)}` },
       { t: 'Safety', f: d => d.safety === 'Nil' ? pill('Nil', 'good') : pill(d.safety.split(':')[0], 'warn') },
       { t: 'Hindrance', f: d => d.hind ? `<span class="sm" style="color:var(--warn)">${e(d.hind)}</span>` : '<span class="muted">—</span>' },
       { t: 'Photos', num: 1, f: d => (d.imgs || []).length ? `<b style="color:var(--sec)">${d.imgs.length}</b> 📷` : (d.photos || 0) },
-      { t: 'Received', f: d => (d.late ? pill('Late entry ' + fdt(d.late.at), 'warn') + ' ' : '') + `<span class="code" style="color:${d.sub > '18:30' ? 'var(--bad)' : 'inherit'}">${e(d.sub)}</span>` },
+      { t: 'Received', f: d => d.late ? pill('Late entry', 'warn') + `<div class="sm muted" style="margin-top:4px">${fdt(d.late.at)}</div>` : `<span class="code" style="color:${d.sub > '18:30' ? 'var(--bad)' : 'inherit'}">${e(d.sub)}</span>` },
       { t: 'Approval', f: d => dprStPill(d) + (dprSt(d) === 'Approved' && d.apBy ? `<div class="sm muted">${e(d.apBy)}</div>` : dprSt(d) === 'Returned' && d.retRem ? `<div class="sm" style="color:var(--bad);max-width:180px;white-space:normal">${e(d.retRem)}</div>` : '') },
       { t: 'PDF', f: d => `<button class="btn sm" data-act="dprPdf" data-id="${e(d.id)}" aria-label="Download PDF of DPR ${fds(d.date)}">⬇ PDF</button>` },
-    ], list.slice(0, 40), { click: d => `data-act="viewDpr" data-id="${d.id}"` }), `<span class="sm muted">${list.length} reports · click a row to open</span>`, true) +
+    ], list.slice(0, 40), { click: d => `data-act="viewDpr" data-id="${d.id}"` }) + '</div>', `<span class="sm muted">${list.length} reports · click a row to open</span>`, true) +
     card('Hindrance Register ' + code('D-10'), table([
       { t: 'No.', f: r => code(r.id) }, { t: 'Project', f: r => e(pname(r.pid)) }, { t: 'Hindrance', f: r => `<b>${e(r.h)}</b><div class="sm muted">${e(r.party)}</div>` }, { t: 'Activity affected', k: 'act' }, { t: 'From', f: r => fds(r.from) }, { t: 'To', f: r => r.to ? fds(r.to) : pill('Ongoing', 'warn') }, { t: 'Days lost', num: 1, f: r => diff(r.from, r.to || TODAY) + 1 }, { t: 'Informed', k: 'informed' },
     ], inPf(S.hindrances)), '', true);
