@@ -23,8 +23,8 @@ With the company server, **Settings → Full backup** (administrator) downloads 
 | `roleAcc` | Modules each role may open | role → [module keys] |
 | `approvals` | One workflow table for every approval | id, kind (cr, indent, pour, rates, quote, boqfinal, rabill, baseline, cbill, cs, vendor, resched, rebase…), ref (record it approves), pid, t (title), amt, role (approver), rule, from, on, at, due, status (Pending / Approved / Returned), by, decAt, remark |
 | `audit` | Activity log | t, who, what, pid, type |
-| `doa` | Delegation of Authority thresholds | minMargin, contractMD, raBillMD, variationMD, compStmt, indentTol, scheduleSlipMD, stockTol, retention, tds, advRecovery |
-| `settings` | Company letterhead and quotation format per account | ent → company, address, gstin, logo, terms… |
+| `doa` | Delegation of Authority thresholds | minMargin, contractMD, raBillMD, variationMD, compStmt (single-quote limit, ₹25,000), oneQuote ('0' = PO on one quote not allowed), csAppr (comparative approver up to contractMD: MD / Project Planning Head / PM – Commercial; above it always MD), indentTol, scheduleSlipMD, stockTol, retention, tds, advRecovery |
+| `settings` | Company letterhead and quotation format per account | ent → company, address, gstin, logo, terms, poTerms (terms printed on the PO)… |
 | `team` | Named people per project role | pid → {PPH, PMCOM, PMCIV, SE, …} |
 
 ## Pre-construction and contract
@@ -77,9 +77,9 @@ With the company server, **Settings → Full backup** (administrator) downloads 
 |---|---|---|
 | `mm` | Material master per project | pid → [item, unit, rate, allow (wastage %), open, min, wbs, vendor] |
 | `indents` | Indents (D-19) | id, pid, item, qty, unit, need, status, po |
-| `rfqs` | **New.** Requests for quotation | id, pid, item, spec, qty, unit, need, due, vendors[], quotes {vendor: {rate, days, terms, at}}, status, cs, po, ind |
-| `cs` | Comparative statements (D-20) | id, pid, item, qty, quotes [[vendor, rate]×3], rec, reason, appr, rfq |
-| `pos` | Purchase orders (D-21) | id, pid, vendor, item, qty, unit, rate, ind, due, status |
+| `rfqs` | **New.** Requests for quotation | id, pid, item, spec, qty, unit, need, due, vendors[], quotes {vendor: {rate, disc %, frt (freight per unit), gst %, days, terms, valid, at, by}}, status (Sent / Quotes in / Comparative raised / CS approved / PO raised), cs, po, ind, by |
+| `cs` | Comparative statements (D-20) | id, pid, item, qty, unit, quotes [[vendor, delivered rate before GST, with GST]×3, ranked], det [[vendor, quote]] (full quotes), l1, rec, reason, appr, rfq, by. Approval kind `cs`, to the role from `csApprover` (`src/proc6.js`) |
+| `pos` | Purchase orders (D-21) | id, pid, vendor, item, qty, unit, rate (delivered, before GST), ind, due, status; from `src/proc6.js` also gst, q {rate, disc, frt, days, terms}, spec, rfq, cs, by, sent (date sent to the vendor, '' = not yet), sentBy, direct (1 = single-quote PO below the limit) |
 | `grns` | Goods receipts (D-22) per MG-SOP-MAT-001 | id, pid, po, sup, item, qc, qr, sd, acc; date, at, type (PO / without PO / NB = new item), ch, chd, inv, veh, gate, unit, qrcv, qrej, rejWhy, loc, by, ver, qcOk, sample, imgs[] (k = mat / bill); without PO: rate, why, reqBy, reg, wbs (approval kind `npo`) |
 | `mis` | Material issue slips (T6) | id (MIS/<code>/<FY>/NNNN), pid, date, at, wbs, act, tt (issued to: Supervisor / Site Engineer / Contractor), to, wo, purp, ncr (rework for NCR), lines[] (item, u, qty, rate, over), by, signed, imgs[], why, status |
 | `stock`, `recon`, `boqBal`, `physRatio` | Stock and reconciliation | per register |
