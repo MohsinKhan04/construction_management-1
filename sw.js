@@ -1,5 +1,5 @@
 /* Project Management — offline app shell */
-const CACHE = 'pm-app-v46';
+const CACHE = 'pm-app-v47';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 const SLOW_MS = 3500; // on a weak site network, open the saved copy after this long instead of waiting
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting())); });

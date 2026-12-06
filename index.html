@@ -10432,12 +10432,14 @@ statusStrip = function (p) {
   const s = pStatus(p); const t = (k, r, head, sub, big) => `<button type="button" class="stile ${big ? 'big ' : ''}${r}" data-act="pjDim" data-pid="${e(p.id)}" data-k="${k}" aria-label="${e(k)} — show details"><span class="k">${e(k === 'Overall' ? 'Overall status' : k)}</span><b>${head}</b><span>${sub}</span></button>`;
   return `<div class="stiles">${t('Overall', s.overall, p.stage === 9 ? 'In DLP' : ragTxt[s.overall], e(p.ent === 'INH' ? STAGES[p.stage].inh : STAGES[p.stage].t) + ' · ' + p.act + '% done', 1)}${DIMS.map(k => t(k, s.dims[k].r, RAGW[s.dims[k].r], e(s.dims[k].t))).join('')}</div>`;
 };
-const PJ_KP_TAB = [[/^Contract|budget value/i, 'commercial'], [/^Physical progress/i, 'wbs'], [/^Handover/i, 'schedule'], [/^Margin/i, 'commercial'], [/^Team/i, 'team']];
+/* Figure tiles open a pop-up on the overview (owner, 6 Dec 2026); closing it leaves the user where they were. Each pop-up has a button to the full tab. */
+const PJ_KP = [[/^Contract|budget value/i, 'value', 'commercial'], [/^Physical progress/i, 'progress', 'wbs'], [/^Handover/i, 'handover', 'schedule'], [/^Margin/i, 'margin', 'commercial'], [/^Team/i, 'team', 'team']];
+const pjCanMargin = () => canSee('cost');
 function pjKpClick(p, html) {
   const box = document.createElement('div'); box.innerHTML = html;
-  box.querySelectorAll('.kpi').forEach(k => { const l = (k.querySelector('.l') || k).textContent.trim(); const m = PJ_KP_TAB.find(x => x[0].test(l)); if (!m) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = k.className + ' kgo'; b.innerHTML = k.innerHTML + '<span class="kmore">Open ›</span>';
-    Object.assign(b.dataset, { act: 'pTab', pid: p.id, v: m[1] }); b.setAttribute('aria-label', l + ' — open ' + (PTABS.find(t => t[0] === m[1]) || [, ''])[1]); k.replaceWith(b); });
+  box.querySelectorAll('.kpi').forEach(k => { const l = (k.querySelector('.l') || k).textContent.trim(); const m = PJ_KP.find(x => x[0].test(l)); if (!m || (m[1] === 'margin' && !pjCanMargin())) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = k.className + ' kgo'; b.innerHTML = k.innerHTML + '<span class="kmore">Details ›</span>';
+    Object.assign(b.dataset, { act: 'pjKp', pid: p.id, k: m[1] }); b.setAttribute('aria-label', l + ' — show details'); k.replaceWith(b); });
   return box.innerHTML;
 }
 function pjEscCard(p) {
@@ -10501,6 +10503,85 @@ function pjDim(pid, k) {
   drawer(title, top + body);
 }
 Object.assign(ACT15, { pjDim: d => { closeOv(); pjDim(d.pid, d.k); }, pjTabGo: d => { closeOv(); ACT15.pTab({ pid: d.pid, v: d.v }); } });
+
+/* ---------- pop-ups behind the figure tiles, and the margin section on Contract & billing ---------- */
+const pjTabBtn = (pid, v) => `<button type="button" class="btn sm" data-act="pjTabGo" data-pid="${e(pid)}" data-v="${v}">Open the ${e((PTABS.find(t => t[0] === v) || [, v])[1])} tab</button>`;
+const pjPc = (a, b, d = 1) => b ? pct(a / b * 100, d) : '—';
+// same figures as Cost control (V.cost): revenue = contract value + approved variations; forecast = FAC per head, else budget
+function pjFig(p) {
+  const B = S.budget[p.id] || [], F = S.fac[p.id] || {}; const rows = B.map(x => ({ h: x[0], b: x[1], c: +x[2] || 0, a: +x[3] || 0, f: F[x[0]] ?? x[1] }));
+  const T = k => rows.reduce((s, r) => s + r[k], 0); return { rows, b: T('b'), c: T('c'), a: T('a'), f: T('f'), rev: p.value + (p.vars || 0) };
+}
+// a three-column figure table: what · amount · percentage
+const pjFigTable = (rows, pctHead, amtHead = 'Amount') => `<div class="tbl"><table><thead><tr><th>Item</th><th class="num">${amtHead}</th><th class="num" data-ml="%">${e(pctHead)}</th></tr></thead><tbody>${rows.map(r => r ? `<tr${r.b ? ' style="font-weight:600"' : ''}><td>${r.l}${r.s ? `<div class="sm muted" style="font-weight:400">${r.s}</div>` : ''}</td><td class="num">${r.v}</td><td class="num"${r.c ? ` style="color:var(--${r.c})"` : ''}>${r.p}</td></tr>` : '').join('')}</tbody></table></div>`;
+function pjMarginHtml(p) {
+  const F = pjFig(p);
+  if (p.ent === 'INH') {
+    let sold = '';
+    try { crmInit(); const B = (S.bookings || []).filter(b => b.pid === p.id && !b.cancel); if (B.length) sold = `<p class="sm" style="margin:12px 0 0">Sales booked so far: <b>${inr(B.reduce((s, b) => s + (+b.value || 0), 0))}</b> on ${B.length} unit${B.length === 1 ? '' : 's'} (details on Sales &amp; CRM).</p>`; } catch (x) { }
+    return pjRule('Own project — there is no contract margin. What protects the return is keeping cost within the approved budget.') + (F.rows.length ? pjFigTable([
+      { l: 'Approved cost budget', v: inr(F.b), p: '100%' },
+      { l: 'Actual cost to date', v: inr(F.a), p: pjPc(F.a, F.b), s: 'of budget · physical progress ' + p.act + '%' },
+      { l: 'Committed (open POs / WOs)', v: inr(F.c), p: pjPc(F.c, F.b) },
+      { l: 'Forecast cost at completion', v: inr(F.f), p: pjPc(F.f, F.b), b: 1 },
+      { l: F.f > F.b ? 'Forecast over budget' : 'Forecast saving', v: inr(Math.abs(F.f - F.b)), p: pjPc(Math.abs(F.f - F.b), F.b), b: 1, c: F.f > F.b ? 'bad' : 'good' }], 'of budget') : '<div class="empty">No cost budget for this project yet.</div>') + sold + pjOverHeads(F);
+  }
+  const R = F.rev, costM = p.margin != null ? p.value * p.margin / 100 : null;
+  if (!F.rows.length) return pjFigTable([{ l: 'Contract value', s: 'incl. approved variations', v: inr(R), p: '100%' }, costM != null ? { l: 'Margin at costing (estimate)', v: inr(costM), p: pct(p.margin, 1), b: 1 } : null], 'of contract value') + '<div class="empty" style="margin-top:10px">No cost budget for this project yet, so the forecast margin cannot be worked out.</div>';
+  const bm = R - F.b, fm = R - F.f, fmP = fm / R * 100, ch = p.margin != null ? fmP - p.margin : null;
+  return pjRule('Margin = contract value − cost. The forecast uses the forecast at completion from Cost control; a forecast margin below the costing margin goes to the MD.') + pjFigTable([
+    { l: 'Contract value', s: inr(p.value) + ' as awarded' + (p.vars ? ' + ' + inr(p.vars) + ' approved variations' : ''), v: inr(R), p: '100%' },
+    costM != null ? { l: 'Margin at costing (estimate)', s: 'as approved with the quotation', v: inr(costM), p: pct(p.margin, 1) } : null,
+    { l: 'Budget cost', v: inr(F.b), p: pjPc(F.b, R) },
+    { l: 'Budget margin', v: inr(bm), p: pjPc(bm, R), c: bm < 0 ? 'bad' : '' },
+    { l: 'Actual cost to date', s: 'physical progress ' + p.act + '%', v: inr(F.a), p: pjPc(F.a, R) },
+    { l: 'Committed (open POs / WOs)', v: inr(F.c), p: pjPc(F.c, R) },
+    { l: 'Forecast cost at completion', v: inr(F.f), p: pjPc(F.f, R) },
+    { l: 'Forecast margin', v: inr(fm), p: pct(fmP, 1), b: 1, c: fm < 0 || (ch != null && ch < 0) ? (fm < 0 ? 'bad' : 'warn') : 'good' },
+    ch != null ? { l: 'Change against costing', s: ch < 0 ? 'margin is being eroded' : 'margin is holding', v: inr(fm - (costM || 0)), p: (ch >= 0 ? '+' : '−') + Math.abs(ch).toFixed(1) + ' pts', b: 1, c: ch < 0 ? 'bad' : 'good' } : null
+  ], 'of contract value') + pjOverHeads(F, R);
+}
+function pjOverHeads(F, R) {
+  const O = F.rows.filter(r => r.f > r.b).sort((x, y) => (y.f - y.b) - (x.f - x.b)); if (!O.length) return F.rows.length ? '<p class="sm muted" style="margin:12px 0 0">Every cost head is forecast within its budget.</p>' : '';
+  return `<h4 style="margin:16px 0 8px">Cost heads forecast over budget (${O.length})</h4>` + table([{ t: 'Cost head', f: r => `<b>${e(r.h)}</b>` }, { t: 'Budget', num: 1, f: r => inr(r.b) }, { t: 'Forecast', num: 1, f: r => inr(r.f) }, { t: 'Over by', num: 1, f: r => `<b style="color:var(--bad)">${inr(r.f - r.b)}</b><div class="sm muted">${pjPc(r.f - r.b, r.b)} of head</div>` }].concat(R ? [{ t: 'Margin lost', num: 1, f: r => (r.f - r.b) / R * 100 >= 0.05 ? '−' + ((r.f - r.b) / R * 100).toFixed(1) + ' pts' : '< 0.1 pts' }] : []), O);
+}
+function pjValueHtml(p) {
+  const F = pjFig(p);
+  if (p.ent === 'INH') return pjFigTable([{ l: 'Project budget value', v: inr(p.value), p: '100%' }].concat(F.rows.length ? [
+    { l: 'Cost budget (by cost head)', v: inr(F.b), p: pjPc(F.b, p.value) }, { l: 'Actual cost to date', v: inr(F.a), p: pjPc(F.a, p.value) }, { l: 'Forecast cost at completion', v: inr(F.f), p: pjPc(F.f, p.value), b: 1, c: F.f > F.b ? 'warn' : '' }] : []), 'of budget value') + `<p class="sm muted" style="margin:10px 0 0">Physical progress ${p.act}% against plan ${p.plan}%.</p>`;
+  const R = F.rev, c = (S.contracts || {})[p.id], bills = S.clientBills.filter(b => b.pid === p.id);
+  const billed = bills.reduce((s, b) => s + (+b.amt || 0), 0), cert = bills.reduce((s, b) => s + (+b.certAmt || 0), 0), rec = bills.reduce((s, b) => s + (+b.recAmt || 0), 0);
+  const done = c ? workValueAt(p.id, TODAY) : null, boq = c ? c.items.reduce((t, it) => t + it.qty * it.rate, 0) : 0;
+  const V = S.vos.filter(v => v.pid === p.id);
+  return pjFigTable([
+    { l: 'Contract value as awarded', v: inr(p.value), p: '100%' },
+    { l: 'Approved variations', v: (p.vars ? '+' : '') + inr(p.vars || 0), p: (p.vars ? '+' : '') + pjPc(p.vars || 0, p.value), c: p.vars ? 'warn' : '' },
+    { l: 'Revised contract value', v: inr(R), p: pjPc(R, p.value), b: 1 },
+    done != null ? { l: 'Work done to date', s: 'from DPR progress · % of the contract BOQ (' + inr(boq) + ')', v: inr(done), p: pjPc(done, boq) } : { l: 'Physical progress', v: '—', p: p.act + '%' },
+    { l: 'Billed to the client', s: bills.length + ' bill' + (bills.length === 1 ? '' : 's'), v: inr(billed), p: pjPc(billed, R) },
+    { l: 'Certified by the client', v: inr(cert), p: pjPc(cert, R) },
+    { l: 'Received', v: inr(rec), p: pjPc(rec, R), c: 'good' },
+    { l: 'Still to bill', v: inr(Math.max(0, R - billed)), p: pjPc(Math.max(0, R - billed), R), b: 1 }
+  ], 'of value') + `<p class="sm muted" style="margin:6px 0 0">Percentages of the revised contract value; variations as a share of the value as awarded.</p>` +
+    `<h4 style="margin:16px 0 8px">Variation orders (D-37)</h4>` + table([{ t: 'VO', f: v => `<b>${e(v.id)}</b><div class="sm muted">${e(v.d)}</div>` }, { t: 'Proposed', num: 1, f: v => inr(v.val) }, { t: 'Approved', num: 1, f: v => v.valAppr ? inr(v.valAppr) : '—' }, { t: '% of awarded value', num: 1, f: v => pjPc(v.valAppr || v.val, p.value, 2) }, { t: 'Status', f: v => pill(v.status, /Approved/.test(v.status) ? 'good' : 'warn') }], V, { empty: 'No variation order on record.' });
+}
+function pjProgHtml(p) {
+  const w = S.wbs[p.id], spi = p.plan ? p.act / p.plan : 1;
+  let rows = []; if (w) { const l1 = w.els.filter(x => x.lvl === 1), l2 = w.els.filter(x => x.lvl === 2); rows = l1.map(g => { const ch = l2.filter(x => x.c.split('.')[0] === g.c); const tw = ch.reduce((s, x) => s + x.w, 0); return { g, w: tw, pc: ch.reduce((s, x) => s + x.w * wbsElPct(S, p.id, x), 0) / (tw || 1) }; }); }
+  return pjFigTable([{ l: 'Work done', v: p.act + '%', p: '' }, { l: 'Planned by today', v: p.plan + '%', p: '' }, { l: 'Ahead / behind plan', v: (p.act - p.plan >= 0 ? '+' : '−') + Math.abs(p.act - p.plan) + ' pts', p: 'SPI ' + spi.toFixed(2), b: 1, c: spi < 0.8 ? 'bad' : spi < 0.95 ? 'warn' : 'good' }], 'Index', 'Value') +
+    `<h4 style="margin:16px 0 8px">Progress by WBS element</h4>` + (w ? table([{ t: 'WBS', f: r => code(r.g.c) }, { t: 'Element', f: r => `<b>${e(r.g.n)}</b>` }, { t: 'Weight', num: 1, f: r => r.w + '%' }, { t: '% complete', f: r => `<div class="row" style="flex-wrap:nowrap;min-width:120px"><div style="flex:1">${bar(r.pc)}</div><span class="sm num" style="width:38px">${r.pc.toFixed(0)}%</span></div>` }], rows) : '<div class="empty">No WBS assigned yet.</div>');
+}
+function pjKp(pid, k) {
+  const p = P(pid); if (!p) return; const m = PJ_KP.find(x => x[1] === k); const tab = m ? m[2] : 'overview';
+  if (k === 'handover') return pjDim(pid, 'Schedule');
+  if (k === 'margin' && !pjCanMargin()) return;
+  const T = { value: p.ent === 'INH' ? 'budget value' : 'contract value', progress: 'physical progress', margin: p.ent === 'INH' ? 'cost against budget' : 'profit margin', team: 'team' };
+  const body = k === 'value' ? pjValueHtml(p) : k === 'progress' ? pjProgHtml(p) : k === 'margin' ? pjMarginHtml(p) : raciTeamCard(p);
+  drawer(`${e(p.short)} — ${T[k]}`, body + pjFoot(pjTabBtn(pid, tab), k === 'margin' || (k === 'value' && p.ent === 'INH') ? pjLink('#cost', 'Open cost control') : k === 'value' ? pjLink('#billing', 'Open billing & collections') : ''));
+}
+// Contract & billing tab: profit margin first (people who see Cost control only)
+projContractCard = (orig => p => { const c = orig(p); const m = pjCanMargin() ? card(p.ent === 'INH' ? 'Cost against budget' : 'Profit margin', pjMarginHtml(p), pjLink('#cost', 'Cost control')) : ''; return m ? m + (c || card('Contract', '<div class="empty">No contract linked to this project.</div>')) : c; })(projContractCard);
+Object.assign(ACT15, { pjKp: d => { closeOv(); pjKp(d.pid, d.k); } });
 
 /* ===== Clickable summary tiles on the module screens (owner request, 6 Dec 2026) =====
    Each tile opens the tab or jumps to the list on the same screen that holds its details, so the
