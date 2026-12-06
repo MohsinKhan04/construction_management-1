@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: fixed app shell — left nav rail of SOP-aligned modules, top context bar (entity, role, date), scrolling work area. */
 :root{
@@ -955,4 +955,127 @@ body.erp .top .crumb .menu:hover{background:#2B4258}
   .chip{min-height:32px}
   body.erp .eyebrow a{padding:8px 4px;margin:-8px -4px}
 }
+</style>
+<style>
+/* ================= Modern look (owner's UI sample, 6 Dec 2026): body.erp.mod — warm cream page, white rounded cards, light menu and top bar,
+   terracotta accent, pill buttons, status chips with a dot, segmented tabs. Professional (body.erp) and Colourful stay available. ================= */
+@media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.mod{--bg:#F6F1EA;--surface:#FFFFFF;--sunk:#FAF6F0;--hdr:#FAF6F0;--ink:#2A231D;--muted:#7A6E62;--line:#EAE1D5;--line2:#F1EAE0;--accent:#D0612D;--accent-soft:#FCEBDF;--accent-ink:#FFFFFF;--good:#2F8653;--good-soft:#E5F3EA;--warn:#B06F12;--warn-soft:#FBF0DA;--bad:#C0432F;--bad-soft:#FBE7E2;--hivis:#E3913A;--shell:#FBF8F3;--shell-ink:#2A231D;--shell-line:#EAE1D5;--shell-box:#FFFFFF;--side:#F8F3EC;--side-ink:#4A4037;--side-sel:#FFFFFF;--nav:#F8F3EC;--seg:#F0E8DD;--tbi:#5C5148;--tbi-h:#F1EAE0}}
+:root[data-theme="light"] body.erp.mod{--bg:#F6F1EA;--surface:#FFFFFF;--sunk:#FAF6F0;--hdr:#FAF6F0;--ink:#2A231D;--muted:#7A6E62;--line:#EAE1D5;--line2:#F1EAE0;--accent:#D0612D;--accent-soft:#FCEBDF;--accent-ink:#FFFFFF;--good:#2F8653;--good-soft:#E5F3EA;--warn:#B06F12;--warn-soft:#FBF0DA;--bad:#C0432F;--bad-soft:#FBE7E2;--hivis:#E3913A;--shell:#FBF8F3;--shell-ink:#2A231D;--shell-line:#EAE1D5;--shell-box:#FFFFFF;--side:#F8F3EC;--side-ink:#4A4037;--side-sel:#FFFFFF;--nav:#F8F3EC;--seg:#F0E8DD;--tbi:#5C5148;--tbi-h:#F1EAE0}
+body.erp.mod{--r:14px;--f-body:"Figtree","Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,sans-serif;--f-display:var(--f-body);font-size:14px;--shadow:0 1px 2px rgba(70,45,20,.04),0 6px 18px rgba(70,45,20,.05)}
+/* top bar */
+body.erp.mod .top{background:var(--shell);color:var(--shell-ink);border-bottom:1px solid var(--shell-line);padding-block:12px}
+body.erp.mod .top .crumb{color:var(--shell-ink);font:600 17px var(--f-body)}
+body.erp.mod #gsq{background:var(--shell-box,#24384B);color:var(--shell-ink);border:1px solid var(--shell-line);border-radius:12px;padding:8px 12px 8px 34px;font:14px var(--f-body)}
+body.erp.mod #gsq::placeholder{color:var(--muted)}body.erp.mod #gsq:focus{outline:2px solid color-mix(in srgb,var(--accent) 40%,transparent);background:var(--shell-box,#24384B)}
+body.erp.mod .gsi{color:var(--muted);left:11px}
+body.erp.mod .tbi{color:var(--tbi,#D5DFE8);border-radius:10px;width:36px;height:36px}body.erp.mod .tbi:hover{background:var(--tbi-h,#2B4258);color:var(--shell-ink)}
+body.erp.mod .ctx select{background:var(--shell-box,#24384B);color:var(--shell-ink);border:1px solid var(--shell-line);border-radius:10px;padding-block:7px}
+body.erp.mod .acctchip{background:var(--shell-box,#24384B);color:var(--shell-ink);border:1px solid var(--shell-line);border-radius:10px}
+body.erp.mod .today{color:var(--muted);border-color:var(--shell-line);border-radius:10px}
+body.erp.mod .demo{background:var(--warn-soft);color:var(--warn);border-radius:999px}
+body.erp.mod .ctx label{color:var(--muted)}
+/* side menu */
+body.erp.mod .nav{background:var(--side);border-right:1px solid var(--line);padding-inline:14px}
+body.erp.mod .brand{border-bottom:0;padding:6px 8px 14px;margin:0 0 6px}
+body.erp.mod .brand .mark{border-radius:11px;width:38px;height:38px;box-shadow:0 2px 6px rgba(70,45,20,.15)}
+body.erp.mod .brand b{font:700 17px var(--f-body)}
+body.erp.mod .acctsw{border-radius:10px;background:var(--surface);border-color:var(--line)}
+body.erp.mod .nav h6{text-transform:uppercase;letter-spacing:.08em;font:600 11px var(--f-body);color:var(--muted);padding-top:6px}
+body.erp.mod .nav a{font-size:14px;padding:8px 12px;border-radius:10px;gap:10px;color:var(--side-ink);border:1px solid transparent}
+body.erp.mod .nav a:hover{background:color-mix(in srgb,var(--surface) 60%,transparent)}
+body.erp.mod .nav a.on{background:var(--side-sel);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(70,45,20,.08);border-color:var(--line)}
+body.erp.mod .nav a.on .ic{color:var(--accent);opacity:1}
+body.erp.mod .nav a .cnt{border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+/* page header: big title on the page, no box */
+body.erp.mod .work{padding-top:22px}
+body.erp.mod .wrap{gap:18px}
+body.erp.mod .ph{background:none;border:0;padding:0 0 4px;align-items:flex-end}
+body.erp.mod .ph h1{font:700 28px var(--f-body);letter-spacing:-.015em}
+body.erp.mod .eyebrow{font-size:13px;margin-bottom:4px}
+/* cards */
+body.erp.mod .card{border-radius:18px;border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden}
+body.erp.mod .card>header{background:none;padding:16px 20px 12px;border-bottom:1px solid var(--line2)}
+body.erp.mod .card>header h3{font:600 16px var(--f-body)}
+body.erp.mod .card>.bd{padding:16px 20px}body.erp.mod .card>.bd.flush{padding:0}
+/* tables: quiet header, no grid lines, no stripes */
+body.erp.mod th,body.erp.mod table th{background:none;color:var(--muted);font:500 12.5px var(--f-body);border-right:0;border-bottom:1px solid var(--line);padding:10px 14px}
+body.erp.mod td{border-right:0;padding:11px 14px;border-bottom:1px solid var(--line2)}
+body.erp.mod tbody tr:nth-child(even) td{background:none}
+body.erp.mod tbody tr:last-child td{border-bottom:0}
+body.erp.mod tbody tr.click:hover td{background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
+/* figure tiles */
+body.erp.mod .kpis{gap:14px}
+body.erp.mod .kpi{border:1px solid var(--line);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow);gap:4px}
+body.erp.mod .kpi.bad,body.erp.mod .kpi.warn,body.erp.mod .kpi.good{border-left:1px solid var(--line)}
+body.erp.mod .kpi .l{font-size:13.5px;color:var(--muted);display:flex;align-items:center;gap:7px}
+body.erp.mod .kpi.bad .l::before,body.erp.mod .kpi.warn .l::before,body.erp.mod .kpi.good .l::before{content:"";width:8px;height:8px;border-radius:50%;flex:none;background:var(--good)}
+body.erp.mod .kpi.warn .l::before{background:var(--warn)}body.erp.mod .kpi.bad .l::before{background:var(--bad)}
+body.erp.mod .kpi .v{font:700 28px var(--f-body);letter-spacing:-.01em}
+body.erp.mod .kpi .s{font-size:13px}
+body.erp.mod .kpi.warn .s,body.erp.mod .kpi.bad .s{color:var(--muted)}
+body.erp.mod button.kpi.kgo:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 2px 4px rgba(70,45,20,.05),0 10px 24px rgba(70,45,20,.08)}
+body.erp.mod button.kpi.kgo .kmore{font-size:12.5px;font-weight:600}
+/* buttons, inputs, chips */
+body.erp.mod .btn{border-radius:11px;font:600 13.5px var(--f-body);padding:8px 15px;border-color:var(--line)}
+body.erp.mod .btn.sm{border-radius:9px;font-size:12.5px;padding:5px 11px}
+body.erp.mod .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 2px 8px color-mix(in srgb,var(--accent) 30%,transparent)}
+body.erp.mod .btn.pri:hover{filter:brightness(1.05)}
+body.erp.mod select,body.erp.mod input[type=text],body.erp.mod input[type=number],body.erp.mod input[type=date],body.erp.mod input[type=email],body.erp.mod input[type=tel],body.erp.mod input[type=password],body.erp.mod input:not([type]):not(.tsin),body.erp.mod textarea{border-radius:10px}
+body.erp.mod .pill{border-radius:999px;padding:2px 10px;font:600 12px var(--f-body);border:0}
+body.erp.mod .pill.good::before,body.erp.mod .pill.warn::before,body.erp.mod .pill.bad::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+body.erp.mod .chip{border-radius:999px}
+body.erp.mod .rule{border-radius:14px;border:0;background:var(--accent-soft);border-left:0;padding:12px 16px}
+body.erp.mod .bar{height:8px;border-radius:999px;background:var(--line2)}body.erp.mod .bar i{border-radius:999px}
+/* segmented tabs */
+body.erp.mod .tabs{border:0;background:var(--seg,var(--sunk));border-radius:13px;padding:4px;gap:2px;width:fit-content;max-width:100%}
+body.erp.mod .tabs button{border:0;border-radius:10px;padding:7px 14px;margin:0;font:500 13.5px var(--f-body);color:var(--muted)}
+body.erp.mod .tabs button:hover{color:var(--ink)}
+body.erp.mod .tabs button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(70,45,20,.12)}
+body.erp.mod .ptabs{border:0;background:var(--seg,var(--sunk));border-radius:14px;padding:4px;gap:2px;width:fit-content;max-width:100%;margin:6px 0 20px}
+body.erp.mod .ptabs button{padding:8px 16px;border-radius:10px;border:0;margin:0;font:500 14px var(--f-body)}
+body.erp.mod .ptabs button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(70,45,20,.12)}
+/* lists of alerts / to-dos: a dot instead of a bar */
+body.erp.mod .alert{grid-template-columns:10px 1fr auto;padding:14px 20px;gap:14px}
+body.erp.mod .alert .sev{align-self:start;width:9px;height:9px;border-radius:50%;margin-top:6px}
+body.erp.mod .alert .m{font-weight:600;font-size:14px}
+body.erp.mod .alert .r{font-size:12.5px}
+/* status tiles and matrix */
+body.erp.mod .stile{border-radius:16px;padding:14px 16px;border-left-width:1px;box-shadow:var(--shadow)}
+body.erp.mod .stile b{font-size:17px}body.erp.mod .stile.big b{font-size:24px}
+body.erp.mod .stile .k{letter-spacing:.06em}
+body.erp.mod .stile.G b::before,body.erp.mod .stile.A b::before,body.erp.mod .stile.R b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor;margin-right:7px;vertical-align:2px}
+/* task board: soft column headers with a dot, rounded cards */
+body.erp.mod .kcol{background:var(--seg,var(--sunk));border:0;border-radius:16px;padding:10px}
+body.erp.mod .kh{background:none!important;color:var(--ink);padding:4px 6px 8px;font-size:14px;justify-content:flex-start;gap:8px}
+body.erp.mod .kh b{display:flex;align-items:center;gap:8px}body.erp.mod .kh span{color:var(--muted);font-weight:500}
+body.erp.mod .kh b::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--muted)}
+body.erp.mod .kh.Open b::before{background:#8A8178}body.erp.mod .kh.Inprogress b::before{background:#3F7CC0}body.erp.mod .kh.Blocked b::before{background:var(--bad)}body.erp.mod .kh.Verify b::before{background:var(--accent)}body.erp.mod .kh.Done b::before{background:var(--good)}
+body.erp.mod .tcard{border-radius:14px;border-left-width:1px;padding:12px 14px;box-shadow:0 1px 2px rgba(70,45,20,.05)}
+body.erp.mod .tcard.High{box-shadow:inset 3px 0 0 var(--bad),0 1px 2px rgba(70,45,20,.05)}body.erp.mod .tcard.Medium{box-shadow:inset 3px 0 0 var(--warn),0 1px 2px rgba(70,45,20,.05)}
+body.erp.mod .tcard:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+body.erp.mod .chain .lnk{border-radius:12px;background:var(--surface)!important}body.erp.mod .chain .lnk.on{background:var(--accent)!important;border-color:var(--accent)}
+/* pop-ups */
+body.erp.mod .drawer{border-radius:20px 0 0 20px}
+body.erp.mod .modal{border-radius:20px}
+body.erp.mod .drawer>header,body.erp.mod .modal>header{background:none}
+/* phones: light header, same cards */
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){
+  body.erp.mod .top{background:var(--shell);border-bottom:1px solid var(--shell-line)}
+  body.erp.mod .ph h1{font-size:24px}
+  body.erp.mod .card,body.erp.mod .kpi{border-radius:16px}
+  body.erp.mod .kpi{padding:14px 16px}body.erp.mod .kpi .v{font-size:22px}body.erp.mod .kpi .l{font-size:13px}
+  body.erp.mod .drawer{border-radius:0}
+}
+/* calm status matrix for both ERP looks (owner: loud colours, uneven cells) */
+body.erp table.board td{vertical-align:top}
+body.erp table.board td,body.erp table.board th{padding:8px 6px}body.erp table.board td:first-child,body.erp table.board th:first-child{padding-left:14px}
+body.erp .cell{color:var(--ink);background:none;border:1px solid transparent;border-radius:10px;padding:6px 8px;min-height:50px;min-width:0;font-size:12px;gap:2px;line-height:1.3}
+body.erp .cell b{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+body.erp .cell b::before{content:"";width:8px;height:8px;border-radius:50%;flex:none;background:var(--muted)}
+body.erp .cell.G b{color:var(--good)}body.erp .cell.G b::before{background:var(--good)}
+body.erp .cell.A{background:color-mix(in srgb,var(--warn) 7%,var(--surface));border-color:color-mix(in srgb,var(--warn) 22%,var(--line))}body.erp .cell.A b{color:var(--warn)}body.erp .cell.A b::before{background:var(--warn)}
+body.erp .cell.R{background:color-mix(in srgb,var(--bad) 7%,var(--surface));border-color:color-mix(in srgb,var(--bad) 22%,var(--line))}body.erp .cell.R b{color:var(--bad)}body.erp .cell.R b::before{background:var(--bad)}
+body.erp .cell.N b{color:var(--muted)}
+body.erp .cell:not(:has(b+*)){min-height:0}
+body.erp.mod .alert .pill::before{content:none}
 </style>
