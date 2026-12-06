@@ -1105,6 +1105,16 @@ body.erp.mod .alert .pill::before{content:none}
 .dprlist td:nth-child(6){width:13%}
 .dprlist th:nth-child(4),.dprlist td:nth-child(4),.dprlist th:nth-child(7),.dprlist td:nth-child(7){text-align:center}
 }
+/* Modern look in dark mode: slate navy #0F172A (owner, 6 Dec 2026). Status colours come from the shared dark set. */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body.erp.mod{--bg:#0F172A;--surface:#1E293B;--sunk:#172036;--hdr:#131C31;--ink:#E2E8F0;--muted:#94A3B8;--line:#334155;--line2:#263248;--accent:#F08A55;--accent-soft:#3A2A25;--accent-ink:#0F172A;--shell:#0B1222;--shell-ink:#E2E8F0;--shell-line:#1E293B;--shell-box:#1E293B;--side:#0B1222;--side-ink:#CBD5E1;--side-sel:#1E293B;--nav:#0B1222;--nav-ink:#CBD5E1;--nav-sel:#1E293B;--seg:#172036;--tbi:#CBD5E1;--tbi-h:#1E293B;--shadow:0 1px 2px rgba(0,0,0,.25),0 6px 18px rgba(0,0,0,.18)}}
+:root[data-theme="dark"] body.erp.mod{--bg:#0F172A;--surface:#1E293B;--sunk:#172036;--hdr:#131C31;--ink:#E2E8F0;--muted:#94A3B8;--line:#334155;--line2:#263248;--accent:#F08A55;--accent-soft:#3A2A25;--accent-ink:#0F172A;--shell:#0B1222;--shell-ink:#E2E8F0;--shell-line:#1E293B;--shell-box:#1E293B;--side:#0B1222;--side-ink:#CBD5E1;--side-sel:#1E293B;--nav:#0B1222;--nav-ink:#CBD5E1;--nav-sel:#1E293B;--seg:#172036;--tbi:#CBD5E1;--tbi-h:#1E293B;--shadow:0 1px 2px rgba(0,0,0,.25),0 6px 18px rgba(0,0,0,.18)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body.erp.mod tbody tr:nth-child(even) td{background:none}}
+:root[data-theme="dark"] body.erp.mod tbody tr:nth-child(even) td{background:none}
+/* Modern colour scheme Midnight navy (light mode) */
+@media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.mod.mpal-navy{--bg:#F4F6F9;--sunk:#F8FAFC;--hdr:#F8FAFC;--ink:#0F172A;--muted:#64748B;--line:#E2E8F0;--line2:#EEF2F6;--accent:#0F172A;--accent-soft:#E2E8F0;--shell:#FAFBFC;--shell-ink:#0F172A;--shell-line:#E2E8F0;--side:#F1F4F8;--side-ink:#334155;--nav:#F1F4F8;--seg:#E5E9F0;--tbi:#475569;--tbi-h:#EEF2F6}}
+:root[data-theme="light"] body.erp.mod.mpal-navy{--bg:#F4F6F9;--sunk:#F8FAFC;--hdr:#F8FAFC;--ink:#0F172A;--muted:#64748B;--line:#E2E8F0;--line2:#EEF2F6;--accent:#0F172A;--accent-soft:#E2E8F0;--shell:#FAFBFC;--shell-ink:#0F172A;--shell-line:#E2E8F0;--side:#F1F4F8;--side-ink:#334155;--nav:#F1F4F8;--seg:#E5E9F0;--tbi:#475569;--tbi-h:#EEF2F6}
+/* quotation preview is paper: no dark row stripes inside it */
+.qwrap table:not(.qitems) tbody tr:nth-child(even) td{background:transparent!important}.qwrap .qitems tbody tr:nth-child(even) td{background:#f9fafb!important}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -6209,15 +6219,21 @@ function palApply(v) { const on = lookGet() === 'erp'; PALS.forEach(p => documen
 function palSet(v) { try { localStorage.setItem(PAL_KEY, v); } catch (x) { /* per-browser preference only */ } palApply(v); }
 palApply(palGet());
 /* colour scheme of the Modern look (owner, 6 Dec 2026: keep colour options). Own key, so a Professional choice does not carry over; Terracotta (the sample) by default; light mode only, like Professional. */
-const MPAL_KEY = 'pm-palette-mod', MPALS = [['terra', 'Terracotta', '#F6F1EA', '#D0612D'], ['stone', 'Warm stone', '#F4F1EC', '#3E5F7D'], ['sage', 'Sage green', '#EFF3F0', '#2F6D58'], ['teal', 'Calm teal', '#EDF4F5', '#18727C'], ['indigo', 'Soft indigo', '#F1F2F8', '#4655A6'], ['blue', 'Professional blue', '#F0F3F7', '#2459A8']];
+const MPAL_KEY = 'pm-palette-mod', MPALS = [['terra', 'Terracotta', '#F6F1EA', '#D0612D'], ['stone', 'Warm stone', '#F4F1EC', '#3E5F7D'], ['sage', 'Sage green', '#EFF3F0', '#2F6D58'], ['teal', 'Calm teal', '#EDF4F5', '#18727C'], ['indigo', 'Soft indigo', '#F1F2F8', '#4655A6'], ['blue', 'Professional blue', '#F0F3F7', '#2459A8'], ['navy', 'Midnight navy', '#F4F6F9', '#0F172A']];
 function mpalGet() { let v = 'terra'; try { v = localStorage.getItem(MPAL_KEY) || 'terra'; } catch (x) { /* default */ } return MPALS.some(p => p[0] === v) ? v : 'terra'; }
 function mpalApply(v) { const on = lookGet() === 'mod'; MPALS.forEach(p => document.body.classList.toggle('mpal-' + p[0], on && p[0] === v && p[0] !== 'terra')); }
 function mpalSet(v) { try { localStorage.setItem(MPAL_KEY, v); } catch (x) { /* per-browser preference only */ } mpalApply(v); }
 mpalApply(mpalGet());
+/* light or dark (owner, 6 Dec 2026): follow the device (default), or always light / always dark. Per browser; all looks. The styles read <html data-theme>. */
+const MODE_KEY = 'pm-theme', MODES = [['auto', 'Follow device'], ['light', 'Light'], ['dark', 'Dark']];
+function modeGet() { let v = 'auto'; try { v = localStorage.getItem(MODE_KEY) || 'auto'; } catch (x) { /* default */ } return MODES.some(m => m[0] === v) ? v : 'auto'; }
+function modeApply(v) { const r = document.documentElement; if (v === 'light' || v === 'dark') r.dataset.theme = v; else if (r.dataset.theme && r.dataset.pmTheme) delete r.dataset.theme; if (v === 'light' || v === 'dark') r.dataset.pmTheme = '1'; else delete r.dataset.pmTheme; }
+function modeSet(v) { try { localStorage.setItem(MODE_KEY, v); } catch (x) { /* per-browser preference only */ } modeApply(v); }
+modeApply(modeGet());
 const palPick = (list, cur, act, def) => `<div class="sm" style="margin:14px 0 6px;font-weight:600">Colour scheme</div><div class="row" style="gap:8px;flex-wrap:wrap">${list.map(([k, t, bg, ac]) => `<button type="button" class="btn ${cur === k ? 'pri' : ''}" data-act="${act}" data-v="${k}"><span aria-hidden="true" style="display:inline-block;width:22px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.18);background:linear-gradient(90deg,${bg} 50%,${ac} 50%)"></span>${t}${k === def ? ' (default)' : ''}</button>`).join('')}</div>`;
 const _vSettingsLook = V.settings;
-V.settings = () => _vSettingsLook() + card('Appearance', `<div class="row" style="gap:8px;flex-wrap:wrap">${[['mod', 'Modern'], ['erp', 'Professional (ERP)'], ['classic', 'Colourful']].map(([k, t]) => `<button class="btn ${lookGet() === k ? 'pri' : ''}" data-act="lookSet" data-v="${k}">${t}</button>`).join('')}</div>${lookGet() === 'erp' ? palPick(PALS, palGet(), 'palSet', 'stone') : lookGet() === 'mod' ? palPick(MPALS, mpalGet(), 'mpalSet', 'terra') : ''}<p class="sm muted" style="margin:8px 0 0">Status colours — red, amber and green tiles, pills, alerts and counts — stay the same in every look and scheme. On a phone or computer set to dark mode the app shows its dark colours. Saved for this browser.</p>`);
-Object.assign(ACT15, { lookSet: d => { lookSet(d.v); rerender(); }, palSet: d => { palSet(d.v); rerender(); }, mpalSet: d => { mpalSet(d.v); rerender(); } });
+V.settings = () => _vSettingsLook() + card('Appearance', `<div class="row" style="gap:8px;flex-wrap:wrap">${[['mod', 'Modern'], ['erp', 'Professional (ERP)'], ['classic', 'Colourful']].map(([k, t]) => `<button class="btn ${lookGet() === k ? 'pri' : ''}" data-act="lookSet" data-v="${k}">${t}</button>`).join('')}</div><div class="sm" style="margin:14px 0 6px;font-weight:600">Light or dark</div><div class="row" style="gap:8px;flex-wrap:wrap">${MODES.map(([k, t]) => `<button type="button" class="btn ${modeGet() === k ? 'pri' : ''}" data-act="modeSet" data-v="${k}">${k === 'dark' ? '☾ ' : k === 'light' ? '☀ ' : ''}${t}${k === 'auto' ? ' (default)' : ''}</button>`).join('')}</div>${lookGet() === 'erp' ? palPick(PALS, palGet(), 'palSet', 'stone') : lookGet() === 'mod' ? palPick(MPALS, mpalGet(), 'mpalSet', 'terra') : ''}<p class="sm muted" style="margin:8px 0 0">Status colours — red, amber and green tiles, pills, alerts and counts — stay the same in every look and scheme. Colour schemes apply in light mode; dark mode has its own colours. Saved for this browser.</p>`);
+Object.assign(ACT15, { lookSet: d => { lookSet(d.v); rerender(); }, palSet: d => { palSet(d.v); rerender(); }, mpalSet: d => { mpalSet(d.v); rerender(); }, modeSet: d => { modeSet(d.v); rerender(); } });
 
 /* ---------- ERP chrome: module icons, global search, help button, compact page headers ---------- */
 const IC = {

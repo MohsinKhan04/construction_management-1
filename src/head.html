@@ -1100,4 +1100,14 @@ body.erp.mod .alert .pill::before{content:none}
 .dprlist td:nth-child(6){width:13%}
 .dprlist th:nth-child(4),.dprlist td:nth-child(4),.dprlist th:nth-child(7),.dprlist td:nth-child(7){text-align:center}
 }
+/* Modern look in dark mode: slate navy #0F172A (owner, 6 Dec 2026). Status colours come from the shared dark set. */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body.erp.mod{--bg:#0F172A;--surface:#1E293B;--sunk:#172036;--hdr:#131C31;--ink:#E2E8F0;--muted:#94A3B8;--line:#334155;--line2:#263248;--accent:#F08A55;--accent-soft:#3A2A25;--accent-ink:#0F172A;--shell:#0B1222;--shell-ink:#E2E8F0;--shell-line:#1E293B;--shell-box:#1E293B;--side:#0B1222;--side-ink:#CBD5E1;--side-sel:#1E293B;--nav:#0B1222;--nav-ink:#CBD5E1;--nav-sel:#1E293B;--seg:#172036;--tbi:#CBD5E1;--tbi-h:#1E293B;--shadow:0 1px 2px rgba(0,0,0,.25),0 6px 18px rgba(0,0,0,.18)}}
+:root[data-theme="dark"] body.erp.mod{--bg:#0F172A;--surface:#1E293B;--sunk:#172036;--hdr:#131C31;--ink:#E2E8F0;--muted:#94A3B8;--line:#334155;--line2:#263248;--accent:#F08A55;--accent-soft:#3A2A25;--accent-ink:#0F172A;--shell:#0B1222;--shell-ink:#E2E8F0;--shell-line:#1E293B;--shell-box:#1E293B;--side:#0B1222;--side-ink:#CBD5E1;--side-sel:#1E293B;--nav:#0B1222;--nav-ink:#CBD5E1;--nav-sel:#1E293B;--seg:#172036;--tbi:#CBD5E1;--tbi-h:#1E293B;--shadow:0 1px 2px rgba(0,0,0,.25),0 6px 18px rgba(0,0,0,.18)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body.erp.mod tbody tr:nth-child(even) td{background:none}}
+:root[data-theme="dark"] body.erp.mod tbody tr:nth-child(even) td{background:none}
+/* Modern colour scheme Midnight navy (light mode) */
+@media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.mod.mpal-navy{--bg:#F4F6F9;--sunk:#F8FAFC;--hdr:#F8FAFC;--ink:#0F172A;--muted:#64748B;--line:#E2E8F0;--line2:#EEF2F6;--accent:#0F172A;--accent-soft:#E2E8F0;--shell:#FAFBFC;--shell-ink:#0F172A;--shell-line:#E2E8F0;--side:#F1F4F8;--side-ink:#334155;--nav:#F1F4F8;--seg:#E5E9F0;--tbi:#475569;--tbi-h:#EEF2F6}}
+:root[data-theme="light"] body.erp.mod.mpal-navy{--bg:#F4F6F9;--sunk:#F8FAFC;--hdr:#F8FAFC;--ink:#0F172A;--muted:#64748B;--line:#E2E8F0;--line2:#EEF2F6;--accent:#0F172A;--accent-soft:#E2E8F0;--shell:#FAFBFC;--shell-ink:#0F172A;--shell-line:#E2E8F0;--side:#F1F4F8;--side-ink:#334155;--nav:#F1F4F8;--seg:#E5E9F0;--tbi:#475569;--tbi-h:#EEF2F6}
+/* quotation preview is paper: no dark row stripes inside it */
+.qwrap table:not(.qitems) tbody tr:nth-child(even) td{background:transparent!important}.qwrap .qitems tbody tr:nth-child(even) td{background:#f9fafb!important}
 </style>
