@@ -10246,15 +10246,9 @@ V.procurement = (...a) => {
   if (rb && ib) { s = s.replace(rb[0], ''); s = s.replace(ib[0], ib[0] + rb[0]); }
   const ti = s.indexOf('<div class="tabs">'), tj = ti >= 0 ? s.indexOf('</div>', ti) + 6 : -1;
   if (tj > 0 && (tab === 'indents' || tab === 'rfq' || tab === 'po')) s = s.slice(0, tj) + (tab === 'indents' ? indTab(pid) : tab === 'rfq' ? rfqTab2(pid) : poTab(pid));
-  if (canBuy()) { const c2 = s.indexOf('<div class="chain">'); if (c2 >= 0) s = s.slice(0, c2) + focWait(purWait(pid), 'Nothing is waiting for purchase on this project.', 'Purchase — waiting for you') + s.slice(c2); }
   return s;
 };
-const _vDashP = V.dashboard;
-V.dashboard = (...a) => {
-  const s = _vDashP(...a); if (S.role !== 'PM – Commercial' || typeof s !== 'string') return s;
-  const box = document.createElement('div'); box.innerHTML = s; const ph = [...box.children].find(x => x.classList.contains('ph'));
-  const w = focWait(purWait(), 'Nothing is waiting for purchase.', 'Purchase — waiting for you'); if (ph) ph.insertAdjacentHTML('afterend', w); else box.insertAdjacentHTML('afterbegin', w); return box.innerHTML;
-};
+/* 6 Dec: the owner asked to remove the "Purchase — waiting for you" list from the dashboard and the Procurement page; purWait() is kept unused */
 (() => { const vs = V.settings; V.settings = (...a) => { const s = vs(...a); return typeof s === 'string' ? s + purSetCard() : s; }; })();
 function purSetCard() {
   const c = purCfg(), md = S.role === 'MD', dis = md ? '' : ' disabled', st = settingsOf();
