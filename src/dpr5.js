@@ -10,10 +10,11 @@
    - quality tests of that day are listed with their test report
    - hindrances & escalations: each line names the person it is escalated to; it goes to the Hindrance Register and to
      that person's Alerts and notifications
-   - every photo carries its own remark; at least DPR_MIN_PHOTOS photos
+   - at least DPR_MIN_PHOTOS photos; a remark under each photo is optional (owner, 6 Dec 2026: two photos, remark not mandatory)
+   - the date list shows every date of the last 7 days, Sundays included (owner, 6 Dec 2026); older than 48 hours stay locked until PM – Civil unlocks
    - mandatory: work done, material received (or "none today"), material issued (or "none today"), labour planned and
      present, photos, plan for tomorrow */
-const DPR_MIN_PHOTOS = 4;
+const DPR_MIN_PHOTOS = 2;
 const incDate = i => String(i.date || i.dt || '').slice(0, 10);
 const incOn = (pid, date) => (S.incidents || []).filter(i => i.pid === pid && incDate(i) === date && i.status !== 'Cancelled');
 const safRepOn = (pid, date) => (S.safDaily || []).find(r => r.pid === pid && r.date === date);
@@ -29,7 +30,7 @@ function escPeople() {
 dprForm = function (pid, keep) {
   pid = pid || defP(); const p = P(pid); keep = keep || {};
   const W = S.wbs[pid]; if (!W) { toast('Assign a WBS to ' + (p ? p.short : 'this project') + ' first (Project WBS page)'); S.pf = pid; location.hash = '#wbs'; return; }
-  const dates = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(TODAY, -k)).filter(x => dow(x) !== 0); if (keep.force && keep.ddate && !dates.includes(keep.ddate)) dates.push(keep.ddate);
+  const dates = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(TODAY, -k)); if (keep.force && keep.ddate && !dates.includes(keep.ddate)) dates.push(keep.ddate);
   const lockd = x => dprLocked(pid, x) && !(keep.force && x === keep.ddate);
   const ddate = keep.ddate && dates.includes(keep.ddate) && !lockd(keep.ddate) ? keep.ddate : TODAY;
   const ex = S.dprs.find(d => d.pid === pid && d.date === ddate) || null; const exSt = dprSt(ex);
@@ -76,14 +77,14 @@ dprForm = function (pid, keep) {
   const fv = (k, dflt) => ex && ex[k] != null ? ex[k] : dflt;
   const H = t => `<div class="code" style="margin-bottom:6px">${t}</div>`;
   const chk = (n, t, on) => `<label class="dprnil"><input type="checkbox" name="${n}" value="1" ${on ? 'checked' : ''}> ${t}</label>`;
-  modal(`Daily Progress Report · D-08`, `${rule(`<b>${e(p.code)} · ${e(p.short)} · ${fd(ddate)}</b> — Site Engineer fills by 6:30 pm; ${DPR_APPROVER} approves (or returns with remarks) by 7 pm and forwards to MD. <b>Required:</b> work done, material received and issued (or tick “none today”), labour planned and present, at least ${DPR_MIN_PHOTOS} photos with a remark each, plan for tomorrow.<br><span class="sm">${srcNote} · ${nOpen} open of ${els.length} elements.</span>${exNote}`)}
+  modal(`Daily Progress Report · D-08`, `${rule(`<b>${e(p.code)} · ${e(p.short)} · ${fd(ddate)}</b> — Site Engineer fills by 6:30 pm; ${DPR_APPROVER} approves (or returns with remarks) by 7 pm and forwards to MD. <b>Required:</b> work done, material received and issued (or tick “none today”), labour planned and present, at least ${DPR_MIN_PHOTOS} photos, plan for tomorrow.<br><span class="sm">${srcNote} · ${nOpen} open of ${els.length} elements.</span>${exNote}`)}
     <div class="form"><div class="f"><label for="f-pid">Project</label><select id="f-pid" name="pid">${projOpts.map(([k, t]) => `<option value="${k}" ${k === pid ? 'selected' : ''}>${e(t)}</option>`).join('')}</select></div><div class="f"><label for="f-ddate">DPR date</label><select id="f-ddate" name="ddate">${dates.map(x => `<option value="${x}" ${lockd(x) ? 'disabled' : ''} ${x === ddate ? 'selected' : ''}>${fd(x)}${apprOn(x) ? ' – approved' : x === TODAY ? ' (today)' : lockd(x) ? ' – locked (needs PM unlock)' : ' – late entry'}</option>`).join('')}</select></div><div class="f"><label for="f-weather">Weather</label><select id="f-weather" name="weather">${['Clear', 'Sunny', 'Cloudy', 'Rain (intermittent)', 'Heavy rain'].map(o => `<option ${o === (keep.weather || (ex && ex.weather)) ? 'selected' : ''}>${o}</option>`).join('')}</select></div></div>
     <div>${H(`1 · WORK DONE TODAY AND PLAN FOR TOMORROW — PROJECT WBS · ${nOpen} open element${nOpen === 1 ? '' : 's'}`)}<div class="tbl dprwbs dprc"><table><thead><tr><th>WBS</th><th>Element</th><th class="num">Scope</th><th class="num" data-ml="Done">Done to date</th><th class="num">Balance</th><th data-ml="Progress">% complete</th><th class="num" data-ml="Plan today">Plan today</th><th class="num">Actual today</th><th class="num" data-ml="Plan tomorrow">Plan for tomorrow</th></tr></thead><tbody>${rowsW}</tbody></table></div>${nFin ? `<button type="button" class="btn sm dprfintog" aria-expanded="false">Show ${nFin} completed element${nFin === 1 ? '' : 's'}</button>` : ''}<div class="hint sm muted" style="margin-top:4px">A quantity above the balance is accepted with a reason — the extra quantity shows in Billing as “Over contract — raise VO”. Lump-sum (LS) elements take % progress. “Plan for tomorrow” becomes tomorrow's “Plan today”.</div>
       <div class="form" style="margin-top:8px"><div class="f w"><label for="f-tomorrow">Plan for tomorrow — notes (optional)</label><input id="f-tomorrow" name="tomorrow" value="${e(fv('tomNote', ''))}" placeholder="e.g. L5 slab shuttering, inspection by consultant at 11 am"></div><div class="f w">${chk('noTom', 'Site closed tomorrow (holiday / no work planned)', fv('noTom', 0))}</div></div></div>
     <div>${H('2 · LABOUR — PLANNED AND PRESENT (BOTH ENTERED BY THE SITE ENGINEER)')}<div class="tbl dprc"><table><thead><tr><th>Trade</th><th>Contractor</th><th class="num">Planned</th><th class="num">Present</th></tr></thead><tbody id="dprLab">${labRows.map(labRow).join('')}</tbody></table></div><button type="button" class="btn sm" id="dprLabAdd" style="margin-top:6px">+ Add trade</button></div>
     <div>${H('3 · MATERIAL RECEIVED TODAY — FROM GRNs (D-22)')}<div id="dprRcv"></div></div>
     <div>${H('4 · MATERIAL ISSUED TODAY — FROM ISSUE SLIPS (D-23) VS THEORETICAL CONSUMPTION')}<div id="dprIss"></div></div>
-    <div>${H('5 · SITE PHOTOGRAPHS — WITH A REMARK ON EACH PHOTO')}${phBox('dpr', `At least ${DPR_MIN_PHOTOS} dated photos (SOP D-08)`, 'JPEG/PNG · resized to 1024 px · write what each photo shows in the box under it')}</div>
+    <div>${H('5 · SITE PHOTOGRAPHS')}${phBox('dpr', `At least ${DPR_MIN_PHOTOS} dated photos (SOP D-08)`, 'JPEG/PNG · resized to 1024 px · a remark under each photo is optional')}</div>
     <div>${H('6 · SAFETY — FROM THE INCIDENT REPORTS AND THE DAILY SAFETY REPORT')}<div id="dprSaf"></div></div>
     <div>${H('7 · QUALITY — TESTS AND CHECKS OF THE DAY')}<div id="dprQa"></div></div>
     <div>${H('8 · HINDRANCES & ESCALATIONS — NAME THE PERSON IT IS ESCALATED TO')}<div class="tbl dprc"><table><thead><tr><th>Issue / hindrance</th><th>Escalated to</th><th>Type</th></tr></thead><tbody id="dprHind">${hRows.map(hRow).join('')}</tbody></table></div><button type="button" class="btn sm" id="dprHindAdd" style="margin-top:6px">+ Add line</button><div class="hint sm muted" style="margin-top:4px">Each line goes to the Hindrance Register (D-10) and to the chosen person's Alerts and notifications.</div></div>
@@ -106,7 +107,7 @@ dprForm = function (pid, keep) {
       if (!grns.length && !f.noRcv) miss.push('material received (record the GRN, or tick “No material received today”)');
       if (!slips.length && !f.noIss) miss.push('material issued (make the issue slip, or tick “No material issued today”)');
       /* photos */
-      const nPh = (PHS.dpr || []).length; if (nPh < DPR_MIN_PHOTOS) miss.push(`photos (${nPh} of at least ${DPR_MIN_PHOTOS})`); else if (phNoRemark('dpr')) miss.push(`a remark under every photo (${phNoRemark('dpr')} without)`);
+      const nPh = (PHS.dpr || []).length; if (nPh < DPR_MIN_PHOTOS) miss.push(`photos (${nPh} of at least ${DPR_MIN_PHOTOS})`);
       /* safety */
       const incs = incOn(pid, ddate); if (!incs.length && !f.noInc) miss.push('safety (tick “No incident / near miss today”, or report the incident)');
       if (miss.length) { toast('Still to fill: ' + miss.join('; ')); return false; }
