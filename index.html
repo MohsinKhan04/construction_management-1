@@ -1115,6 +1115,12 @@ body.erp.mod .alert .pill::before{content:none}
 :root[data-theme="light"] body.erp.mod.mpal-navy{--bg:#F4F6F9;--sunk:#F8FAFC;--hdr:#F8FAFC;--ink:#0F172A;--muted:#64748B;--line:#E2E8F0;--line2:#EEF2F6;--accent:#0F172A;--accent-soft:#E2E8F0;--shell:#FAFBFC;--shell-ink:#0F172A;--shell-line:#E2E8F0;--side:#F1F4F8;--side-ink:#334155;--nav:#F1F4F8;--seg:#E5E9F0;--tbi:#475569;--tbi-h:#EEF2F6}
 /* quotation preview is paper: no dark row stripes inside it */
 .qwrap table:not(.qitems) tbody tr:nth-child(even) td{background:transparent!important}.qwrap .qitems tbody tr:nth-child(even) td{background:#f9fafb!important}
+/* Masters → Role access matrix: the Module column stays fixed with a clear divider while the role columns slide under it (owner, 7 Dec 2026) */
+#work .racc th:first-child,#work .racc td:first-child{position:sticky;left:0;z-index:2;background:var(--surface)!important;box-shadow:inset -2px 0 0 color-mix(in srgb,var(--muted) 45%,var(--line)),4px 0 8px -2px rgba(0,0,0,.18)!important;clip-path:inset(0 -14px 0 0)}
+#work .racc thead th{background:var(--surface)}#work .racc thead th:first-child{z-index:3}
+#work .racc tr.grp td{position:static;box-shadow:none;border-right:0;background:var(--sunk)!important}
+#work .racc tr.grp .grpl{position:sticky;left:8px;display:inline-block}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){#work .racc th:first-child,#work .racc td:first-child{min-width:128px;max-width:150px}}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -4409,7 +4415,7 @@ function modChecks(sel, prefix) {
 function mRoles() {
   const mods = NAV.flatMap(([g, col, items]) => items.map(([k, t]) => ({ g, col, k, t })));
   return rule('Tick the modules each role can see. Users get their role’s modules unless a custom set is given on the user. MD always has full access. Project visibility is set per user (all projects, by location or by project).') +
-    card('Role access matrix', `<div class="tbl"><table class="racc"><thead><tr><th>Module</th>${ROLES.map(r => `<th><span>${e(r)}</span><div class="sm muted">${S.users.filter(u => u.role === r && u.active).length} user(s)</div></th>`).join('')}</tr></thead><tbody>${mods.map((m, i) => `${i === 0 || mods[i - 1].g !== m.g ? `<tr class="grp"><td colspan="${ROLES.length + 1}" style="color:${m.col}">${e(m.g)}</td></tr>` : ''}<tr><td>${e(m.t)}</td>${ROLES.map(r => `<td><input type="checkbox" aria-label="${e(r)} – ${e(m.t)}" data-racc="${e(r)}|${m.k}" ${r === 'MD' || (S.roleAcc[r] || []).includes(m.k) ? 'checked' : ''} ${r === 'MD' ? 'disabled' : ''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>`, '', true);
+    card('Role access matrix', `<div class="tbl"><table class="racc"><thead><tr><th>Module</th>${ROLES.map(r => `<th><span>${e(r)}</span><div class="sm muted">${S.users.filter(u => u.role === r && u.active).length} user(s)</div></th>`).join('')}</tr></thead><tbody>${mods.map((m, i) => `${i === 0 || mods[i - 1].g !== m.g ? `<tr class="grp"><td colspan="${ROLES.length + 1}" style="color:${m.col}"><span class="grpl">${e(m.g)}</span></td></tr>` : ''}<tr><td>${e(m.t)}</td>${ROLES.map(r => `<td><input type="checkbox" aria-label="${e(r)} – ${e(m.t)}" data-racc="${e(r)}|${m.k}" ${r === 'MD' || (S.roleAcc[r] || []).includes(m.k) ? 'checked' : ''} ${r === 'MD' ? 'disabled' : ''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>`, '', true);
 }
 function mTemplates() {
   return `<div class="grid g2">${card('WBS templates', table([
