@@ -553,6 +553,13 @@ html.standalone .demo{display:none}
 .vlegend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin-top:8px}.vlegend i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .vlegend i.dash{background:repeating-linear-gradient(90deg,var(--c) 0 5px,transparent 5px 8px)}
 @media (max-width:820px),(max-height:500px) and (pointer:coarse){.viz{overflow-x:auto}.vizsvg{min-width:620px}}
+/* Sales & CRM sections under the menu item (src/crmdash.js salesSubNav) */
+.nsubw{display:flex;flex-direction:column;gap:1px;margin:2px 0 6px 22px;padding-left:8px;border-left:1px solid color-mix(in srgb,currentColor 22%,transparent);color:var(--side-ink,var(--nav-ink))}
+.nsub{appearance:none;border:0;background:transparent;text-align:left;font:inherit;font-size:13px;color:inherit;padding:6px 10px;border-radius:6px;cursor:pointer;opacity:.85}
+.nsub:hover{opacity:1;background:color-mix(in srgb,currentColor 9%,transparent)}
+.nsub.on{opacity:1;font-weight:600;background:color-mix(in srgb,currentColor 12%,transparent)}
+.nsub:focus-visible{outline:2px solid var(--accent,var(--hivis));outline-offset:1px}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){.nsub{min-height:40px;font-size:14px}}
 /* Sales & CRM conversion dashboard (src/crmdash.js) */
 .cdash{--cd-track:color-mix(in srgb,var(--series-1) 18%,var(--surface));overflow:visible}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cdash{--cd-track:color-mix(in srgb,var(--series-1) 26%,var(--surface))}}
@@ -8302,10 +8309,11 @@ function mstTab(pid) {
 }
 
 /* ---------- the Sales & CRM page ---------- */
-function crmKpis(pid) {
+function crmKpis(pid, sec) {
   const U = S.units[pid] || [], B = S.bookings.filter(b => b.pid === pid && !b.cancel); const L = S.leads.filter(l => l.pid === pid); const fu = fuAll(pid).filter(f => f.st === 'Open'); const vis = CL('crmVisits').filter(v => v.pid === pid && v.st === 'Planned');
   let dem = 0, rec = 0, od = 0; B.forEach(b => { const F = bkFig(b); dem += F.dem; rec += F.rec; od += F.od; });
-  return `<div class="kpis">${kpi('Units sold', U.filter(uSold).length + ' / ' + U.length, U.filter(u => u.status === 'Available').length + ' available · ' + U.filter(u => u.status === 'Hold').length + ' on hold')}${kpi('Open leads', L.filter(lOpen).length, L.filter(l => lStage(l) === 'Negotiation').length + ' in negotiation · ' + L.filter(slaLate).length + ' first call overdue', L.some(slaLate) ? 'warn' : '')}${kpi('Follow-ups today', fu.filter(f => f.date === TODAY).length, fu.filter(f => f.date < TODAY).length + ' overdue', fu.some(f => f.date < TODAY) ? 'warn' : '')}${kpi('Visits today', vis.filter(v => v.date === TODAY).length, vis.filter(v => v.date < TODAY).length + ' missed', vis.some(v => v.date < TODAY) ? 'bad' : '')}${kpi('Sales booked', inr(B.reduce((s, b) => s + b.value, 0)), B.length + ' bookings')}${kpi('Collected', inr(rec), pct(dem ? rec / dem * 100 : 0) + ' of demanded', dem && rec / dem < 0.9 ? 'warn' : 'good')}${kpi('Overdue', inr(od), 'RERA a/c 70%: ' + inr(rec * 0.7), od ? 'bad' : 'good')}</div>`;
+  const T = [kpi('Units sold', U.filter(uSold).length + ' / ' + U.length, U.filter(u => u.status === 'Available').length + ' available · ' + U.filter(u => u.status === 'Hold').length + ' on hold'), kpi('Open leads', L.filter(lOpen).length, L.filter(l => lStage(l) === 'Negotiation').length + ' in negotiation · ' + L.filter(slaLate).length + ' first call overdue', L.some(slaLate) ? 'warn' : ''), kpi('Follow-ups today', fu.filter(f => f.date === TODAY).length, fu.filter(f => f.date < TODAY).length + ' overdue', fu.some(f => f.date < TODAY) ? 'warn' : ''), kpi('Visits today', vis.filter(v => v.date === TODAY).length, vis.filter(v => v.date < TODAY).length + ' missed', vis.some(v => v.date < TODAY) ? 'bad' : ''), kpi('Sales booked', inr(B.reduce((s, b) => s + b.value, 0)), B.length + ' bookings'), kpi('Collected', inr(rec), pct(dem ? rec / dem * 100 : 0) + ' of demanded', dem && rec / dem < 0.9 ? 'warn' : 'good'), kpi('Overdue', inr(od), 'RERA a/c 70%: ' + inr(rec * 0.7), od ? 'bad' : 'good')];
+  return `<div class="kpis">${(sec === 'pre' ? T.slice(0, 4) : sec === 'post' ? T.slice(4) : T).join('')}</div>`;
 }
 function crmInv(pid) { const U = S.units[pid]; const floors = [...new Set(U.map(u => u.floor))].sort((a, b) => b - a); const col = s => ({ Available: 'av', Hold: 'hd', Booked: 'bk', Agreement: 'ag', Registered: 'ag', 'Sale Deed': 'rg', Possession: 'ps', 'Not released': 'nr', 'Not for Sale': 'nf' }[s] || 'nr'); const sts = ['Available', 'Hold', 'Booked', 'Agreement', 'Registered', 'Sale Deed', 'Possession', 'Not for Sale', 'Not released'];
   return `<div class="invleg">${sts.filter(s => U.some(u => u.status === s)).map(s => `<span><i class="unit ${col(s)}"></i>${e(uSt(s))} · ${U.filter(u => u.status === s).length}</span>`).join('')}</div><div class="invgrid">${floors.map(f => `<div class="invrow"><span class="invf">${f ? 'Floor ' + f : 'Plots'}</span><div class="invu">${U.filter(u => u.floor === f).map(u => `<button class="unit ${col(u.status)}" data-act="unitView" data-pid="${pid}" data-no="${u.no}" title="${e(u.no + ' · ' + u.type + ' · ' + uSt(u.status))}"><b>${e(u.no.split('-')[1])}</b><small>${e(u.type.replace(' BHK', 'BHK').replace(' row house', ' RH'))}</small></button>`).join('')}</div></div>`).join('')}</div>`; }
@@ -8326,11 +8334,15 @@ function collTab(pid) {
     rule('<b>Allocation.</b> Each receipt goes to the oldest unpaid demand first (by due date) within its head; one receipt can close several demands and any excess is held as an advance for the next demand. <b>RERA:</b> 70% of every amount collected goes to the project\'s designated account.');
 }
 V.sales = () => {
-  crmInit(); holdTick(); const pid = salesPid(); if (!pid) return head('Sales & CRM', 'No project with saleable units on this account.'); const p = P(pid); let tab = S.salesTab || 'pipe'; if (tab === 'dash' && !(typeof cdCan === 'function' && cdCan(pid))) tab = 'pipe';
+  crmInit(); holdTick(); const pid = salesPid(); if (!pid) return head('Sales & CRM', 'No project with saleable units on this account.'); const p = P(pid);
+  const dashOk = typeof cdCan === 'function' && cdCan(pid); let tab = S.salesTab || (dashOk ? 'dash' : 'pipe'); if (!SALES_TABN[tab] || (tab === 'dash' && !dashOk)) tab = 'pipe';
+  const sec = salesSecOf(tab), [sk, sn, tabs, sd] = sec;
   const psel = `<select data-bind="pf" aria-label="Project">${crmPids().map(x => `<option value="${x.id}" ${x.id === pid ? 'selected' : ''}>${e(x.code + ' · ' + x.short)}</option>`).join('')}</select>`;
-  const body = tab === 'dash' && typeof cdCan === 'function' && cdCan(pid) ? cdTab(pid) : tab === 'pipe' ? leadsTab(pid) : tab === 'fu' ? fuTab(pid) : tab === 'vis' ? visTab(pid) : tab === 'inv' ? card(`Unit inventory · ${e(p.short)}`, crmInv(pid) + (p.stage < 6 ? rule('<b>Not released.</b> Units can be booked only after RERA registration and launch. Leads stay in the pipeline until then.') : ''), `<span class="sm muted">click a unit</span>`) : tab === 'book' ? bookTab(pid) : tab === 'dem' ? demTab(pid) : tab === 'coll' ? collTab(pid) : tab === 'brk' ? brkTab(pid) : tab === 'mkt' ? mktTab(pid) : tab === 'tgt' ? tgtTab(pid) : tab === 'rep' ? repTab(pid) : tab === 'mst' ? mstTab(pid) : leadsTab(pid);
-  return head('Sales & CRM', 'Enquiry to possession for Vardan projects: leads, calls, follow-ups and site visits; flat allotment; documents, loans, demands, receipts and ageing; marketing spend and sales targets.', `${psel}<button class="btn" data-act="leadNew" data-pid="${pid}">+ Lead</button>${p.stage >= 6 ? `<button class="btn pri" data-act="bkNew" data-pid="${pid}">+ Booking</button>` : ''}`) + (tab === 'dash' && typeof cdCan === 'function' && cdCan(pid) ? '' : crmKpis(pid)) +
-    tabsHtml(tab, (typeof cdCan === 'function' && cdCan(pid) ? [['dash', 'Dashboard']] : []).concat([['pipe', 'Leads'], ['fu', 'Follow-ups'], ['vis', 'Visits to be done'], ['inv', 'Units'], ['book', 'Bookings'], ['dem', 'Demands'], ['coll', 'Collections'], ['brk', 'Brokers'], ['mkt', 'Marketing'], ['tgt', 'Targets'], ['rep', 'Reports'], ['mst', 'Masters']]), 'salesTab') + body;
+  const bLead = `<button class="btn" data-act="leadNew" data-pid="${pid}">+ Lead</button>`, bBk = p.stage >= 6 ? `<button class="btn pri" data-act="bkNew" data-pid="${pid}">+ Booking</button>` : '';
+  const acts = psel + (sk === 'dash' || sk === 'pre' ? bLead + bBk : sk === 'post' ? bBk : '');
+  const body = tab === 'dash' ? cdTab(pid) : tab === 'pipe' ? leadsTab(pid) : tab === 'fu' ? fuTab(pid) : tab === 'vis' ? visTab(pid) : tab === 'inv' ? card(`Unit inventory · ${e(p.short)}`, crmInv(pid) + (p.stage < 6 ? rule('<b>Not released.</b> Units can be booked only after RERA registration and launch. Leads stay in the pipeline until then.') : ''), `<span class="sm muted">click a unit</span>`) : tab === 'book' ? bookTab(pid) : tab === 'dem' ? demTab(pid) : tab === 'coll' ? collTab(pid) : tab === 'brk' ? brkTab(pid) : tab === 'mkt' ? mktTab(pid) : tab === 'tgt' ? tgtTab(pid) : tab === 'rep' ? repTab(pid) : tab === 'mst' ? mstTab(pid) : leadsTab(pid);
+  const sn0 = window.SECNAME; window.SECNAME = (sn0 || 'Commercial') + ' / Sales & CRM'; const h = head(e(sn), sd, acts); window.SECNAME = sn0;
+  return h + (sk === 'pre' || sk === 'post' ? crmKpis(pid, sk) : '') + (tabs.length > 1 ? tabsHtml(tab, tabs.map(t => [t, SALES_TABN[t]]), 'salesTab') : '') + body;
 };
 
 /* ---------- actions ---------- */
@@ -8743,6 +8755,33 @@ Object.assign(ACT15, {
 
 /* approvals raised for the old 'Sales / CRM' role before the split go to the Sales Manager */
 approvalRole = (orig => a => a && a.role === 'Sales / CRM' ? 'Sales Manager' : orig(a))(approvalRole);
+
+/* ---------- Sales & CRM sections (owner, Dec 2026): Dashboard · Pre sales · Post sales · Marketing · Settings ----------
+   One page (#sales); the section follows the tab (S.salesTab), so every older link that opens a tab still lands in the
+   right section. The side menu shows the sections under "Sales & CRM" while it is open. */
+const SALES_SECS = [
+  ['dash', 'Dashboard', ['dash'], 'Conversion, lead sources, marketing spend and documents in process at a glance. Click any chart to filter.'],
+  ['pre', 'Pre sales', ['pipe', 'fu', 'vis', 'inv'], 'From enquiry to booking: leads, calls and follow-ups, site visits and the unit inventory.'],
+  ['post', 'Post sales', ['book', 'dem', 'coll'], 'After the booking: documents and loans, demand letters, receipts and ageing.'],
+  ['mkt', 'Marketing', ['brk', 'mkt'], 'Channel partners (brokers) and their commission; marketing spend against budget.'],
+  ['set', 'Settings', ['tgt', 'rep', 'mst'], 'Sales targets, reports and the CRM masters (sources, lost reasons, team, documents, charges).'],
+];
+const SALES_TABN = { dash: 'Dashboard', pipe: 'Leads', fu: 'Follow-ups', vis: 'Visits to be done', inv: 'Units', book: 'Bookings', dem: 'Demands', coll: 'Collections', brk: 'Brokers', mkt: 'Marketing', tgt: 'Targets', rep: 'Reports', mst: 'Masters' };
+const salesSecOf = t => SALES_SECS.find(s => s[2].includes(t)) || SALES_SECS[1];
+const salesDashOk = () => { try { return cdCan(salesPid()); } catch (x) { return false; } };
+function salesSubNav() {
+  if (route !== 'sales') return '';
+  const ok = salesDashOk(); let t = S.salesTab || (ok ? 'dash' : 'pipe'); if (!SALES_TABN[t] || (t === 'dash' && !ok)) t = 'pipe'; const cur = salesSecOf(t)[0];
+  return `<div class="nsubw" role="group" aria-label="Sales & CRM sections">${SALES_SECS.filter(s => s[0] !== 'dash' || ok).map(([k, n]) => `<button type="button" class="nsub${k === cur ? ' on' : ''}" data-act="salesSec" data-v="${k}"${k === cur ? ' aria-current="page"' : ''}>${n}</button>`).join('')}</div>`;
+}
+/* "Sales & CRM" in the menu always opens the dashboard (Pre sales for roles without it) */
+document.addEventListener('click', ev => {
+  const a = ev.target.closest && ev.target.closest('#nav a[href="#sales"]'); if (!a) return;
+  S.salesTab = salesDashOk() ? 'dash' : 'pipe'; if (location.hash === '#sales') { ev.preventDefault(); render(); }
+}, true);
+Object.assign(ACT15, {
+  salesSec: d => { const s = SALES_SECS.find(x => x[0] === d.v); if (!s) return; S.salesTab = s[2][0]; save(); if (location.hash !== '#sales') location.hash = '#sales'; else render(); },
+});
 
 /* ================= Edit, delete and restore a project (owner's request, 5 Dec 2026) =================
    Edit (MD, Project Planning Head): name, short name, client, location, scope, dates, PM, site engineer.
@@ -11879,7 +11918,7 @@ function render() {
   const lp = document.getElementById('acct'); if (!ACCT[S.ent]) { lp.hidden = false; lp.innerHTML = landing(); document.getElementById('app').hidden = true; return; } lp.hidden = true; document.getElementById('app').hidden = false; syncUser();
   if (S.pf !== 'ALL' && !entOk(P(S.pf))) S.pf = 'ALL'; if (route.startsWith('project-') && !entOk(P(route.slice(8).toUpperCase()))) { route = 'projects'; }
   const al = alerts(); const myq = pendingFor(S.role).length;
-  document.getElementById('nav').innerHTML = `<div class="brand"><div class="mark" style="background:${ACCT[S.ent].c}">${ACCT[S.ent].m}</div><div><b>Project Management</b><small>${ACCT[S.ent].n}</small></div></div><button class="acctsw" data-act="switchAcct">⇄ Switch account</button>` + NAV.map(([g, col, items]) => [g, col, items.filter(([k]) => canSee(k))]).filter(x => x[2].length).map(([g, col, items]) => { const isOn = k => route === k || (k === 'projects' && route.startsWith('project-')) || (k === 'precon' && route.startsWith('enq-')) || (k === 'sops' && route.startsWith('sop-')); const here = items.some(([k]) => isOn(k)); const ov = (S.navG || {})[g]; const open = ov !== undefined ? ov : (here || g === 'Overview'); const cnt = items.reduce((n, [k]) => n + (k === 'approvals' ? myq : k === 'alerts' ? al.filter(a => a.sev === 'critical').length : 0), 0); return `<div class="ng ${open ? 'open' : ''}"><h6 style="--g:${col}" data-act="navg" data-g="${g}" role="button" tabindex="0" aria-expanded="${open}">${g}${!open && cnt ? `<span class="cnt">${cnt}</span>` : ''}<i class="chev" aria-hidden="true">›</i></h6><div class="ngi">` + items.map(([k, t, c]) => `<a href="#${k}" style="--g:${col}" class="${isOn(k) ? 'on' : ''}"><span>${t}</span>${k === 'approvals' && myq ? `<span class="cnt">${myq}</span>` : k === 'alerts' ? `<span class="cnt">${al.filter(a => a.sev === 'critical').length}</span>` : k === 'mb' && mbPendN() ? `<span class="cnt">${mbPendN()}</span>` : ''}</a>`).join('') + '</div></div>'; }).join('') + (demoCopy() ? `<a href="#" data-act="reset" class="navreset"><span>Reset demo data</span></a>` : '');
+  document.getElementById('nav').innerHTML = `<div class="brand"><div class="mark" style="background:${ACCT[S.ent].c}">${ACCT[S.ent].m}</div><div><b>Project Management</b><small>${ACCT[S.ent].n}</small></div></div><button class="acctsw" data-act="switchAcct">⇄ Switch account</button>` + NAV.map(([g, col, items]) => [g, col, items.filter(([k]) => canSee(k))]).filter(x => x[2].length).map(([g, col, items]) => { const isOn = k => route === k || (k === 'projects' && route.startsWith('project-')) || (k === 'precon' && route.startsWith('enq-')) || (k === 'sops' && route.startsWith('sop-')); const here = items.some(([k]) => isOn(k)); const ov = (S.navG || {})[g]; const open = ov !== undefined ? ov : (here || g === 'Overview'); const cnt = items.reduce((n, [k]) => n + (k === 'approvals' ? myq : k === 'alerts' ? al.filter(a => a.sev === 'critical').length : 0), 0); return `<div class="ng ${open ? 'open' : ''}"><h6 style="--g:${col}" data-act="navg" data-g="${g}" role="button" tabindex="0" aria-expanded="${open}">${g}${!open && cnt ? `<span class="cnt">${cnt}</span>` : ''}<i class="chev" aria-hidden="true">›</i></h6><div class="ngi">` + items.map(([k, t, c]) => `<a href="#${k}" style="--g:${col}" class="${isOn(k) ? 'on' : ''}"><span>${t}</span>${k === 'approvals' && myq ? `<span class="cnt">${myq}</span>` : k === 'alerts' ? `<span class="cnt">${al.filter(a => a.sev === 'critical').length}</span>` : k === 'mb' && mbPendN() ? `<span class="cnt">${mbPendN()}</span>` : ''}</a>${k === 'sales' && window.salesSubNav ? salesSubNav() : ''}`).join('') + '</div></div>'; }).join('') + (demoCopy() ? `<a href="#" data-act="reset" class="navreset"><span>Reset demo data</span></a>` : '');
   const title = route.startsWith('project-') ? 'Project' : route.startsWith('enq-') ? 'Enquiry workspace' : route.startsWith('sop-') ? 'SOP' : TITLES[route];
   const sec_ = SECOF[route.startsWith('project-') ? 'projects' : route.startsWith('enq-') ? 'precon' : route.startsWith('sop-') ? 'sops' : route] || ['Overview', '#3B82F6']; window.SECNAME = sec_[0]; document.getElementById('app').style.setProperty('--sec', sec_[1]);
   document.getElementById('top').innerHTML = `<div class="crumb"><button class="btn sm menu" data-act="menu" aria-label="Menu">☰</button>${e(title)}</div><div class="ctx"><span class="acctchip" style="--ac:${ACCT[S.ent].c}"><b>${ACCT[S.ent].m}</b>${ACCT[S.ent].n}</span><label for="userSel">User</label><select id="userSel" data-user="1" title="Signed-in user · role">${userOpts()}</select><span class="today">${WDAY[dow(TODAY)]} ${fd(TODAY)} · ${nowHM()}</span>${demoCopy() ? '<span class="demo" title="Demo copy: sample data, kept in this browser only, dated ' + fd(DEMO_DAY) + '">Demo data</span>' : ''}</div>`;

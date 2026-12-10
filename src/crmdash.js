@@ -300,3 +300,30 @@ Object.assign(ACT15, {
 
 /* approvals raised for the old 'Sales / CRM' role before the split go to the Sales Manager */
 approvalRole = (orig => a => a && a.role === 'Sales / CRM' ? 'Sales Manager' : orig(a))(approvalRole);
+
+/* ---------- Sales & CRM sections (owner, Dec 2026): Dashboard · Pre sales · Post sales · Marketing · Settings ----------
+   One page (#sales); the section follows the tab (S.salesTab), so every older link that opens a tab still lands in the
+   right section. The side menu shows the sections under "Sales & CRM" while it is open. */
+const SALES_SECS = [
+  ['dash', 'Dashboard', ['dash'], 'Conversion, lead sources, marketing spend and documents in process at a glance. Click any chart to filter.'],
+  ['pre', 'Pre sales', ['pipe', 'fu', 'vis', 'inv'], 'From enquiry to booking: leads, calls and follow-ups, site visits and the unit inventory.'],
+  ['post', 'Post sales', ['book', 'dem', 'coll'], 'After the booking: documents and loans, demand letters, receipts and ageing.'],
+  ['mkt', 'Marketing', ['brk', 'mkt'], 'Channel partners (brokers) and their commission; marketing spend against budget.'],
+  ['set', 'Settings', ['tgt', 'rep', 'mst'], 'Sales targets, reports and the CRM masters (sources, lost reasons, team, documents, charges).'],
+];
+const SALES_TABN = { dash: 'Dashboard', pipe: 'Leads', fu: 'Follow-ups', vis: 'Visits to be done', inv: 'Units', book: 'Bookings', dem: 'Demands', coll: 'Collections', brk: 'Brokers', mkt: 'Marketing', tgt: 'Targets', rep: 'Reports', mst: 'Masters' };
+const salesSecOf = t => SALES_SECS.find(s => s[2].includes(t)) || SALES_SECS[1];
+const salesDashOk = () => { try { return cdCan(salesPid()); } catch (x) { return false; } };
+function salesSubNav() {
+  if (route !== 'sales') return '';
+  const ok = salesDashOk(); let t = S.salesTab || (ok ? 'dash' : 'pipe'); if (!SALES_TABN[t] || (t === 'dash' && !ok)) t = 'pipe'; const cur = salesSecOf(t)[0];
+  return `<div class="nsubw" role="group" aria-label="Sales & CRM sections">${SALES_SECS.filter(s => s[0] !== 'dash' || ok).map(([k, n]) => `<button type="button" class="nsub${k === cur ? ' on' : ''}" data-act="salesSec" data-v="${k}"${k === cur ? ' aria-current="page"' : ''}>${n}</button>`).join('')}</div>`;
+}
+/* "Sales & CRM" in the menu always opens the dashboard (Pre sales for roles without it) */
+document.addEventListener('click', ev => {
+  const a = ev.target.closest && ev.target.closest('#nav a[href="#sales"]'); if (!a) return;
+  S.salesTab = salesDashOk() ? 'dash' : 'pipe'; if (location.hash === '#sales') { ev.preventDefault(); render(); }
+}, true);
+Object.assign(ACT15, {
+  salesSec: d => { const s = SALES_SECS.find(x => x[0] === d.v); if (!s) return; S.salesTab = s[2][0]; save(); if (location.hash !== '#sales') location.hash = '#sales'; else render(); },
+});
