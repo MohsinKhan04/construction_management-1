@@ -32,3 +32,7 @@ CREATE INDEX IF NOT EXISTS attachments_ticket ON attachments (ticket_id);
 -- date correction (records the live app stamped with the demo date 16 Nov 2026): every value changed, so it can be undone
 CREATE TABLE IF NOT EXISTS datefix_runs (
   id bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), user_id text, user_name text, n int NOT NULL DEFAULT 0, changes jsonb NOT NULL, undone_at timestamptz);
+-- Dec 2026: the sign-in role 'Sales / CRM' is split into 'Sales Manager' and 'Sales Executive' (runs on every start; does nothing once done).
+-- The existing Sales / CRM user becomes the Sales Manager; both new roles start with the old role's module access.
+UPDATE users SET role = 'Sales Manager', updated_at = now() WHERE role = 'Sales / CRM';
+UPDATE collections SET data = (data - 'Sales / CRM') || jsonb_build_object('Sales Manager', COALESCE(data -> 'Sales Manager', data -> 'Sales / CRM'), 'Sales Executive', COALESCE(data -> 'Sales Executive', data -> 'Sales / CRM')), version = version + 1, updated_at = now() WHERE name = 'roleAcc' AND jsonb_typeof(data) = 'object' AND data ? 'Sales / CRM';

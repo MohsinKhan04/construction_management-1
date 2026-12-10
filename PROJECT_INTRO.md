@@ -37,7 +37,7 @@ Last updated: 3 December 2026.
 
 ## 4. Roles
 
-MD (sees everything; can view the app as any role), Project Planning Head, PM – Commercial, PM – Civil, PMC, Site Engineer, Quality Engineer, Safety Officer, Billing Engineer, Accounts, Sales / CRM. Each role has default modules (`ROLE_DEF` in `src/admin.js`); the MD can give a user a custom module list. A signed-in user other than the MD is locked to their own role.
+MD (sees everything; can view the app as any role), Project Planning Head, PM – Commercial, PM – Civil, PMC, Site Engineer, Quality Engineer, Safety Officer, Billing Engineer, Accounts, Sales Manager, Sales Executive (these two replaced the single "Sales / CRM" role in Dec 2026; the server renames an existing Sales / CRM user to Sales Manager on start, in `server/schema.sql`). Each role has default modules (`ROLE_DEF` in `src/admin.js`); the MD can give a user a custom module list. A signed-in user other than the MD is locked to their own role.
 
 ## 5. Module map (left menu)
 

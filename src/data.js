@@ -36,8 +36,8 @@ function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 
 /* ---------- Delegation of Authority (placeholders per manual — replace with actual DOA) ---------- */
 const DOA_DEFAULT = { minMargin: 12, contractMD: 2500000, raBillMD: 1000000, variationMD: 500000, compStmt: 25000, indentTol: 10, scheduleSlipMD: 10, stockTol: 1, retention: 5, tds: 1, advRecovery: 10 };
 
-const ROLES = ['MD', 'Project Planning Head', 'PM – Commercial', 'PM – Civil', 'PMC', 'Site Engineer', 'Quality Engineer', 'Safety Officer', 'Billing Engineer', 'Accounts', 'Sales / CRM'];
-const PEOPLE = { 'MD': 'Director', 'Project Planning Head': 'S. Bhoyar', 'PM – Commercial': 'N. Agrawal', 'PM – Civil': 'R. Deshmukh', 'PMC': 'P. Wankhede', 'Site Engineer': 'A. Kulkarni', 'Quality Engineer': 'V. Thakre', 'Safety Officer': 'M. Shaikh', 'Billing Engineer': 'R. Kale', 'Accounts': 'K. Joshi', 'Sales / CRM': 'P. Sonkusare' };
+const ROLES = ['MD', 'Project Planning Head', 'PM – Commercial', 'PM – Civil', 'PMC', 'Site Engineer', 'Quality Engineer', 'Safety Officer', 'Billing Engineer', 'Accounts', 'Sales Manager', 'Sales Executive'];
+const PEOPLE = { 'MD': 'Director', 'Project Planning Head': 'S. Bhoyar', 'PM – Commercial': 'N. Agrawal', 'PM – Civil': 'R. Deshmukh', 'PMC': 'P. Wankhede', 'Site Engineer': 'A. Kulkarni', 'Quality Engineer': 'V. Thakre', 'Safety Officer': 'M. Shaikh', 'Billing Engineer': 'R. Kale', 'Accounts': 'K. Joshi', 'Sales Manager': 'Yogesh Chaudhari', 'Sales Executive': 'Sandesh Kamble' };
 
 /* ---------- lifecycle (estimation → handover), mapped to both entities' workflows ---------- */
 const STAGES = [

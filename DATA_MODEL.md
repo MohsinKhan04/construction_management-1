@@ -122,7 +122,7 @@ Built from the **VB CRM and Sales SOP v1.2** (code in `src/sales.js` — base �
 | `crmCfg` | *New.* Settings and master lists edited by the MD | set {slaHrs, holdHrs, cnrN, cnrDays, nurtureLost, discLimit, credit, agrDays, interest, cashLimit, brokerage, cplTarget, weeklyOff, wkndWeight, rLeadQual, rQualVisit, rVisitNeg, rNegBkg}, plans {code: plan}, planFor {pid: plan code}, and any master (src, groups, lost, team, docs, chg, holidays, spendCat …) that differs from the SOP default |
 | `crmSeeded` | Demo copy only: sample CRM records added once | true |
 
-Approval kinds: `crmlost` (Lost after a visit → Sales / CRM), `crmdisc` (discount above the limit → MD), `crmreq` (change, name addition/transfer, cancellation → MD), `crmwaive` (interest waiver → MD), `crmspend` (spend over budget → MD), `crmtgt` (targets → MD).
+Approval kinds: `crmlost` (Lost after a visit → Sales Manager; approvals raised before Dec 2026 carry role `Sales / CRM` and are routed to the Sales Manager by `approvalRole`), `crmdisc` (discount above the limit → MD), `crmreq` (change, name addition/transfer, cancellation → MD), `crmwaive` (interest waiver → MD), `crmspend` (spend over budget → MD), `crmtgt` (targets → MD).
 
 Payment plans: `CLP` is the original plan (still used by Vardan Tower B, `planFor: {P2: 'CLP'}`); `PB-CLP` is the Prerna Bliss plan from the SOP (fixed ₹1,00,000 booking amount deducted from the 10% agreement instalment, then WBS-linked stages) and is the default for other projects. A WBS stage counts as reached only from **PM – Civil-verified** progress. Receipts settle the oldest due demand first within their head (instalments or charges); anything left over is an advance.
 

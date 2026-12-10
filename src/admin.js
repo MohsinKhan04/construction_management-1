@@ -15,18 +15,22 @@ const ROLE_DEF = {
 const ACC_V4 = { 'Project Planning Head': ['equipment', 'sales', 'ledger', 'builder', 'files'], 'PM – Commercial': ['procurement', 'sales', 'ledger', 'builder', 'files'], 'PM – Civil': ['equipment', 'builder', 'files'], 'PMC': ['equipment', 'builder', 'files'], 'Site Engineer': ['equipment', 'files'], 'Quality Engineer': ['files'], 'Billing Engineer': ['builder', 'files'], 'Accounts': ['ledger', 'sales', 'equipment', 'builder', 'files'] };
 Object.entries(ACC_V4).forEach(([r, ks]) => { if (Array.isArray(ROLE_DEF[r])) ks.forEach(k => { if (!ROLE_DEF[r].includes(k)) ROLE_DEF[r].push(k); }); });
 ROLE_DEF['Sales / CRM'] = ['dashboard', 'approvals', 'projects', 'sales', 'reports', 'builder', 'sops', 'documents', 'files'];
+/* Dec 2026: the single 'Sales / CRM' sign-in role is split into Sales Manager (whole team, approves CRM items) and Sales Executive (own leads). 'Sales / CRM' stays only as the old key, read for access lists and pending approvals made before the split. */
+const SALES_ROLES = ['Sales Manager', 'Sales Executive'];
+SALES_ROLES.forEach(r => { ROLE_DEF[r] = ROLE_DEF['Sales / CRM'].slice(); });
 function seedAdmin() {
   if (!S.roleAcc) { S.roleAcc = {}; ROLES.forEach(r => { S.roleAcc[r] = ROLE_DEF[r] === '*' ? MOD_ALL() : (ROLE_DEF[r] || ['dashboard']).slice(); }); }
   if (!S.accV2) { const a = S.roleAcc['PM – Commercial']; if (a && !a.includes('wbstemplates')) a.push('wbstemplates'); S.accV2 = 1; }
   if (!S.accV3) { ['Project Planning Head', 'PM – Commercial', 'PM – Civil', 'PMC', 'Site Engineer'].forEach(r => { const x = S.roleAcc[r]; if (x && !x.includes('mb')) x.push('mb'); }); { const x = S.roleAcc['PM – Civil']; if (x && !x.includes('billing')) x.push('billing'); } if (!S.roleAcc['Billing Engineer']) S.roleAcc['Billing Engineer'] = ROLE_DEF['Billing Engineer'].slice(); S.accV3 = 1; }
   if (S.users && !S.users.some(u => u.role === 'Billing Engineer')) S.users.push({ id: 'U' + (S.users.reduce((m, x) => Math.max(m, +x.id.slice(1)), 0) + 1), name: PEOPLE['Billing Engineer'], email: 'r.kale@matriglobe.in', phone: '+91 9822 307 415', role: 'Billing Engineer', ents: ['EPC'], scope: 'all', locs: [], pids: [], mods: null, active: true });
   if (!S.accV4 && S.roleAcc && S.roleAcc['MD']) { Object.entries(ACC_V4).forEach(([r, ks]) => { const x = S.roleAcc[r]; if (x) ks.forEach(k => { if (!x.includes(k)) x.push(k); }); }); ['equipment', 'sales', 'ledger', 'builder', 'files'].forEach(k => { if (!S.roleAcc['MD'].includes(k)) S.roleAcc['MD'].push(k); }); if (!S.roleAcc['Sales / CRM']) S.roleAcc['Sales / CRM'] = ROLE_DEF['Sales / CRM'].slice(); S.accV4 = 1; }
-  if (S.users && !S.users.some(u => u.role === 'Sales / CRM')) S.users.push({ id: 'U' + (S.users.reduce((m, x) => Math.max(m, +x.id.slice(1)), 0) + 1), name: PEOPLE['Sales / CRM'], email: 'p.sonkusare@vardanbuildcon.in', phone: '+91 9890 772 104', role: 'Sales / CRM', ents: ['INH'], scope: 'all', locs: [], pids: [], mods: null, active: true });
+  if (typeof demoCopy === 'function' && demoCopy() && S.roleAcc && !S.accV5) { SALES_ROLES.forEach(r => { if (!S.roleAcc[r]) S.roleAcc[r] = (S.roleAcc['Sales / CRM'] || ROLE_DEF[r]).slice(); }); delete S.roleAcc['Sales / CRM']; (S.users || []).forEach(u => { if (u.role === 'Sales / CRM') { u.role = 'Sales Manager'; if (u.name === 'P. Sonkusare') { u.name = PEOPLE['Sales Manager']; u.email = 'yogesh.chaudhari@vardanbuildcon.in'; } } }); if (S.role === 'Sales / CRM') S.role = 'Sales Manager'; S.accV5 = 1; }
+  if (S.users && typeof demoCopy === 'function' && demoCopy()) [['Sales Manager', 'yogesh.chaudhari', '+91 9890 772 104'], ['Sales Executive', 'sandesh.kamble', '+91 9890 772 118']].forEach(([r, m, ph]) => { if (!S.users.some(u => u.role === r)) S.users.push({ id: 'U' + (S.users.reduce((mx, x) => Math.max(mx, +x.id.slice(1)), 0) + 1), name: PEOPLE[r], email: m + '@vardanbuildcon.in', phone: ph, role: r, ents: ['INH'], scope: 'all', locs: [], pids: [], mods: null, active: true }); });
   if (!S.users) {
     const dom = { EPC: 'matriglobe.in', INH: 'vardanbuildcon.in' };
     const mail = n => n.toLowerCase().replace(/[^a-z]+/g, '.').replace(/^\.|\.$/g, '') + '@' + dom.EPC;
     S.users = ROLES.map((r, i) => ({ id: 'U' + (i + 1), name: PEOPLE[r], email: mail(PEOPLE[r]), phone: '+91 98' + String(22000000 + i * 137531).slice(0, 8), role: r, ents: ['EPC', 'INH'], scope: 'all', locs: [], pids: [], mods: null, active: true }));
-    const sc = S.users.find(u => u.role === 'Sales / CRM'); if (sc) { sc.ents = ['INH']; sc.email = 'p.sonkusare@vardanbuildcon.in'; }
+    S.users.filter(u => SALES_ROLES.includes(u.role)).forEach(u => { u.ents = ['INH']; u.email = u.name.toLowerCase().replace(/[^a-z]+/g, '.') + '@vardanbuildcon.in'; });
     const se = S.users.find(u => u.role === 'Site Engineer'); se.scope = 'proj'; se.pids = ['P1', 'P4']; se.ents = ['EPC'];
     S.users.push({ id: 'U' + (S.users.length + 1), name: 'D. Meshram', email: 'd.meshram@matriglobe.in', phone: '+91 9822 114 506', role: 'Site Engineer', ents: ['EPC'], scope: 'loc', locs: ['MIDC Butibori'], pids: [], mods: null, active: true });
     S.users.push({ id: 'U' + (S.users.length + 1), name: 'S. Rao', email: 's.rao@vardanbuildcon.in', phone: '+91 9890 551 220', role: 'Site Engineer', ents: ['INH'], scope: 'all', locs: [], pids: [], mods: null, active: true });
@@ -46,7 +50,7 @@ function seedAdmin() {
   if (!S.uid) { const u = S.users.find(x => x.role === S.role) || S.users[0]; S.uid = u.id; }
 }
 const curUser = () => (S.users || []).find(u => u.id === S.uid);
-function modsOf(u) { if (!u) return MOD_ALL(); if (u.role === 'MD') return MOD_ALL(); return u.mods || (S.roleAcc && S.roleAcc[u.role]) || MOD_ALL(); }
+function modsOf(u) { if (!u) return MOD_ALL(); if (u.role === 'MD') return MOD_ALL(); return u.mods || (S.roleAcc && (S.roleAcc[u.role] || (SALES_ROLES.includes(u.role) && S.roleAcc['Sales / CRM']))) || (SALES_ROLES.includes(u.role) ? ROLE_DEF[u.role].slice() : MOD_ALL()); }
 function canSee(k) { if (!S.users) return true; return modsOf(curUser()).includes(k); }
 function scopeOk(p) {
   if (!p || !p.id || !S.users || !S.uid) return true; const u = curUser(); if (!u || u.scope === 'all') return true;
