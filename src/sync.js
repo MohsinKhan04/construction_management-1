@@ -75,7 +75,7 @@ function bootUsers(list) {
   const taken = new Set(['admin', SYNC.me.login].concat((list || []).map(u => u && u.login).filter(Boolean)));
   return (list || []).filter(u => u && u.name && u.role && u.id !== SYNC.me.id && u.login !== SYNC.me.login).map(u => { const o = { id: u.id, login: u.login || loginOf(u.name, taken) }; taken.add(o.login); USER_KEYS.forEach(k => o[k] = u[k]); return o; });
 }
-const BK_PARTS = { attachments: 'support images', datefix: 'date corrections', change: 'data-change log', activity: 'activity log', auth: 'sign-in log' };
+const BK_PARTS = { attachments: 'support images and attached documents', datefix: 'date corrections', change: 'data-change log', activity: 'activity log', auth: 'sign-in log' };
 const n0 = v => Number(v || 0).toLocaleString('en-IN');
 /* reads a chosen file: what is in it, or why it cannot be loaded */
 function bootRead(text) {
@@ -116,7 +116,7 @@ function bootQueue(j) {
 }
 async function bootParts() {
   const R = SYNC.boot.restore; SYNC.boot.busy = true; SYNC.boot.partErr = null; render();
-  const step = () => { const [k] = R.q[R.i] || []; SYNC.boot.step = k === 'attachments' ? `Adding support images… ${n0(R.got.attachments)} of ${n0(R.want.attachments)}` : `Adding the server logs… ${n0(R.got.change + R.got.activity + R.got.auth + R.got.datefix)} of ${n0(R.want.change + R.want.activity + R.want.auth + R.want.datefix)}`; const p = document.getElementById('bootprog'); if (p) p.textContent = SYNC.boot.step; };
+  const step = () => { const [k] = R.q[R.i] || []; SYNC.boot.step = k === 'attachments' ? `Adding images and documents… ${n0(R.got.attachments)} of ${n0(R.want.attachments)}` : `Adding the server logs… ${n0(R.got.change + R.got.activity + R.got.auth + R.got.datefix)} of ${n0(R.want.change + R.want.activity + R.want.auth + R.want.datefix)}`; const p = document.getElementById('bootprog'); if (p) p.textContent = SYNC.boot.step; };
   try { for (; R.i < R.q.length; R.i++) { step(); const [k, rows] = R.q[R.i]; const r = await api('/admin/restore', { part: k, rows }); R.got[k] += r.restored || 0; } BOOT_FILE = null; }
   catch (x) { SYNC.boot.partErr = x.message; }
   SYNC.boot.busy = false; SYNC.boot.step = ''; render();

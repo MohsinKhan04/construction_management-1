@@ -232,6 +232,33 @@ R['GET /api/att/:id'] = async (req, res, u, id) => {
   const buf = Buffer.from(r.b64, 'base64');
   res.writeHead(200, Object.assign({}, SEC_HEADERS, { 'Content-Type': r.mime, 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=86400', 'Content-Disposition': 'inline; filename="' + String(r.name || 'image').replace(/[^\w.\- ]/g, '_') + '"', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'" })); res.end(buf);
 };
+/* documents attached to Sales & CRM records (booking documents, the registered agreement, loan papers, change-request drawings):
+   a PDF or an image up to 10 MB, kept in the attachments table under a reference such as "bk:BK/VB2501/001".
+   Opened by the sales, accounts and administrator roles; change-request files ("cr:") also by the construction team. */
+const MAX_DOC = 10 * 1024 * 1024; const DOC_MIME = IMG_MIME.concat(['application/pdf']);
+const DOC_REF = /^(bk|cr|ln):[A-Za-z0-9_\/.-]{1,60}$/;
+const DOC_ROLES = ['MD', 'Sales Manager', 'Sales Executive', 'Accounts'], CR_ROLES = ['PM – Civil', 'Project Planning Head', 'Site Engineer', 'PMC', 'PM – Commercial'];
+const docMagic = (b, mime) => mime === 'application/pdf' ? b.slice(0, 5).toString('latin1') === '%PDF-' : magicOk(b, mime);
+const docRead = async (u, ref) => DOC_ROLES.includes(u.role) || (ref.startsWith('cr:') && CR_ROLES.includes(u.role)) || await isAdmin(u);
+R['POST /api/doc'] = async (req, res, u) => {
+  if (!u) return fail(res, 401, 'Not signed in'); if (u.must_change) return fail(res, 403, 'Change your password first.');
+  const b = await readBody(req, Math.ceil(MAX_DOC * 1.4) + 4096); const mime = String(b.type || ''); const ref = str(b.ref, 64);
+  if (!DOC_MIME.includes(mime)) return fail(res, 415, 'Only PDF, JPG, PNG, WebP or GIF files can be attached.'); if (!DOC_REF.test(ref)) return fail(res, 400, 'Which record is this file for?');
+  if (!(await docRead(u, ref))) return fail(res, 403, 'Your role cannot attach files here.');
+  const buf = Buffer.from(String(b.data || ''), 'base64'); if (!buf.length) return fail(res, 400, 'Empty file.'); if (buf.length > MAX_DOC) return fail(res, 413, 'The file is larger than 10 MB.'); if (!docMagic(buf, mime)) return fail(res, 415, 'This file is not a valid PDF or image.');
+  const cnt = (await db.query('SELECT count(*)::int AS n FROM attachments WHERE owner_id = $1 AND created_at > now() - interval \'1 hour\'', [u.id]))[0].n; if (cnt >= 120) return fail(res, 429, 'Too many files in the last hour. Try again later.');
+  const id = crypto.randomBytes(18).toString('base64url');
+  await db.query("INSERT INTO attachments (id, owner_id, ticket_id, name, mime, size, data) VALUES ($1, $2, $3, $4, $5, $6, decode($7, 'base64')) RETURNING id", [id, u.id, ref, str(b.name, 120), mime, buf.length, buf.toString('base64')]);
+  await db.query('INSERT INTO change_log (user_id, user_name, collection, op, ref, ip) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id', [u.id, u.name, 'attachments', 'document ' + buf.length + ' bytes', ref, ipOf(req)]);
+  send(res, 200, { id, name: str(b.name, 120), type: mime, size: buf.length });
+};
+R['GET /api/doc/:id'] = async (req, res, u, id) => {
+  if (!u) return fail(res, 401, 'Not signed in');
+  const r = (await db.query("SELECT ticket_id, name, mime, encode(data, 'base64') AS b64 FROM attachments WHERE id = $1", [id]))[0];
+  if (!r || !DOC_REF.test(r.ticket_id) || !(await docRead(u, r.ticket_id))) return fail(res, 404, 'Not found');
+  const buf = Buffer.from(r.b64, 'base64'); const fn = String(r.name || 'document').replace(/[^\w.\- ]/g, '_');
+  res.writeHead(200, Object.assign({}, SEC_HEADERS, { 'Content-Type': r.mime, 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=86400', 'Content-Disposition': 'inline; filename="' + fn + '"', 'Content-Security-Policy': r.mime === 'application/pdf' ? "default-src 'none'; frame-ancestors 'self'" : "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'", 'X-Frame-Options': 'SAMEORIGIN' })); res.end(buf);
+};
 /* first upload of the app data into an empty database (administrator only) */
 R['POST /api/bootstrap'] = async (req, res, u) => {
   if (!u) return fail(res, 401, 'Not signed in'); if (!(await isAdmin(u))) return fail(res, 403, 'Only the administrator can load the first data.'); if (u.must_change) return fail(res, 403, 'Change your password first.');
@@ -292,7 +319,7 @@ R['POST /api/admin/restore'] = async (req, res, u) => {
   if (!(await adminOk(res, u))) return;
   if (!(await backup.restoreOpen(db, u))) return fail(res, 403, 'Images and logs can be added only just after loading a full backup into an empty database.');
   const b = await readBody(req, MAX_BODY);
-  const n = await backup.restorePart(db, str(b.part, 20), b.rows, { attId: ATT_ID, mimes: IMG_MIME, maxImg: MAX_IMG, magicOk });
+  const n = await backup.restorePart(db, str(b.part, 20), b.rows, { attId: ATT_ID, mimes: DOC_MIME, maxImg: MAX_DOC, magicOk: docMagic, docRef: DOC_REF });
   send(res, 200, { restored: n });
 };
 /* date correction: records the live app stamped with the demo date (16 Nov 2026) before 3 Dec 2026 get their real date
@@ -341,7 +368,7 @@ const server = http.createServer(async (req, res) => {
       const origin = req.headers.origin; if (origin) { const host = req.headers['x-forwarded-host'] && TRUST_PROXY ? req.headers['x-forwarded-host'] : req.headers.host; try { if (new URL(origin).host !== host) return fail(res, 403, 'Cross-site request blocked'); } catch (x) { return fail(res, 403, 'Bad origin'); } }
       if (!/^application\/json/.test(String(req.headers['content-type'] || ''))) return fail(res, 415, 'JSON only');
     }
-    let key = req.method + ' ' + p, id = null; if (!R[key]) { const m = p.match(/^\/api\/users\/([A-Za-z0-9_-]{1,40})(\/reset)?$/); if (m) { id = m[1]; key = req.method + ' /api/users/:id' + (m[2] || ''); } const ma = p.match(/^\/api\/att\/([A-Za-z0-9_-]{16,64})$/); if (ma) { id = ma[1]; key = req.method + ' /api/att/:id'; } }
+    let key = req.method + ' ' + p, id = null; if (!R[key]) { const m = p.match(/^\/api\/users\/([A-Za-z0-9_-]{1,40})(\/reset)?$/); if (m) { id = m[1]; key = req.method + ' /api/users/:id' + (m[2] || ''); } const ma = p.match(/^\/api\/att\/([A-Za-z0-9_-]{16,64})$/); if (ma) { id = ma[1]; key = req.method + ' /api/att/:id'; } const md = p.match(/^\/api\/doc\/([A-Za-z0-9_-]{16,64})$/); if (md) { id = md[1]; key = req.method + ' /api/doc/:id'; } }
     const h = R[key]; if (!h) return fail(res, 404, 'Not found');
     const u = key === 'POST /api/login' || key === 'GET /api/health' ? null : await currentUser(req);
     await h(req, res, u, id);

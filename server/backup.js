@@ -65,7 +65,7 @@ async function restorePart(db, part, rows, chk) {
   if (part === 'attachments') {
     let n = 0;
     for (const a of rows.slice(0, 40)) {
-      if (!a || !chk.attId.test(String(a.id)) || !/^[A-Za-z0-9_-]{1,40}$/.test(String(a.ticket_id)) || !chk.mimes.includes(a.mime)) continue;
+      if (!a || !chk.attId.test(String(a.id)) || !(/^[A-Za-z0-9_-]{1,40}$/.test(String(a.ticket_id)) || (chk.docRef && chk.docRef.test(String(a.ticket_id)))) || !chk.mimes.includes(a.mime)) continue;
       const buf = Buffer.from(String(a.data || ''), 'base64'); if (!buf.length || buf.length > chk.maxImg || !chk.magicOk(buf, a.mime)) continue;
       const r = await db.query(`INSERT INTO attachments (id, owner_id, ticket_id, name, mime, size, data, created_at) VALUES ($1, $2, $3, $4, $5, $6, decode($7, 'base64'), coalesce($8::timestamptz, now())) ON CONFLICT (id) DO NOTHING RETURNING id`,
         [String(a.id), s(a.owner_id, 40) || '?', String(a.ticket_id), s(a.name, 120) || '', a.mime, buf.length, buf.toString('base64'), TS.test(String(a.created_at)) ? a.created_at : null]);
