@@ -10,6 +10,7 @@
      a booking, or the master as a sample. */
 
 const PM_EG = 6800000;
+const PM_EG_U = { carpet: 1422, sba: 1422 }; /* example unit area for charges per sq ft (the client's offer price sheet: 1,422 sq ft) */
 const rsF = n => '₹' + Math.round(n).toLocaleString('en-IN'); /* example sale amount for the previews (the client's Annexure-I sample) */
 const PM_TRIG = [['booking', 'At booking'], ['agreement', 'At agreement'], ['wbs', 'On construction progress (WBS)']];
 const CSM_AT = ['Agreement stage', 'Agreement registration', 'Before possession', 'Sale deed registration'];
@@ -45,9 +46,9 @@ function pmCard(pid) {
   return card(`Payment manner (Annexure-I) — ${e(pr.short)}`, head + tbl, `<button class="btn sm" data-act="annexPdf" data-pid="${pid}">Sample Annexure-I</button>` + (isAdm() ? `<button class="btn sm" data-act="pmPick" data-pid="${pid}">Use another</button><button class="btn sm pri" data-act="pmEdit" data-pid="${pid}">Edit</button>` : ''));
 }
 function csmCard(pid) {
-  const m = csmOf(pid), pr = P(pid), ch = chgCalc(PM_EG, pid), r = costRows(PM_EG, ch, null, m.gst); const last = m.hist[m.hist.length - 1];
+  const m = csmOf(pid), pr = P(pid), ch = chgCalc(PM_EG, pid, PM_EG_U), r = costRows(PM_EG, ch, null, m.gst); const last = m.hist[m.hist.length - 1];
   const head = `<dl class="kv"><dt>GST on the sale amount</dt><dd>${m.gst}%</dd><dt>Floor rise</dt><dd>${m.frRate ? inr(m.frRate) + ' per sq ft for each floor above floor ' + m.frFrom : 'None'}</dd><dt>Set</dt><dd>${m.own ? 'For this project' + (m.at ? ` · ${e(m.by || '')} ${fds(m.at.slice(0, 10))}` : '') + (last && last.sum ? `<div class="sm muted">Last change: ${e(last.sum)}</div>` : '') : '<b style="color:var(--warn)">Not set for this project yet: the company default charges apply</b>'}</dd></dl>`;
-  const tbl = table([{ t: 'Charge', f: c => `<b>${e(c[0])}</b>` }, { t: 'Basis', f: c => c[1] === 'Fixed' ? 'Fixed' : `${e(c[2])}% of sale amount${+c[3] ? '<div class="sm muted">maximum ' + inr(+c[3]) + '</div>' : ''}` }, { t: 'Payable at', f: c => `<span class="sm">${e(c[4])}</span>` }, { t: 'Collected by', f: c => `<span class="sm">${c[5] === 'Company' ? 'Company' : 'Paid directly by the customer'}</span>` }, { t: 'On ' + rsF(PM_EG), num: 1, f: c => rsF((ch.find(x => x.n === c[0]) || {}).amt || 0) }], m.chg, { empty: 'No charges.' });
+  const tbl = table([{ t: 'Charge', f: c => `<b>${e(c[0])}</b>` }, { t: 'Basis', f: c => c[1] === 'Fixed' ? 'Fixed' : c[1] === PSF ? `₹${e(c[2])} per sq ft of super built-up area` : `${e(c[2])}% of sale amount${+c[3] ? '<div class="sm muted">maximum ' + inr(+c[3]) + '</div>' : ''}` }, { t: 'Payable at', f: c => `<span class="sm">${e(c[4])}</span>` }, { t: 'Collected by', f: c => `<span class="sm">${c[5] === 'Company' ? 'Company' : 'Paid directly by the customer'}</span>` }, { t: 'On ' + rsF(PM_EG), num: 1, f: c => rsF((ch.find(x => x.n === c[0]) || {}).amt || 0) }], m.chg, { empty: 'No charges.' });
   const tot = `<p class="sm" style="margin:10px 0 0">On a sale amount of ${rsF(PM_EG)}: GST ${rsF(gstOf(PM_EG, m.gst))} + charges ${rsF(ch.reduce((x, c) => x + c.amt, 0))} = <b>total payable ${rsF(r.C)}</b>. Bookings already made keep their charges and GST.</p>`;
   return card(`Cost sheet — ${e(pr.short)}`, head + tbl + tot, isAdm() ? `<button class="btn sm pri" data-act="csmEdit" data-pid="${pid}">Edit</button>` : '');
 }
@@ -96,27 +97,28 @@ let CS_SEQ = 0;
 function csRowHtml(c) { const i = ++CS_SEQ; c = c || ['', 'Fixed', '', '0', 'Before possession', 'Company'];
   const opt = (o, v) => o.map(x => { const [k, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${e(k)}" ${k === v ? 'selected' : ''}>${e(t)}</option>`; }).join('');
   return `<div class="csrow" data-i="${i}" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px"><div class="row" style="justify-content:space-between;gap:6px"><b class="sm csno"></b><button type="button" class="btn sm" data-act="csDel" data-i="${i}">Remove</button></div>
-  <div class="form" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))"><div class="f w"><label>Charge*</label><input data-k="n" value="${e(c[0])}" placeholder="e.g. Maintenance"></div><div class="f"><label>Basis</label><select data-k="bs">${opt([['Fixed', 'Fixed amount'], ['% of value', '% of sale amount']], c[1] === 'Fixed' ? 'Fixed' : '% of value')}</select></div><div class="f"><label>Amount or %*</label><input data-k="r" type="number" min="0" step="any" value="${e(c[2])}"></div>
+  <div class="form" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))"><div class="f w"><label>Charge*</label><input data-k="n" value="${e(c[0])}" placeholder="e.g. Maintenance"></div><div class="f"><label>Basis</label><select data-k="bs">${opt([['Fixed', 'Fixed amount'], ['% of value', '% of sale amount'], [PSF, '₹ per sq ft (super built-up area)']], c[1] === 'Fixed' || c[1] === PSF ? c[1] : '% of value')}</select></div><div class="f"><label>Amount, % or ₹ per sq ft*</label><input data-k="r" type="number" min="0" step="any" value="${e(c[2])}"></div>
   <div class="f"><label>Maximum ₹ (0 = none)</label><input data-k="cap" type="number" min="0" step="any" value="${e(c[3] || '0')}"></div><div class="f"><label>Payable at</label><select data-k="at">${opt(CSM_AT.includes(c[4]) ? CSM_AT : CSM_AT.concat([c[4]]), c[4])}</select></div><div class="f"><label>Collected by</label><select data-k="by">${opt([['Company', 'Company'], ['Customer direct', 'Paid directly by the customer (to the Government)']], c[5] === 'Company' ? 'Company' : 'Customer direct')}</select></div></div>
   <div class="sm muted cseg" style="margin-top:4px"></div></div>`; }
 function csRead(form) { return [...form.querySelectorAll('.csrow')].map(r => { const g = k => String(r.querySelector(`[data-k="${k}"]`).value).trim(); return [g('n'), g('bs'), String(+g('r') || 0), String(+g('cap') || 0), g('at'), g('by')]; }); }
 function csCheck(f, rows) { const gst = +f.gst; if (!(gst >= 0 && gst <= 28)) return 'GST must be between 0 and 28%.'; if (!(+f.frFrom >= 0) || !(+f.frRate >= 0)) return 'Check the floor rise.';
-  const seen = {}; for (let k = 0; k < rows.length; k++) { const c = rows[k], n = 'Charge ' + (k + 1); if (!c[0]) return n + ': enter its name.'; const key = c[0].toLowerCase(); if (seen[key]) return `"${c[0]}" is listed twice.`; seen[key] = 1; if (!(+c[2] > 0)) return `${c[0]}: enter the amount or %.`; if (c[1] !== 'Fixed' && +c[2] > 100) return `${c[0]}: a percentage cannot be above 100.`; }
+  const seen = {}; for (let k = 0; k < rows.length; k++) { const c = rows[k], n = 'Charge ' + (k + 1); if (!c[0]) return n + ': enter its name.'; const key = c[0].toLowerCase(); if (seen[key]) return `"${c[0]}" is listed twice.`; seen[key] = 1; if (!(+c[2] > 0)) return `${c[0]}: enter the amount or %.`; if (c[1] !== 'Fixed' && c[1] !== PSF && +c[2] > 100) return `${c[0]}: a percentage cannot be above 100.`; }
   return ''; }
-const csAmt = (c, v) => { const r = +c[2] || 0, cap = +c[3] || 0; let a = c[1] === 'Fixed' ? r : Math.round(v * r / 100); if (cap) a = Math.min(a, cap); return a; };
+const csAmt = (c, v) => { const r = +c[2] || 0, cap = +c[3] || 0; let a = c[1] === 'Fixed' ? r : c[1] === PSF ? Math.round(r * PM_EG_U.sba) : Math.round(v * r / 100); if (cap) a = Math.min(a, cap); return a; };
+const csFmt = c => c[1] === 'Fixed' ? '₹' + c[2] : c[1] === PSF ? '₹' + c[2] + '/sq ft' : c[2] + '%';
 function csCalc() { const f = document.getElementById('mform'); if (!f || !f.querySelector('#csrows')) return; const rows = csRead(f), v = PM_EG, g = +(f.querySelector('[name="gst"]') || {}).value || 0;
-  [...f.querySelectorAll('.csrow')].forEach((r, k) => { r.querySelector('.csno').textContent = 'Charge ' + (k + 1); r.querySelector('.cseg').innerHTML = `On ${rsF(v)}: <b>${rsF(csAmt(rows[k], v))}</b>`; });
+  [...f.querySelectorAll('.csrow')].forEach((r, k) => { r.querySelector('.csno').textContent = 'Charge ' + (k + 1); r.querySelector('.cseg').innerHTML = `On ${rsF(v)}${rows[k][1] === PSF ? ' and ' + PM_EG_U.sba.toLocaleString('en-IN') + ' sq ft' : ''}: <b>${rsF(csAmt(rows[k], v))}</b>`; });
   const fd_ = Object.fromEntries(new FormData(f).entries()); const err = csCheck(fd_, rows); const tot = v + gstOf(v, g) + rows.reduce((x, c) => x + csAmt(c, v), 0);
   const box = f.querySelector('#cssum'); if (box) box.innerHTML = err ? `<div class="formerr" style="margin:0">${e(err)}</div>` : `<div class="rule" style="margin:0">On a sale amount of ${rsF(v)}: GST ${rsF(gstOf(v, g))} + charges ${rsF(tot - v - gstOf(v, g))} = <b>total payable ${rsF(tot)}</b></div>`; }
 function csDiff(a, b) { const o = []; if (a.gst !== b.gst) o.push(`GST ${a.gst}% → ${b.gst}%`); if (a.frFrom !== b.frFrom || a.frRate !== b.frRate) o.push(`floor rise ₹${a.frRate} above floor ${a.frFrom} → ₹${b.frRate} above floor ${b.frFrom}`);
   const name = c => c[0].toLowerCase(), A = new Map(a.chg.map(c => [name(c), c])), B = new Map(b.chg.map(c => [name(c), c]));
-  b.chg.forEach(c => { const x = A.get(name(c)); if (!x) o.push('+ ' + c[0]); else if (x.slice(1).join('|') !== c.slice(1).join('|')) o.push(`${c[0]} ${x[1] === 'Fixed' ? '₹' + x[2] : x[2] + '%'} → ${c[1] === 'Fixed' ? '₹' + c[2] : c[2] + '%'}${x[4] !== c[4] || x[5] !== c[5] || x[3] !== c[3] ? ' (terms changed)' : ''}`); });
+  b.chg.forEach(c => { const x = A.get(name(c)); if (!x) o.push('+ ' + c[0]); else if (x.slice(1).join('|') !== c.slice(1).join('|')) o.push(`${c[0]} ${csFmt(x)} → ${csFmt(c)}${x[4] !== c[4] || x[5] !== c[5] || x[3] !== c[3] ? ' (terms changed)' : ''}`); });
   a.chg.forEach(c => { if (!B.has(name(c))) o.push('− ' + c[0]); }); return o.join('; '); }
 function csmEditor(pid, from) {
   if (!isAdm()) { toast('Only the Director changes the cost sheet'); return; }
-  const m = csmOf(pid), src = from ? csmOf(from) : m; CS_SEQ = 0;
-  const copyOpts = [['', '—']].concat(crmPids().filter(p => p.id !== pid && csmOf(p.id).own).map(p => [p.id, p.short]));
-  modal(`Cost sheet — ${e(P(pid).short)}`, rule(`${from ? `Filled from <b>${e(P(from).short)}</b>. ` : ''}Cost sheets issued from now on use these figures. <b>Bookings already made keep their charges and GST.</b> A change to the floor rise changes the list price of unsold flats.`) +
+  const m = csmOf(pid), src = from === 'preset' ? CSM_PRESET : from ? csmOf(from) : m; CS_SEQ = 0;
+  const copyOpts = [['', '—'], ['preset', CSM_PRESET.n]].concat(crmPids().filter(p => p.id !== pid && csmOf(p.id).own).map(p => [p.id, p.short]));
+  modal(`Cost sheet — ${e(P(pid).short)}`, rule(`${from ? `Filled from <b>${e(from === 'preset' ? CSM_PRESET.n : P(from).short)}</b>. ` : ''}Cost sheets issued from now on use these figures. <b>Bookings already made keep their charges and GST.</b> A change to the floor rise changes the list price of unsold flats.`) +
     fields([{ k: 'gst', l: 'GST on the sale amount (%)*', type: 'number', v: src.gst }, { k: 'frFrom', l: 'Floor rise starts above floor', type: 'number', v: src.frFrom }, { k: 'frRate', l: 'Floor rise ₹ per sq ft for each floor', type: 'number', v: src.frRate }].concat(copyOpts.length > 1 ? [{ k: 'copy', l: 'Fill from another project', type: 'select', o: copyOpts, v: '' }] : [])) +
     `<div id="csrows" style="margin-top:10px">${src.chg.map(c => csRowHtml(c)).join('')}</div><div class="row" style="gap:6px;margin:4px 0 10px"><button type="button" class="btn sm" data-act="csAdd">+ Add charge</button></div><div id="cssum"></div>
     <p class="sm muted">"Paid directly by the customer" means stamp duty, registration and similar Government charges: they appear on the cost sheet and Annexure-I but are not receipted by the company. Charges payable before possession are added to the unit value (A); the rest are agreement expenses (B).</p>`,
@@ -131,7 +133,7 @@ function csmEditor(pid, from) {
 /* ---------- Annexure-I (schedule of payment) in the client's layout ---------- */
 const FLOOR_W = ['Ground', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth', 'Eleventh', 'Twelfth', 'Thirteenth', 'Fourteenth', 'Fifteenth', 'Sixteenth', 'Seventeenth', 'Eighteenth', 'Nineteenth', 'Twentieth'];
 const flatTxt = u => !u ? '—' : u.floor > 0 ? `${u.no} / ${FLOOR_W[u.floor] || u.floor + 'th'} Floor` : u.no;
-function chgLbl(c, pid) { let pc = c.pc, cap = c.cap; if (pc == null) { const row = csmOf(pid).chg.find(x => x[0] === c.n); if (row && row[1] !== 'Fixed') { pc = +row[2]; cap = +row[3] || 0; } }
+function chgLbl(c, pid) { if (c.psf != null) return `${c.n} @ Rs ${c.psf} per sq ft`; let pc = c.pc, cap = c.cap; if (pc == null) { const row = csmOf(pid).chg.find(x => x[0] === c.n); if (row && row[1] === '% of value') { pc = +row[2]; cap = +row[3] || 0; } }
   return pc != null ? `${c.n} @ ${pc}%${cap ? ` or maximum of Rs ${Math.round(cap).toLocaleString('en-IN')}/- whichever is less` : ''}` : c.n; }
 function annexData(o) { const pb = { value: o.value, plan: o.plan, gstR: o.gstR }, pl = bkPlan(pb);
   const st = pl.st.map((s, k) => ({ n: s.full || s.n, c: s.cap ? s.cap + '%' : '', p: s.fixed ? '' : s.pct + '%', a: stAmt(pb, k) }));
@@ -157,6 +159,6 @@ Object.assign(ACT15, {
   csDel: d => { const r = document.querySelector(`.csrow[data-i="${d.i}"]`); if (r) r.remove(); csCalc(); },
   annexPdf: d => { crmInit();
     if (d.bid) { const b = BK(d.bid); if (!b) return; return annexPdfOf({ pid: b.pid, value: b.value, plan: b.plan, chg: bkChg(b), gstR: bkGstR(b), cust: (b.apps || []).map(a => a.name).filter(Boolean).join(' & ') || b.cust, unit: UNITOF(b), ref: b.id }); }
-    if (d.lead) { const l = LEADOF(d.lead); if (!l) return; const u = (S.units[l.pid] || []).find(x => x.no === d.no); if (!u) return; const v = discPrice(unitVal(u), +d.disc || 0); return annexPdfOf({ pid: l.pid, value: v, plan: planIdFor(l.pid), chg: chgCalc(v, l.pid), gstR: gstR(l.pid), cust: l.name, unit: u, ref: 'Offer · ' + l.id }); }
-    if (d.pid) return annexPdfOf({ pid: d.pid, value: PM_EG, plan: planIdFor(d.pid), chg: chgCalc(PM_EG, d.pid), gstR: gstR(d.pid), cust: 'Sample', unit: null, ref: 'Sample' }); },
+    if (d.lead) { const l = LEADOF(d.lead); if (!l) return; const u = (S.units[l.pid] || []).find(x => x.no === d.no); if (!u) return; const v = discPrice(unitVal(u), +d.disc || 0); return annexPdfOf({ pid: l.pid, value: v, plan: planIdFor(l.pid), chg: chgCalc(v, l.pid, u), gstR: gstR(l.pid), cust: l.name, unit: u, ref: 'Offer · ' + l.id }); }
+    if (d.pid) return annexPdfOf({ pid: d.pid, value: PM_EG, plan: planIdFor(d.pid), chg: chgCalc(PM_EG, d.pid, PM_EG_U), gstR: gstR(d.pid), cust: 'Sample', unit: null, ref: 'Sample' }); },
 });

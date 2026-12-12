@@ -6,7 +6,9 @@ const CUST = ['Amit Deshmukh', 'Priya Joshi', 'Rahul Kulkarni', 'Sneha Patil', '
 const gPct = (pid, g) => { const W = S.wbs[pid]; if (!W) return 0; const l = W.els.filter(x => x.lvl === 2 && x.c.split('.')[0] === g); const tw = l.reduce((s, x) => s + x.w, 0); return l.reduce((s, x) => s + x.w * wbsElPct(S, pid, x), 0) / (tw || 1); };
 const stageReached = (pid, st) => st[2] == null || gPct(pid, st[2]) >= st[3] - 0.01;
 /* list price = carpet × rate + floor rise + parking; floor rise per project from its cost sheet master (default: ₹40 / sq ft per floor above the 3rd) */
-const unitVal = u => { let fr = { frFrom: 3, frRate: 40 }; try { if (u.pid) fr = csmOf(u.pid); } catch (x) { /* masters not loaded yet */ } return Math.round(u.carpet * u.rate + Math.max(0, u.floor - fr.frFrom) * fr.frRate * u.carpet + u.park); };
+const unitVal = u => { let fr = { frFrom: 3, frRate: 40 }; try { if (u.pid) fr = csmOf(u.pid); } catch (x) { /* masters not loaded yet */ } const A = uArea(u); return Math.round(A * u.rate + Math.max(0, u.floor - fr.frFrom) * fr.frRate * A + (u.park || 0)); };
+/* the area the basic rate is quoted on: carpet area, or the super built-up area when the project prices on it (p.rateOn = 'sba') */
+function uArea(u) { let p = null; try { p = u.pid ? P(u.pid) : null; } catch (x) { /* projects not loaded */ } return p && p.rateOn === 'sba' && +u.sba > 0 ? +u.sba : +u.carpet || 0; }
 function salesInit() {
   if (S.units) return; S.units = {}; S.bookings = []; S.demands = []; S.receipts = []; S.leads = []; S.salesCfg = { gst: 5, bank: 'HDFC Bank · Vardan Residency Tower B – RERA collection a/c · 50200012345678 · IFSC HDFC0001234', due: 15 };
   const u2 = []; for (let f = 1; f <= 11; f++) for (let k = 1; k <= 8; k++) { const big = k === 1 || k === 2 || k === 7 || k === 8; u2.push({ no: 'B-' + f + String(k).padStart(2, '0'), pid: 'P2', floor: f, type: big ? '3 BHK' : '2 BHK', carpet: big ? 1080 : 760, rate: 6200, park: big ? 350000 : 250000, facing: k <= 4 ? 'East' : 'West', status: 'Available', bid: null }); }

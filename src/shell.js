@@ -1,10 +1,11 @@
 /* ================= shell, routing, actions ================= */
 const NAV = [
   ['Overview', '#3B82F6', [['dashboard', 'Dashboard'], ['attendance', 'Attendance & punch-in', 'GPS'], ['status', 'Status board'], ['approvals', 'Approvals'], ['alerts', 'Alerts & escalations'], ['activity', 'Activity log']]],
+  ['Sales', '#E11D48', [['sales', 'Sales & CRM', 'Vardan']]],
   ['Planning', '#8B5CF6', [['projects', 'Projects'], ['precon', 'Pre-construction', 'D-01·02'], ['ratelib', 'Rate analysis library'], ['wbstemplates', 'WBS templates'], ['wbs', 'Project WBS'], ['tasks', 'Task manager'], ['raci', 'RACI matrix'], ['schedule', 'Schedule & look-ahead', 'D-05·06']]],
   ['Site execution', '#F97316', [['diary', 'Daily site diary', 'D-08'], ['mb', 'Verification & MB', 'D-29'], ['labour', 'Labour', 'D-09'], ['quality', 'Quality', 'D-25–28'], ['safety', 'Safety', 'S-01–09'], ['changes', 'Changes, RFIs & submittals', 'D-15–38'], ['equipment', 'Equipment & machinery', 'Plant']]],
   ['Procurement', '#10B981', [['procurement', 'Procurement & stores', 'D-19–24 · RFQ']]],
-  ['Commercial', '#EC4899', [['cost', 'Cost control', 'D-03·04'], ['billing', 'Billing & collections', 'D-30–35'], ['sales', 'Sales & CRM', 'Vardan'], ['ledger', 'Accounts & Tally', 'Vouchers']]],
+  ['Commercial', '#EC4899', [['cost', 'Cost control', 'D-03·04'], ['billing', 'Billing & collections', 'D-30–35'], ['ledger', 'Accounts & Tally', 'Vouchers']]],
   ['Close-out', '#06B6D4', [['handover', 'Handover & DLP', 'D-45·46']]],
   ['Reporting', '#F59E0B', [['reports', 'Reports', 'Daily · Weekly · MIS'], ['builder', 'Report builder', 'Custom']]],
   ['Knowledge', '#6366F1', [['sops', 'SOP library'], ['documents', 'Document register', '56'], ['files', 'File library', 'Versions'], ['support', 'Support & issues', 'Help desk']]],
