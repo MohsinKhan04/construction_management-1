@@ -142,7 +142,7 @@ function prjNew(o) {
       const csFrom = f.csm === 'preset' ? CSM_PRESET : f.csm && csmOf(f.csm).own ? S.crmCfg.csm[f.csm] : null, csName = f.csm === 'preset' ? CSM_PRESET.n : f.csm ? P(f.csm).short : '';
       if (csFrom) { S.crmCfg.csm = Object.assign({}, S.crmCfg.csm || {}, { [pid]: { gst: csFrom.gst, frFrom: csFrom.frFrom, frRate: csFrom.frRate, chg: JSON.parse(JSON.stringify(csFrom.chg)), at: tsNow(), by: meName(), ver: 1, hist: [{ at: tsNow(), by: meName(), sum: 'copied from ' + csName }] } }); if (!ex) p.value = U.reduce((s, x) => s + unitVal(x), 0); }
       log(`${ex ? 'Sales set up for' : 'New project'} ${p.code} ${p.name} from Sales & CRM: ${U.length} units (${mix}), payment manner ${f.plan}${csName ? ', cost sheet from ' + csName : ''}`, pid, 'Sales');
-      S.pf = pid; S.salesTab = 'mst'; S.mstSubTab = 'cs'; toast(`${p.code} · ${U.length} units added — next: prepare the cost sheets, then assign them to the units${ex && launched && ex.stage < 6 ? ' — released for sale when the project passes the launch gate' : ''}`);
+      S.pf = pid; S.salesTab = 'prj'; S.spjOpen = pid; S.spjTab = 'cs'; S.mstSubTab = 'cs'; /* lands on the project's page in Sales & CRM → Projects, Cost sheets tab (crm7.js) */ toast(`${p.code} · ${U.length} units added — next: prepare the cost sheets, then assign them to the units${ex && launched && ex.stage < 6 ? ' — released for sale when the project passes the launch gate' : ''}`);
     }, ex ? 'Add units' : 'Create project');
   const m = document.getElementById('mform'); if (m) { m.dataset.pid = ex ? ex.id : ''; m.addEventListener('change', ev => { if (ev.target && ev.target.name === 'setup') { const v = ev.target.value; closeOv(); prjNew(v ? { pid: v } : {}); } }); }
   invWire();
