@@ -200,7 +200,7 @@ function unitListCard(pid) { const U = S.units[pid] || []; if (!U.length) return
     { t: '', f: u => `<span class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn sm" data-act="unitCost" data-pid="${pid}" data-no="${e(u.no)}">Cost sheet</button>${can && !unitBusy(u) ? `<button class="btn sm" data-act="unitEdit" data-pid="${pid}" data-no="${e(u.no)}">Edit</button>` : ''}</span>` }], U);
   const by = {}; U.forEach(u => { const x = by[u.type] = by[u.type] || { n: 0, av: 0, lo: Infinity, hi: 0 }; x.n++; if (u.status === 'Available') x.av++; const v = unitVal(u); x.lo = Math.min(x.lo, v); x.hi = Math.max(x.hi, v); });
   const sum = `<div class="sm" style="margin:0 0 8px">${Object.entries(by).map(([t, x]) => `<b>${e(t)}</b> ${x.n} (${x.av} available) · ${inr(x.lo)}${x.hi !== x.lo ? '–' + inr(x.hi) : ''}`).join(' &nbsp;·&nbsp; ')}</div>`;
-  const acts = can ? `<button class="btn sm pri" data-act="csAssign" data-pid="${pid}">Assign cost sheets</button> <button class="btn sm" data-act="unitMore" data-pid="${pid}">+ Add units</button> <button class="btn sm" data-act="unitPrice" data-pid="${pid}">Change prices</button>` : '';
+  const acts = can ? `<button class="btn sm" data-act="unitMore" data-pid="${pid}">+ Add units</button> <button class="btn sm" data-act="unitPrice" data-pid="${pid}">Change prices</button>` : '';
   return (W ? '' : rule(`<b>No WBS yet.</b> Construction-linked payment stages fall due from the project WBS. The planning team assigns it in Planning → Project WBS.`)) + card(`Price list · ${U.length} units`, sum + `<details${U.length <= 24 ? ' open' : ''}><summary class="sm" style="cursor:pointer;margin-bottom:6px">Show every unit with its price</summary>${tb}</details>`, acts); }
 
 Object.assign(ACT15, {
@@ -220,7 +220,7 @@ Object.assign(ACT15, {
 
 /* ---------- several cost sheets per project, assigned unit by unit (owner, 12 Dec 2026) ----------
    Step 1 (MD): Sales & CRM → Settings → Masters → "+ New cost sheet" (e.g. one per unit type or size), kept in S.crmCfg.csl[pid].
-   Step 2 (MD, Sales Manager): "Assign cost sheets" — on the project page or in Sales & CRM → Units — sets u.cs unit by unit or for a
+   Step 2 (MD, Sales Manager): "Assign cost sheets" — in Sales & CRM → Units or Masters → Cost sheets — sets u.cs unit by unit or for a
    whole unit type. A unit without one uses the project's standard cost sheet. Units on hold, booked or sold keep theirs. */
 const csUnits = (pid, sid) => (S.units[pid] || []).filter(u => (u.cs || '') === (sid || ''));
 const csOpts = pid => [['', 'Standard']].concat(Object.entries(cslOf(pid)).map(([k, v]) => [k, v.n]));
@@ -232,7 +232,7 @@ function cslCard(pid) {
     { t: 'Units', num: 1, f: r => csUnits(pid, r.id).length },
     { t: '', f: r => isAdm() ? `<span class="row" style="gap:4px;flex-wrap:nowrap">${r.id ? `<button class="btn sm" data-act="cslEdit" data-pid="${pid}" data-id="${e(r.id)}">Edit</button><button class="btn sm" data-act="cslDel" data-pid="${pid}" data-id="${e(r.id)}">Delete</button>` : `<button class="btn sm" data-act="csmEdit" data-pid="${pid}">Edit</button>`}</span>` : '' }], rows);
   const std = csUnits(pid, '').length;
-  return card(`Cost sheets for units — ${e(P(pid).short)}`, rule(`<b>1.</b> Prepare a cost sheet for each kind of unit whose charges differ (by type, size, facing or anything else). <b>2.</b> Assign them to the units — on the project page or in Sales & CRM → Units. ${U.length ? `<b>${std} of ${U.length} units</b> use the standard cost sheet.` : 'This project has no units yet.'}`) + tb,
+  return card(`Cost sheets for units — ${e(P(pid).short)}`, rule(`<b>1.</b> Prepare a cost sheet for each kind of unit whose charges differ (by type, size, facing or anything else). <b>2.</b> Assign them to the units in Sales & CRM → Pre sales → Units. ${U.length ? `<b>${std} of ${U.length} units</b> use the standard cost sheet.` : 'This project has no units yet.'}`) + tb,
     (isAdm() ? `<button class="btn sm" data-act="cslNew" data-pid="${pid}">+ New cost sheet</button>` : '') + (prjCan() && U.length ? `<button class="btn sm pri" data-act="csAssign" data-pid="${pid}">Assign to units</button>` : ''));
 }
 csmCard = (orig => pid => orig(pid).replace('Cost sheet — ', 'Standard cost sheet — '))(csmCard);
@@ -255,7 +255,7 @@ function csTplTab(pid) {
     { t: 'Units', num: 1, f: r => csUnits(pid, r.id).length },
     { t: 'Gross total on ' + rsF(PM_EG), num: 1, f: r => rsF(csGross(pid, r.id)) },
     { t: '', f: r => `<span class="row" style="gap:4px;flex-wrap:nowrap"><button type="button" class="btn sm pri" data-act="csView" data-pid="${pid}" data-id="${e(r.id)}">View</button>${isAdm() ? `<button type="button" class="btn sm" data-act="cslCopy" data-pid="${pid}" data-id="${e(r.id)}" title="New cost sheet filled from this one">Copy</button>` : ''}${isAdm() ? (r.id ? `<button type="button" class="btn sm" data-act="cslEdit" data-pid="${pid}" data-id="${e(r.id)}">Edit</button><button type="button" class="btn sm" data-act="cslDel" data-pid="${pid}" data-id="${e(r.id)}">Delete</button>` : `<button type="button" class="btn sm" data-act="csmEdit" data-pid="${pid}">Edit</button>`) : ''}</span>` }], rows);
-  const list = card(`Cost sheets — ${e(P(pid).short)}`, psel + rule(`<b>1.</b> Prepare a cost sheet for each kind of unit whose charges differ (by type, size, facing or anything else) with <b>+ New cost sheet</b>. <b>2.</b> Assign them to the units — on the project page (<b>Assign cost sheets</b>), in the price list or in Edit unit. Units without one use the standard cost sheet.${isAdm() ? '' : ' Only the Director prepares cost sheets.'}`) + tb,
+  const list = card(`Cost sheets — ${e(P(pid).short)}`, psel + rule(`<b>1.</b> Prepare a cost sheet for each kind of unit whose charges differ (by type, size, facing or anything else) with <b>+ New cost sheet</b>. <b>2.</b> Assign them to the units with <b>Assign to units</b> here, or in Pre sales → Units (<b>Assign cost sheets</b>, the price list or Edit unit). Units without one use the standard cost sheet.${isAdm() ? '' : ' Only the Director prepares cost sheets.'}`) + tb,
     (isAdm() ? `<button type="button" class="btn sm pri" data-act="cslNew" data-pid="${pid}">+ New cost sheet</button>` : '') + (prjCan() && U.length ? `<button type="button" class="btn sm" data-act="csAssign" data-pid="${pid}">Assign to units</button>` : ''));
   return list;
 }
@@ -287,13 +287,15 @@ function csAssign(pid) {
   const m = document.getElementById('mform'); if (!m) return;
   const calc = () => m.querySelectorAll('tr[data-no]').forEach(tr => { const u = U.find(x => x.no === tr.dataset.no); const s = tr.querySelector('.csu'); const t = s ? Object.assign({}, u, { cs: s.value || undefined }) : u; const v = unitVal(t); const g = rsF(psOf(v, chgCalc(v, pid, t), gstR(pid, t), pid).gross); tr.querySelectorAll('.cstot').forEach(c => { c.textContent = g; }); });
   m.addEventListener('change', ev => { const t = ev.target; if (t && t.dataset && t.dataset.ty && t.value !== '__') m.querySelectorAll(`tr[data-ty="${CSS.escape(t.dataset.ty)}"] .csu`).forEach(s => { s.value = t.value; }); calc(); }); calc(); }
-/* project page (Overview tab, Vardan projects with units): which cost sheet each unit uses */
+/* Sales & CRM → Units (owner, 12 Dec 2026: cost sheets stay inside Sales & CRM, not on the Planning project page):
+   which cost sheet each unit uses, with Assign cost sheets */
 function unitCsCard(pid) { const U = S.units[pid] || []; const L = cslOf(pid); const ids = [''].concat(Object.keys(L));
   const rows = ids.map(id => ({ id, n: id ? L[id].n : 'Standard', U: csUnits(pid, id) })).filter(r => r.id || r.U.length);
   const tb = table([{ t: 'Cost sheet', f: r => `<b>${e(r.n)}</b>` }, { t: 'Units', num: 1, f: r => r.U.length }, { t: 'Unit types', f: r => `<span class="sm">${e([...new Set(r.U.map(u => u.type))].join(', ') || '—')}</span>` }, { t: 'Gross total range', num: 1, f: r => { if (!r.U.length) return '—'; const g = r.U.map(u => { const v = unitVal(u); return psOf(v, chgCalc(v, pid, u), gstR(pid, u), pid).gross; }); const lo = Math.min(...g), hi = Math.max(...g); return lo === hi ? rsF(lo) : `${rsF(lo)} – ${rsF(hi)}`; } }], rows);
-  return card(`Units & cost sheets · ${U.length} units`, tb + (Object.keys(L).length ? '' : `<p class="sm muted" style="margin:8px 0 0">Only the standard cost sheet exists. Prepare cost sheets per unit type in Sales & CRM → Settings → Masters, then assign them here.</p>`),
-    `${isAdm() ? `<button class="btn sm" data-act="salesGo" data-pid="${pid}" data-v="mst">Prepare cost sheets</button>` : ''}${prjCan() ? `<button class="btn sm pri" data-act="csAssign" data-pid="${pid}">Assign cost sheets</button>` : ''}<button class="btn sm" data-act="salesGo" data-pid="${pid}" data-v="inv">Units</button>`); }
-(() => { const vp = V.project; V.project = id => { const s = vp(id); const p = P(String(id).toUpperCase()); if (!p || p.ent !== 'INH' || !S.units || !(S.units[p.id] || []).length || !canSee('sales')) return s; if (((S.pTab || {})[p.id] || 'overview') !== 'overview') return s; return s + unitCsCard(p.id); }; })();
+  return card(`Units & cost sheets · ${U.length} units`, tb + (Object.keys(L).length ? '' : `<p class="sm muted" style="margin:8px 0 0">Only the standard cost sheet exists. Prepare cost sheets in Settings → Masters → Cost sheets, then assign them here.</p>`),
+    `${isAdm() ? `<button class="btn sm" data-act="salesGo" data-pid="${pid}" data-v="mst">Prepare cost sheets</button>` : ''}${prjCan() ? `<button class="btn sm pri" data-act="csAssign" data-pid="${pid}">Assign cost sheets</button>` : ''}`); }
+/* the Units section of Sales & CRM shows it above the price list */
+unitListCard = (orig => pid => ((S.units[pid] || []).length ? unitCsCard(pid) : '') + orig(pid))(unitListCard);
 Object.assign(ACT15, {
   cslNew: d => csmEditor(d.pid, null, { isNew: 1 }),
   /* Copy: a new cost sheet of the same project filled from this one — change what differs and save */
