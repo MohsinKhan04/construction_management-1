@@ -9258,15 +9258,15 @@ const flatTxt = u => !u ? '—' : u.floor > 0 ? `${u.no} / ${FLOOR_W[u.floor] ||
 function chgLbl(c, pid) { let pc = c.pc, cap = c.cap; if (pc == null) { const row = csmOf(pid).chg.find(x => x[0] === c.n); if (row && row[1] !== 'Fixed') { pc = +row[2]; cap = +row[3] || 0; } }
   return pc != null ? `${c.n} @ ${pc}%${cap ? ` or maximum of Rs ${Math.round(cap).toLocaleString('en-IN')}/- whichever is less` : ''}` : c.n; }
 function annexData(o) { const pb = { value: o.value, plan: o.plan, gstR: o.gstR }, pl = bkPlan(pb);
-  const st = pl.st.map((s, k) => ({ n: (s.full || s.n) + (s.cap ? ` (Not more than ${s.cap}% of Total Contribution)` : ''), p: s.fixed ? '' : s.pct + '%', a: stAmt(pb, k) }));
+  const st = pl.st.map((s, k) => ({ n: s.full || s.n, c: s.cap ? s.cap + '%' : '', p: s.fixed ? '' : s.pct + '%', a: stAmt(pb, k) }));
   const tot = st.reduce((x, s) => x + s.a, 0), g = gstOf(o.value, o.gstR), ch = o.chg.map(c => ({ n: chgLbl(c, o.pid), a: c.amt }));
   return { pl, st, tot, g, ch, sub: tot + g + ch.reduce((x, c) => x + c.a, 0) }; }
 function annexPdfOf(o) { const D = annexData(o), n = x => Math.round(x).toLocaleString('en-IN');
-  const t1 = D.st.map((s, k) => [k + 1, s.n, s.p, n(s.a)]).concat([Object.assign(['', 'Total', '', n(D.tot)], { __b: 1 })]);
+  const t1 = D.st.map((s, k) => [k + 1, s.n, s.c, s.p, n(s.a)]).concat([Object.assign(['', 'Total', '', '', n(D.tot)], { __b: 1 })]);
   const t2 = [['GST @ ' + (o.gstR != null ? o.gstR : S.salesCfg.gst) + '%', n(D.g)]].concat(D.ch.map(c => [c.n, n(c.a)])).concat([Object.assign(['Sub Total', n(D.sub)], { __b: 1 })]);
-  pdfSave('Annexure-I_' + (o.unit ? o.unit.no : P(o.pid).short), crmPdf({ title: 'ANNEXURE-I · SCHEDULE OF PAYMENT', no: o.ref || '', meta: [['Scheme name', '"' + P(o.pid).name.toUpperCase() + '"'], ['Purchaser name', o.cust || '—'], ['Flat no.', flatTxt(o.unit)], ['Sale amount (Rs.)', n(o.value)], ['Payment plan', D.pl.n]],
-    tables: [{ h: 'Construction linked payment plan', cols: [{ t: 'Sn', w: .07 }, { t: 'Stages of payment', w: .6 }, { t: '% age', w: .11, num: 1 }, { t: 'Amount (Rs.)', w: .22, num: 1 }], rows: t1 }, { cols: [{ t: 'Taxes and charges', w: .75 }, { t: 'Amount (Rs.)', w: .25, num: 1 }], rows: t2 }],
-    notes: ['Stamp duty, registration fee and similar Government charges are paid by the purchaser directly at registration. GST is payable with each instalment at the rate in force on the date of the demand.', 'Purchaser\'s signature: ______________________'] })); }
+  pdfSave('Annexure-I_' + (o.unit ? o.unit.no : P(o.pid).short), crmPdf({ title: 'ANNEXURE-I · SCHEDULE OF PAYMENT', no: o.ref || '', meta: [['Scheme name', '"' + P(o.pid).name.toUpperCase() + '"'], ['Purchaser name', o.cust || '—'], ['Flat no.', flatTxt(o.unit)], ['Sale amount (Rs.)', n(o.value)], ['Payment plan', 'Construction linked — ' + D.pl.n]],
+    tables: [{ cols: [{ t: 'Sn', w: .05 }, { t: 'Stages of payment', w: .58 }, { t: 'Not more than', w: .11, num: 1 }, { t: '% age', w: .09, num: 1 }, { t: 'Amount (Rs.)', w: .17, num: 1 }], rows: t1 }, { cols: [{ t: 'Taxes and charges', w: .75 }, { t: 'Amount (Rs.)', w: .25, num: 1 }], rows: t2 }],
+    notes: ['"Not more than" is the most that may be due by that stage, as a share of the total contribution. Stamp duty, registration and DHC are paid by the purchaser directly at registration. GST at the rate in force on each demand.'], sign2: 'Purchaser' })); }
 
 Object.assign(ACT15, {
   pmEdit: d => pmEditor(planIdFor(d.pid), d.pid),
