@@ -254,7 +254,7 @@ function csTplTab(pid) {
     { t: 'Charges', f: r => `<span class="sm">${r.m.chg.map(c => e(c[0]) + ' ' + e(csFmt(c))).join(' · ')}</span>` },
     { t: 'Units', num: 1, f: r => csUnits(pid, r.id).length },
     { t: 'Gross total on ' + rsF(PM_EG), num: 1, f: r => rsF(csGross(pid, r.id)) },
-    { t: '', f: r => `<span class="row" style="gap:4px;flex-wrap:nowrap"><button type="button" class="btn sm pri" data-act="csView" data-pid="${pid}" data-id="${e(r.id)}">View</button>${isAdm() ? (r.id ? `<button type="button" class="btn sm" data-act="cslEdit" data-pid="${pid}" data-id="${e(r.id)}">Edit</button><button type="button" class="btn sm" data-act="cslDel" data-pid="${pid}" data-id="${e(r.id)}">Delete</button>` : `<button type="button" class="btn sm" data-act="csmEdit" data-pid="${pid}">Edit</button>`) : ''}</span>` }], rows);
+    { t: '', f: r => `<span class="row" style="gap:4px;flex-wrap:nowrap"><button type="button" class="btn sm pri" data-act="csView" data-pid="${pid}" data-id="${e(r.id)}">View</button>${isAdm() ? `<button type="button" class="btn sm" data-act="cslCopy" data-pid="${pid}" data-id="${e(r.id)}" title="New cost sheet filled from this one">Copy</button>` : ''}${isAdm() ? (r.id ? `<button type="button" class="btn sm" data-act="cslEdit" data-pid="${pid}" data-id="${e(r.id)}">Edit</button><button type="button" class="btn sm" data-act="cslDel" data-pid="${pid}" data-id="${e(r.id)}">Delete</button>` : `<button type="button" class="btn sm" data-act="csmEdit" data-pid="${pid}">Edit</button>`) : ''}</span>` }], rows);
   const list = card(`Cost sheets — ${e(P(pid).short)}`, psel + rule(`<b>1.</b> Prepare a cost sheet for each kind of unit whose charges differ (by type, size, facing or anything else) with <b>+ New cost sheet</b>. <b>2.</b> Assign them to the units — on the project page (<b>Assign cost sheets</b>), in the price list or in Edit unit. Units without one use the standard cost sheet.${isAdm() ? '' : ' Only the Director prepares cost sheets.'}`) + tb,
     (isAdm() ? `<button type="button" class="btn sm pri" data-act="cslNew" data-pid="${pid}">+ New cost sheet</button>` : '') + (prjCan() && U.length ? `<button type="button" class="btn sm" data-act="csAssign" data-pid="${pid}">Assign to units</button>` : ''));
   return list;
@@ -296,6 +296,9 @@ function unitCsCard(pid) { const U = S.units[pid] || []; const L = cslOf(pid); c
 (() => { const vp = V.project; V.project = id => { const s = vp(id); const p = P(String(id).toUpperCase()); if (!p || p.ent !== 'INH' || !S.units || !(S.units[p.id] || []).length || !canSee('sales')) return s; if (((S.pTab || {})[p.id] || 'overview') !== 'overview') return s; return s + unitCsCard(p.id); }; })();
 Object.assign(ACT15, {
   cslNew: d => csmEditor(d.pid, null, { isNew: 1 }),
+  /* Copy: a new cost sheet of the same project filled from this one — change what differs and save */
+  cslCopy: d => { const L = cslOf(d.pid); if (d.id && !L[d.id]) return; const base = 'Copy of ' + (d.id ? L[d.id].n : 'Standard'); const used = new Set(Object.values(L).map(x => x.n.toLowerCase())); let n = base, k = 2; while (used.has(n.toLowerCase())) n = `${base} (${k++})`;
+    closeOv(); csmEditor(d.pid, d.id ? 'cs:' + d.id : 'std', { isNew: 1, n }); },
   cslEdit: d => csmEditor(d.pid, null, { sid: d.id }),
   cslDel: d => { if (!isAdm()) return; const L = cslOf(d.pid), x = L[d.id]; if (!x) return; const n = (S.units[d.pid] || []).filter(u => u.cs === d.id).length;
     if (n) { toast(`${n} unit${n > 1 ? 's use' : ' uses'} "${x.n}" — assign them another cost sheet first`); return; }
