@@ -52,8 +52,7 @@ function csmCard(pid) {
   const tot = `<p class="sm" style="margin:10px 0 0">On a sale amount of ${rsF(PM_EG)}: GST ${rsF(gstOf(PM_EG, m.gst))} + charges ${rsF(ch.reduce((x, c) => x + c.amt, 0))} = <b>total payable ${rsF(r.C)}</b>. Bookings already made keep their charges and GST.</p>`;
   return card(`Cost sheet — ${e(pr.short)}`, head + tbl + tot, isAdm() ? `<button class="btn sm pri" data-act="csmEdit" data-pid="${pid}">Edit</button>` : '');
 }
-mstTab = (orig => pid => { const h = orig(pid); const i = h.indexOf('</div>') + 6; if (!pid || !P(pid)) return h;
-  return h.slice(0, i) + `<div class="code" style="margin:6px 0 8px">THIS PROJECT — ${e(P(pid).short).toUpperCase()}</div>` + pmCard(pid) + csmCard(pid) + `<div class="code" style="margin:16px 0 8px">ALL PROJECTS</div>` + h.slice(i); })(mstTab);
+/* the Masters page shows these cards under tabs — see mstTab in crm6.js */
 
 /* ---------- payment manner editor ---------- */
 let PM_SEQ = 0;

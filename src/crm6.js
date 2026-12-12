@@ -142,7 +142,7 @@ function prjNew(o) {
       const csFrom = f.csm === 'preset' ? CSM_PRESET : f.csm && csmOf(f.csm).own ? S.crmCfg.csm[f.csm] : null, csName = f.csm === 'preset' ? CSM_PRESET.n : f.csm ? P(f.csm).short : '';
       if (csFrom) { S.crmCfg.csm = Object.assign({}, S.crmCfg.csm || {}, { [pid]: { gst: csFrom.gst, frFrom: csFrom.frFrom, frRate: csFrom.frRate, chg: JSON.parse(JSON.stringify(csFrom.chg)), at: tsNow(), by: meName(), ver: 1, hist: [{ at: tsNow(), by: meName(), sum: 'copied from ' + csName }] } }); if (!ex) p.value = U.reduce((s, x) => s + unitVal(x), 0); }
       log(`${ex ? 'Sales set up for' : 'New project'} ${p.code} ${p.name} from Sales & CRM: ${U.length} units (${mix}), payment manner ${f.plan}${csName ? ', cost sheet from ' + csName : ''}`, pid, 'Sales');
-      S.pf = pid; S.salesTab = 'mst'; toast(`${p.code} · ${U.length} units added — next: prepare the cost sheets, then assign them to the units${ex && launched && ex.stage < 6 ? ' — released for sale when the project passes the launch gate' : ''}`);
+      S.pf = pid; S.salesTab = 'mst'; S.mstSubTab = 'csu'; toast(`${p.code} · ${U.length} units added — next: prepare the cost sheets, then assign them to the units${ex && launched && ex.stage < 6 ? ' — released for sale when the project passes the launch gate' : ''}`);
     }, ex ? 'Add units' : 'Create project');
   const m = document.getElementById('mform'); if (m) { m.dataset.pid = ex ? ex.id : ''; m.addEventListener('change', ev => { if (ev.target && ev.target.name === 'setup') { const v = ev.target.value; closeOv(); prjNew(v ? { pid: v } : {}); } }); }
   invWire();
@@ -235,7 +235,17 @@ function cslCard(pid) {
   return card(`Cost sheets for units — ${e(P(pid).short)}`, rule(`<b>1.</b> Prepare a cost sheet for each kind of unit whose charges differ (by type, size, facing or anything else). <b>2.</b> Assign them to the units — on the project page or in Sales & CRM → Units. ${U.length ? `<b>${std} of ${U.length} units</b> use the standard cost sheet.` : 'This project has no units yet.'}`) + tb,
     (isAdm() ? `<button class="btn sm" data-act="cslNew" data-pid="${pid}">+ New cost sheet</button>` : '') + (prjCan() && U.length ? `<button class="btn sm pri" data-act="csAssign" data-pid="${pid}">Assign to units</button>` : ''));
 }
-csmCard = (orig => pid => orig(pid).replace('Cost sheet — ', 'Standard cost sheet — ') + cslCard(pid))(csmCard);
+csmCard = (orig => pid => orig(pid).replace('Cost sheet — ', 'Standard cost sheet — '))(csmCard);
+/* Masters page under horizontal tabs (owner, 12 Dec 2026): the chosen project's payment plan, standard cost sheet and unit
+   cost sheets, then the company-wide plan library, settings and drop-down lists. The open tab is screen-only (S.mstSubTab). */
+function mstTabs(pid) { const pr = pid && P(pid); const n = pr ? Object.keys(cslOf(pid)).length : 0;
+  return (pr ? [['pm', 'Payment plan'], ['cs', 'Standard cost sheet'], ['csu', 'Unit cost sheets' + (n ? ` (${n})` : '')]] : []).concat([['lib', 'Payment plan library'], ['set', 'Lead & collection settings'], ['lists', 'Drop-down lists']]); }
+/* on phones the tab row scrolls sideways: keep the open tab in view */
+const mstSeen = () => setTimeout(() => { const b = document.querySelector('[data-act="mstSub"].on'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, 60);
+mstTab = function (pid) { const T = mstTabs(pid); let t = S.mstSubTab; if (!T.some(x => x[0] === t)) t = T[0][0];
+  const bar = `<div class="tabs" role="tablist" aria-label="Masters" style="margin:2px 0 14px">${T.map(([k, n]) => `<button type="button" role="tab" aria-selected="${k === t}" class="${k === t ? 'on' : ''}" data-act="mstSub" data-v="${k}">${e(n)}</button>`).join('')}</div>`;
+  const body = t === 'pm' ? pmCard(pid) : t === 'cs' ? csmCard(pid) : t === 'csu' ? cslCard(pid) : t === 'lib' ? mstLibCard() : t === 'set' ? mstSetCard() : mstLists();
+  return mstRule() + bar + body; };
 function csAssign(pid) {
   if (!prjCan()) { toast('Only the MD or the Sales Manager assigns cost sheets'); return; } const U = S.units[pid] || []; if (!U.length) return;
   const O = csOpts(pid), opt = v => O.map(o => `<option value="${e(o[0])}" ${o[0] === v ? 'selected' : ''}>${e(o[1])}</option>`).join('');
@@ -264,5 +274,6 @@ Object.assign(ACT15, {
     if (n) { toast(`${n} unit${n > 1 ? 's use' : ' uses'} "${x.n}" — assign them another cost sheet first`); return; }
     modal(`Delete cost sheet "${e(x.n)}"?`, rule('No unit uses it. Bookings keep their own figures. The deletion is written to the activity log.'), () => { const c = Object.assign({}, L); delete c[d.id]; S.crmCfg.csl = Object.assign({}, S.crmCfg.csl, { [d.pid]: c }); log(`Cost sheet ${d.id} "${x.n}" of ${P(d.pid).short} deleted`, d.pid, 'Sales'); toast('Deleted'); }, 'Delete'); },
   csAssign: d => { closeOv(); csAssign(d.pid); },
-  salesGo: d => { S.pf = d.pid; S.salesTab = d.v; location.hash = '#sales'; rerender(); },
+  salesGo: d => { S.pf = d.pid; S.salesTab = d.v; if (d.v === 'mst') S.mstSubTab = 'csu'; location.hash = '#sales'; rerender(); mstSeen(); },
+  mstSub: d => { S.mstSubTab = d.v; rerender(); mstSeen(); },
 });
