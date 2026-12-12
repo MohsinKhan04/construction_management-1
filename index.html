@@ -9273,7 +9273,7 @@ function csmEditor(pid, from, o) {
       if (o.isNew) { const d2 = csDiff({ gst: src.gst, frFrom: src.frFrom, frRate: src.frRate, chg: src.chg }, nw); sum = 'created' + (from ? ' from ' + csSrcName(pid, from) : ' from the standard cost sheet') + (d2 ? ' then ' + d2 : ''); } else if (!sum) { if (m.own) { toast('Nothing changed'); return; } sum = 'set for this project'; }
       const rec = Object.assign(nw, named ? { n } : {}, { at: tsNow(), by: meName(), ver: (m.ver || 0) + 1, hist: (m.hist || []).concat([{ at: tsNow(), by: meName(), sum }]).slice(-20) });
       S.crmCfg = S.crmCfg || {};
-      if (named) { const id = sid || 'CS-' + nextNo(Object.keys(L), 'CS-', 1); S.crmCfg.csl = Object.assign({}, S.crmCfg.csl || {}, { [pid]: Object.assign({}, L, { [id]: rec }) }); S.csSel = pid + '|' + id; log(`Cost sheet ${id} "${n}" of ${P(pid).short} ${o.isNew ? 'created' : 'saved'}: ${sum}`, pid, 'Sales'); toast(o.isNew ? `Cost sheet "${n}" created — now assign it to units` : `Cost sheet "${n}" saved`); }
+      if (named) { const id = sid || 'CS-' + nextNo(Object.keys(L), 'CS-', 1); S.crmCfg.csl = Object.assign({}, S.crmCfg.csl || {}, { [pid]: Object.assign({}, L, { [id]: rec }) }); log(`Cost sheet ${id} "${n}" of ${P(pid).short} ${o.isNew ? 'created' : 'saved'}: ${sum}`, pid, 'Sales'); toast(o.isNew ? `Cost sheet "${n}" created — now assign it to units` : `Cost sheet "${n}" saved`); }
       else { S.crmCfg.csm = Object.assign({}, S.crmCfg.csm || {}, { [pid]: rec }); log(`Cost sheet master of ${P(pid).short} saved: ${sum}`, pid, 'Sales'); toast('Standard cost sheet saved for ' + P(pid).short); } }, 'Save');
   const fm = document.getElementById('mform'); if (fm) { fm.addEventListener('input', csCalc); fm.addEventListener('change', ev => { if (ev.target && ev.target.name === 'copy' && ev.target.value) { const p2 = ev.target.value, nn = fm.querySelector('[name="n"]'); closeOv(); csmEditor(pid, p2, Object.assign({}, o, { n: nn ? nn.value : undefined })); return; } csCalc(); }); } csCalc();
 }
@@ -9555,31 +9555,30 @@ function mstTabs(pid) { const pr = pid && P(pid); const n = pr ? Object.keys(csl
   return (pr ? [['pm', 'Payment plan'], ['cs', 'Cost sheets' + (n ? ` (${n + 1})` : '')]] : []).concat([['lib', 'Payment plan library'], ['set', 'Lead & collection settings'], ['lists', 'Drop-down lists']]); }
 /* Masters → Cost sheets (owner, 12 Dec 2026): choose the project, see every cost sheet prepared for it (the standard one and
    the named ones), create a new one under that project, and open any of them in the client's price-sheet layout.
-   The sheet shown is screen-only: S.csSel = '<pid>|<sheet id>' ('' = standard). */
+   The tab shows only the list; View opens a sheet in a side panel (owner, 12 Dec 2026). */
 const csU0 = (pid, sid) => Object.assign({ pid }, PM_EG_U, sid ? { cs: sid } : {});
 const csGross = (pid, sid) => { const u = csU0(pid, sid); return psOf(PM_EG, chgCalc(PM_EG, pid, u), gstR(pid, u), pid).gross; };
 function csTplTab(pid) {
   const L = cslOf(pid), U = S.units[pid] || []; const ids = [''].concat(Object.keys(L));
-  const sp = String(S.csSel || '').split('|'); const sel = sp[0] === pid && sp[1] && L[sp[1]] ? sp[1] : '';
   const psel = `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px"><label for="cs-prj" class="sm muted" style="margin:0">Project</label><select id="cs-prj" data-bind="pf" aria-label="Project" style="min-width:240px;max-width:100%">${crmPids().map(x => `<option value="${x.id}" ${x.id === pid ? 'selected' : ''}>${e(x.code + ' · ' + x.short)}</option>`).join('')}</select><span class="sm muted">${ids.length} cost sheet${ids.length > 1 ? 's' : ''} · ${U.length} unit${U.length === 1 ? '' : 's'}${U.length ? ` · ${csUnits(pid, '').length} on the standard sheet` : ''}</span></div>`;
   const rows = ids.map(id => ({ id, n: id ? L[id].n : 'Standard', m: csmOf(pid, csU0(pid, id)) }));
-  const tb = table([{ t: 'Cost sheet', f: r => `<b>${e(r.n)}</b>${r.id === sel ? ' ' + pill('shown below', 'info') : ''}<div class="sm muted">${r.id ? e(r.id) : 'for units with no other cost sheet'}</div>` },
+  const tb = table([{ t: 'Cost sheet', f: r => `<b>${e(r.n)}</b><div class="sm muted">${r.id ? e(r.id) : 'for units with no other cost sheet'}</div>` },
     { t: 'GST · floor rise', f: r => `${r.m.gst}%<div class="sm muted">${r.m.frRate ? '₹' + r.m.frRate + '/sq ft above floor ' + r.m.frFrom : 'no floor rise'}</div>` },
     { t: 'Charges', f: r => `<span class="sm">${r.m.chg.map(c => e(c[0]) + ' ' + e(csFmt(c))).join(' · ')}</span>` },
     { t: 'Units', num: 1, f: r => csUnits(pid, r.id).length },
     { t: 'Gross total on ' + rsF(PM_EG), num: 1, f: r => rsF(csGross(pid, r.id)) },
-    { t: '', f: r => `<span class="row" style="gap:4px;flex-wrap:nowrap"><button type="button" class="btn sm${r.id === sel ? ' pri' : ''}" data-act="csView" data-pid="${pid}" data-id="${e(r.id)}">View</button>${isAdm() ? (r.id ? `<button type="button" class="btn sm" data-act="cslEdit" data-pid="${pid}" data-id="${e(r.id)}">Edit</button><button type="button" class="btn sm" data-act="cslDel" data-pid="${pid}" data-id="${e(r.id)}">Delete</button>` : `<button type="button" class="btn sm" data-act="csmEdit" data-pid="${pid}">Edit</button>`) : ''}</span>` }], rows);
+    { t: '', f: r => `<span class="row" style="gap:4px;flex-wrap:nowrap"><button type="button" class="btn sm pri" data-act="csView" data-pid="${pid}" data-id="${e(r.id)}">View</button>${isAdm() ? (r.id ? `<button type="button" class="btn sm" data-act="cslEdit" data-pid="${pid}" data-id="${e(r.id)}">Edit</button><button type="button" class="btn sm" data-act="cslDel" data-pid="${pid}" data-id="${e(r.id)}">Delete</button>` : `<button type="button" class="btn sm" data-act="csmEdit" data-pid="${pid}">Edit</button>`) : ''}</span>` }], rows);
   const list = card(`Cost sheets — ${e(P(pid).short)}`, psel + rule(`<b>1.</b> Prepare a cost sheet for each kind of unit whose charges differ (by type, size, facing or anything else) with <b>+ New cost sheet</b>. <b>2.</b> Assign them to the units — on the project page (<b>Assign cost sheets</b>), in the price list or in Edit unit. Units without one use the standard cost sheet.${isAdm() ? '' : ' Only the Director prepares cost sheets.'}`) + tb,
     (isAdm() ? `<button type="button" class="btn sm pri" data-act="cslNew" data-pid="${pid}">+ New cost sheet</button>` : '') + (prjCan() && U.length ? `<button type="button" class="btn sm" data-act="csAssign" data-pid="${pid}">Assign to units</button>` : ''));
-  return list + csDetail(pid, sel);
+  return list;
 }
 function csDetail(pid, sid) {
   const u = csU0(pid, sid), m = csmOf(pid, u), ch = chgCalc(PM_EG, pid, u), X = psOf(PM_EG, ch, m.gst, pid); const last = m.hist && m.hist[m.hist.length - 1]; const UU = csUnits(pid, sid);
   const kv = `<dl class="kv"><dt>GST on the sale amount</dt><dd>${m.gst}%</dd><dt>Floor rise</dt><dd>${m.frRate ? inr(m.frRate) + ' per sq ft for each floor above floor ' + m.frFrom : 'None'}</dd><dt>Set</dt><dd>${m.own ? (sid ? 'Cost sheet ' + e(sid) : 'For this project') + (m.at ? ` · ${e(m.by || '')} ${fds(String(m.at).slice(0, 10))}` : '') + (last && last.sum ? `<div class="sm muted">Last change: ${e(last.sum)}</div>` : '') : '<b style="color:var(--warn)">Not set for this project yet: the company default charges apply</b>'}</dd><dt>Units on it</dt><dd>${UU.length ? `${UU.length} · <span class="sm">${e(UU.slice(0, 12).map(x => x.no).join(', '))}${UU.length > 12 ? ' …' : ''}</span>` : 'None yet'}</dd></dl>`;
   const tbl = table([{ t: 'Charge', f: c => `<b>${e(c[0])}</b>` }, { t: 'Basis', f: c => c[1] === 'Fixed' ? 'Fixed' : c[1] === PSF ? `₹${e(c[2])} per sq ft of super built-up area` : `${e(c[2])}% of sale amount${+c[3] ? '<div class="sm muted">maximum ' + inr(+c[3]) + '</div>' : ''}` }, { t: 'Payable at', f: c => `<span class="sm">${e(c[4])}</span>` }, { t: 'Collected by', f: c => `<span class="sm">${c[5] === 'Company' ? 'Company' : 'Paid directly by the customer'}</span>` }, { t: 'On ' + rsF(PM_EG), num: 1, f: c => rsF((ch.find(x => x.n === c[0]) || {}).amt || 0) }], m.chg, { empty: 'No charges.' });
   const prev = `<div class="code" style="margin:0 0 6px">AS ON THE PRICE SHEET</div><p class="sm muted" style="margin:0 0 8px">Example: basic price ${rsF(PM_EG)}, ${PM_EG_U.sba.toLocaleString('en-IN')} sq ft super built-up.</p>${costHtml(PM_EG, ch, null, 0, '', m.gst, pid)}`;
-  return card(`${e(sid ? m.name : 'Standard cost sheet')} — ${e(P(pid).short)}`, `<div class="grid g21"><div>${kv}${tbl}</div><div>${prev}</div></div><p class="sm" style="margin:12px 0 0">Gross total on the example: <b>${rsF(X.gross)}</b>. Bookings already made keep their charges and GST.</p>`,
-    isAdm() ? (sid ? `<button type="button" class="btn sm pri" data-act="cslEdit" data-pid="${pid}" data-id="${e(sid)}">Edit</button>` : `<button type="button" class="btn sm pri" data-act="csmEdit" data-pid="${pid}">Edit</button>`) : '');
+  return `${kv}<div class="code" style="margin:14px 0 6px">CHARGES</div>${tbl}<div style="margin-top:16px">${prev}</div><p class="sm" style="margin:12px 0">Gross total on the example: <b>${rsF(X.gross)}</b>. Bookings already made keep their charges and GST.</p>` +
+    `<div class="row" style="gap:6px;flex-wrap:wrap">${isAdm() ? `<button type="button" class="btn pri" data-act="csEditGo" data-pid="${pid}" data-id="${e(sid)}">Edit</button>` : ''}<button type="button" class="btn" data-act="close">Close</button></div>`;
 }
 /* on phones the tab row scrolls sideways: keep the open tab in view */
 const mstSeen = () => setTimeout(() => { const b = document.querySelector('[data-act="mstSub"].on'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, 60);
@@ -9617,7 +9616,8 @@ Object.assign(ACT15, {
   csAssign: d => { closeOv(); csAssign(d.pid); },
   salesGo: d => { S.pf = d.pid; S.salesTab = d.v; if (d.v === 'mst') S.mstSubTab = 'cs'; location.hash = '#sales'; rerender(); mstSeen(); },
   mstSub: d => { S.mstSubTab = d.v; rerender(); mstSeen(); },
-  csView: d => { S.csSel = d.pid + '|' + (d.id || ''); rerender(); },
+  csView: d => { const L = cslOf(d.pid); if (d.id && !L[d.id]) return; closeOv(); drawer(`${e(d.id ? L[d.id].n : 'Standard cost sheet')} — ${e(P(d.pid).short)}`, csDetail(d.pid, d.id || '')); const dr = document.querySelector('.drawer'); if (dr) dr.classList.add('wide'); },
+  csEditGo: d => { closeOv(); if (d.id) csmEditor(d.pid, null, { sid: d.id }); else csmEditor(d.pid, null); },
 });
 
 /* ================= Edit, delete and restore a project (owner's request, 5 Dec 2026) =================
