@@ -179,11 +179,17 @@ function leadReq(f) {
 /* the same person: mobile or alternate mobile in either field, or the same email */
 function leadDup(f, self) { const ph = [digits(f.phone), digits(f.alt)].filter(x => x.length === 10); const em = String(f.email || '').trim().toLowerCase();
   return S.leads.find(x => x !== self && ((ph.length && [digits(x.phone), digits(x.alt)].some(p => p.length === 10 && ph.includes(p))) || (em && String(x.email || '').trim().toLowerCase() === em))); }
+/* what made two leads the same (owner, 12 Dec 2026: a new number was reported as "already a lead" because the browser had
+   filled in an email that another lead has) — every duplicate message names the matching mobile or email */
+function leadDupWhy(f, x) { const ph = [digits(f.phone), digits(f.alt)].filter(p => p.length === 10), xp = [digits(x.phone), digits(x.alt)].filter(p => p.length === 10); const m = ph.find(p => xp.includes(p));
+  return m ? 'same mobile number ' + m : 'same email ' + String(f.email || '').trim(); }
 function brokerFrom(f) { if (lSrc(f.src) !== 'Broker') return ''; if (f.broker) return f.broker; const ex = CL('crmBrokers').find(b => digits(b.mobile) && digits(b.mobile) === digits(f.nbMob)); if (ex) return ex.id;
   const id = crmId('crmBrokers', 'BR-'); CW('crmBrokers').push({ id, name: String(f.nbName).trim(), mobile: String(f.nbMob).trim(), at: tsNow(), by: meName() }); log('Broker added: ' + String(f.nbName).trim(), null, 'Sales'); return id; }
 function leadWire(self) { const m = document.getElementById('mform'); if (!m || !m.querySelector('#f-phone')) return; const h = m.querySelector('#h-phone'); const def = h ? h.textContent : '';
-  const chk = () => { const v = k => (m.querySelector('#f-' + k) || {}).value || ''; const dp = leadDup({ phone: v('phone'), alt: v('alt'), email: v('email') }, self); if (!h) return; if (dp) { h.innerHTML = `<b style="color:var(--bad)">Already a lead:</b> ${e(dp.name)} (${e(dp.id)}) · ${e(dp.owner || 'unassigned')} · ${e(lsl(lStage(dp)))}${self ? '' : ' — saving adds a re-enquiry to that lead'}`; } else h.textContent = def; };
-  ['phone', 'alt', 'email'].forEach(k => { const el = m.querySelector('#f-' + k); if (el) el.addEventListener('input', chk); }); chk(); }
+  const chk = () => { const v = k => (m.querySelector('#f-' + k) || {}).value || ''; const dp = leadDup({ phone: v('phone'), alt: v('alt'), email: v('email') }, self); if (!h) return; if (dp) { h.innerHTML = `<b style="color:var(--bad)">Already a lead — ${e(leadDupWhy({ phone: v('phone'), alt: v('alt'), email: v('email') }, dp))}:</b> ${e(dp.name)} (${e(dp.id)}) · ${e(dp.owner || 'unassigned')} · ${e(lsl(lStage(dp)))}${self ? '' : ' — saving adds a re-enquiry to that lead'}`; } else h.textContent = def; };
+  ['phone', 'alt', 'email'].forEach(k => { const el = m.querySelector('#f-' + k); if (el) { el.addEventListener('input', chk); el.addEventListener('change', chk); } });
+  /* the customer's details are typed, never filled in by the browser from the salesperson's own saved name, phone or email */
+  ['name', 'phone', 'alt', 'email', 'city'].forEach(k => { const el = m.querySelector('#f-' + k); if (el) el.setAttribute('autocomplete', 'off'); }); chk(); }
 ['leadNew', 'leadEdit'].forEach(k => { const o = ACT15[k]; ACT15[k] = d => { o(d); leadWire(k === 'leadEdit' ? LEADOF(d.id) : null); }; });
 /* duplicate enquiries: the lead's owner and the Sales Manager see them */
 ALERT_HOOKS.push(add => { if (!S.leads || typeof crmPids !== 'function') return; crmPids().forEach(p => { if (!entOk(p) || p.ent !== 'INH') return; const R = S.leads.filter(l => l.pid === p.id && lOpen(l) && (l.reenq || []).some(r => r.date >= addDays(TODAY, -2)));
