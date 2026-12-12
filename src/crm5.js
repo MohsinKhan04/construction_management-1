@@ -114,20 +114,29 @@ function csDiff(a, b) { const o = []; if (a.gst !== b.gst) o.push(`GST ${a.gst}%
   const name = c => c[0].toLowerCase(), A = new Map(a.chg.map(c => [name(c), c])), B = new Map(b.chg.map(c => [name(c), c]));
   b.chg.forEach(c => { const x = A.get(name(c)); if (!x) o.push('+ ' + c[0]); else if (x.slice(1).join('|') !== c.slice(1).join('|')) o.push(`${c[0]} ${csFmt(x)} → ${csFmt(c)}${x[4] !== c[4] || x[5] !== c[5] || x[3] !== c[3] ? ' (terms changed)' : ''}`); });
   a.chg.forEach(c => { if (!B.has(name(c))) o.push('− ' + c[0]); }); return o.join('; '); }
-function csmEditor(pid, from) {
-  if (!isAdm()) { toast('Only the Director changes the cost sheet'); return; }
-  const m = csmOf(pid), src = from === 'preset' ? CSM_PRESET : from ? csmOf(from) : m; CS_SEQ = 0;
-  const copyOpts = [['', '—'], ['preset', CSM_PRESET.n]].concat(crmPids().filter(p => p.id !== pid && csmOf(p.id).own).map(p => [p.id, p.short]));
-  modal(`Cost sheet — ${e(P(pid).short)}`, rule(`${from ? `Filled from <b>${e(from === 'preset' ? CSM_PRESET.n : P(from).short)}</b>. ` : ''}Cost sheets issued from now on use these figures. <b>Bookings already made keep their charges and GST.</b> A change to the floor rise changes the list price of unsold flats.`) +
-    fields([{ k: 'gst', l: 'GST on the sale amount (%)*', type: 'number', v: src.gst }, { k: 'frFrom', l: 'Floor rise starts above floor', type: 'number', v: src.frFrom }, { k: 'frRate', l: 'Floor rise ₹ per sq ft for each floor', type: 'number', v: src.frRate }].concat(copyOpts.length > 1 ? [{ k: 'copy', l: 'Fill from another project', type: 'select', o: copyOpts, v: '' }] : [])) +
+/* source of "Fill from": the preset, this project's standard sheet ('std'), one of its named sheets ('cs:<id>') or another project's standard sheet */
+const csSrc = (pid, from) => from === 'preset' ? CSM_PRESET : from === 'std' ? csmOf(pid) : String(from).startsWith('cs:') ? csmOf(pid, { cs: from.slice(3) }) : csmOf(from);
+const csSrcName = (pid, from) => from === 'preset' ? CSM_PRESET.n : from === 'std' ? 'the standard cost sheet' : String(from).startsWith('cs:') ? '"' + ((cslOf(pid)[from.slice(3)] || {}).n || from) + '"' : P(from).short;
+/* o: { sid } edits a named cost sheet, { isNew: 1 } makes one, nothing edits the project's standard cost sheet */
+function csmEditor(pid, from, o) {
+  if (!isAdm()) { toast('Only the Director prepares cost sheets'); return; } o = o || {}; const L = cslOf(pid), sid = o.sid || '', named = !!(sid || o.isNew); if (sid && !L[sid]) return;
+  const std = csmOf(pid), m = sid ? csmOf(pid, { cs: sid }) : o.isNew ? Object.assign({}, std, { own: false, ver: 0, hist: [] }) : std, src = from ? csSrc(pid, from) : m; CS_SEQ = 0;
+  const copyOpts = [['', '—'], ['preset', CSM_PRESET.n]].concat(named ? [['std', 'Standard cost sheet of this project']] : []).concat(Object.entries(L).filter(([k]) => k !== sid).map(([k, v]) => ['cs:' + k, `"${v.n}" (this project)`])).concat(crmPids().filter(p => p.id !== pid && csmOf(p.id).own).map(p => [p.id, p.short]));
+  const nm = o.n != null ? o.n : sid ? L[sid].n : '';
+  modal(named ? (o.isNew ? `New cost sheet — ${e(P(pid).short)}` : `Cost sheet "${e(L[sid].n)}" — ${e(P(pid).short)}`) : `Standard cost sheet — ${e(P(pid).short)}`, rule(`${from ? `Filled from <b>${e(csSrcName(pid, from))}</b>. ` : ''}${named ? 'A named cost sheet applies to the units it is assigned to (Sales & CRM → Units → Assign cost sheets, or the project page). ' : 'The standard cost sheet applies to every unit that has no other cost sheet assigned. '}<b>Bookings already made keep their charges and GST.</b> A change to the floor rise changes the list price of unsold flats.`) +
+    fields((named ? [{ k: 'n', l: 'Cost sheet name* (e.g. 3 BHK, Penthouse, Garden facing)', v: nm, w: 1 }] : []).concat([{ k: 'gst', l: 'GST on the sale amount (%)*', type: 'number', v: src.gst }, { k: 'frFrom', l: 'Floor rise starts above floor', type: 'number', v: src.frFrom }, { k: 'frRate', l: 'Floor rise ₹ per sq ft for each floor', type: 'number', v: src.frRate }]).concat(copyOpts.length > 1 ? [{ k: 'copy', l: 'Fill from', type: 'select', o: copyOpts, v: '' }] : [])) +
     `<div id="csrows" style="margin-top:10px">${src.chg.map(c => csRowHtml(c)).join('')}</div><div class="row" style="gap:6px;margin:4px 0 10px"><button type="button" class="btn sm" data-act="csAdd">+ Add charge</button></div><div id="cssum"></div>
-    <p class="sm muted">"Paid directly by the customer" means stamp duty, registration and similar Government charges: they appear on the cost sheet and Annexure-I but are not receipted by the company. Charges payable before possession are added to the unit value (A); the rest are agreement expenses (B).</p>`,
+    <p class="sm muted">"Paid directly by the customer" means stamp duty, registration and similar Government charges: they appear on the cost sheet and Annexure-I but are not receipted by the company. Charges payable before possession come before the Sub Total; the rest after it.</p>`,
     (f, form) => { const rows = csRead(form), err = csCheck(f, rows); if (err) { toast(err); return false; }
-      const nw = { gst: +f.gst, frFrom: +f.frFrom || 0, frRate: +f.frRate || 0, chg: rows }; const sum = csDiff({ gst: m.gst, frFrom: m.frFrom, frRate: m.frRate, chg: m.chg }, nw) || (m.own ? '' : 'set for this project');
-      if (!sum && m.own) { toast('Nothing changed'); return; }
-      const rec = Object.assign(nw, { at: tsNow(), by: meName(), ver: m.ver + 1, hist: m.hist.concat([{ at: tsNow(), by: meName(), sum }]).slice(-20) });
-      S.crmCfg = S.crmCfg || {}; S.crmCfg.csm = Object.assign({}, S.crmCfg.csm || {}, { [pid]: rec }); log(`Cost sheet master of ${P(pid).short} saved: ${sum}`, pid, 'Sales'); toast('Cost sheet saved for ' + P(pid).short); }, 'Save');
-  const fm = document.getElementById('mform'); if (fm) { fm.addEventListener('input', csCalc); fm.addEventListener('change', ev => { if (ev.target && ev.target.name === 'copy' && ev.target.value) { const p2 = ev.target.value; closeOv(); csmEditor(pid, p2); return; } csCalc(); }); } csCalc();
+      const n = String(f.n || '').trim(); if (named) { if (!n) { toast('Enter the cost sheet name'); return false; } if (/^standard$/i.test(n) || Object.entries(L).some(([k, v]) => k !== sid && v.n.toLowerCase() === n.toLowerCase())) { toast(`A cost sheet named "${n}" already exists in this project`); return false; } }
+      const nw = { gst: +f.gst, frFrom: +f.frFrom || 0, frRate: +f.frRate || 0, chg: rows }; let sum = csDiff({ gst: m.gst, frFrom: m.frFrom, frRate: m.frRate, chg: m.chg }, nw);
+      if (named && sid && n !== L[sid].n) sum = [`name "${L[sid].n}" → "${n}"`].concat(sum ? [sum] : []).join('; ');
+      if (o.isNew) sum = 'created' + (from ? ' from ' + csSrcName(pid, from) : '') + (sum ? ' then ' + sum : ''); else if (!sum) { if (m.own) { toast('Nothing changed'); return; } sum = 'set for this project'; }
+      const rec = Object.assign(nw, named ? { n } : {}, { at: tsNow(), by: meName(), ver: (m.ver || 0) + 1, hist: (m.hist || []).concat([{ at: tsNow(), by: meName(), sum }]).slice(-20) });
+      S.crmCfg = S.crmCfg || {};
+      if (named) { const id = sid || 'CS-' + nextNo(Object.keys(L), 'CS-', 1); S.crmCfg.csl = Object.assign({}, S.crmCfg.csl || {}, { [pid]: Object.assign({}, L, { [id]: rec }) }); log(`Cost sheet ${id} "${n}" of ${P(pid).short} ${o.isNew ? 'created' : 'saved'}: ${sum}`, pid, 'Sales'); toast(o.isNew ? `Cost sheet "${n}" created — now assign it to units` : `Cost sheet "${n}" saved`); }
+      else { S.crmCfg.csm = Object.assign({}, S.crmCfg.csm || {}, { [pid]: rec }); log(`Cost sheet master of ${P(pid).short} saved: ${sum}`, pid, 'Sales'); toast('Standard cost sheet saved for ' + P(pid).short); } }, 'Save');
+  const fm = document.getElementById('mform'); if (fm) { fm.addEventListener('input', csCalc); fm.addEventListener('change', ev => { if (ev.target && ev.target.name === 'copy' && ev.target.value) { const p2 = ev.target.value, nn = fm.querySelector('[name="n"]'); closeOv(); csmEditor(pid, p2, Object.assign({}, o, { n: nn ? nn.value : undefined })); return; } csCalc(); }); } csCalc();
 }
 
 /* ---------- Annexure-I (schedule of payment) in the client's layout ---------- */
@@ -159,6 +168,6 @@ Object.assign(ACT15, {
   csDel: d => { const r = document.querySelector(`.csrow[data-i="${d.i}"]`); if (r) r.remove(); csCalc(); },
   annexPdf: d => { crmInit();
     if (d.bid) { const b = BK(d.bid); if (!b) return; return annexPdfOf({ pid: b.pid, value: b.value, plan: b.plan, chg: bkChg(b), gstR: bkGstR(b), cust: (b.apps || []).map(a => a.name).filter(Boolean).join(' & ') || b.cust, unit: UNITOF(b), ref: b.id }); }
-    if (d.lead) { const l = LEADOF(d.lead); if (!l) return; const u = (S.units[l.pid] || []).find(x => x.no === d.no); if (!u) return; const v = discPrice(unitVal(u), +d.disc || 0); return annexPdfOf({ pid: l.pid, value: v, plan: planIdFor(l.pid), chg: chgCalc(v, l.pid, u), gstR: gstR(l.pid), cust: l.name, unit: u, ref: 'Offer · ' + l.id }); }
+    if (d.lead) { const l = LEADOF(d.lead); if (!l) return; const u = (S.units[l.pid] || []).find(x => x.no === d.no); if (!u) return; const v = discPrice(unitVal(u), +d.disc || 0); return annexPdfOf({ pid: l.pid, value: v, plan: planIdFor(l.pid), chg: chgCalc(v, l.pid, u), gstR: gstR(l.pid, u), cust: l.name, unit: u, ref: 'Offer · ' + l.id }); }
     if (d.pid) return annexPdfOf({ pid: d.pid, value: PM_EG, plan: planIdFor(d.pid), chg: chgCalc(PM_EG, d.pid, PM_EG_U), gstR: gstR(d.pid), cust: 'Sample', unit: null, ref: 'Sample' }); },
 });
