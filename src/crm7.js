@@ -12,7 +12,7 @@
 SALES_SECS.splice(1, 0, ['prj', 'Projects', ['prj'], 'Every project for sale: its stage and sales progress. Open a project to prepare its cost sheets, assign them to units and set its payment manner.']);
 SALES_TABN.prj = 'Projects';
 
-const SPJ_TABS = [['sum', 'Sales progress'], ['cs', 'Cost sheets'], ['as', 'Assign to units'], ['pm', 'Payment manner']];
+const SPJ_TABS = [['sum', 'Sales progress'], ['ud', 'Unit details'], ['cs', 'Cost sheets'], ['as', 'Assign to units'], ['pm', 'Payment manner']];
 /* units by sales status: sold = booked up to possession */
 function spjFig(pid) { const U = (S.units && S.units[pid]) || [];
   const n = U.length, sold = U.filter(uSold).length, hold = U.filter(u => u.status === 'Hold').length, av = U.filter(u => u.status === 'Available').length, nr = U.filter(u => u.status === 'Not released').length, nfs = U.filter(u => u.status === 'Not for Sale').length;
@@ -57,7 +57,7 @@ function spjPm(pid) { const pl = crmPlans(), cur = planIdFor(pid);
 function spjPage(pid) { const p = P(pid); let t = S.spjTab; if (!SPJ_TABS.some(x => x[0] === t)) t = 'sum'; const F = spjFig(pid);
   const top = `<div class="card"><div class="bd stack"><div class="spread" style="flex-wrap:wrap;gap:6px"><span class="code">${e(p.code)} · Vardan In-house</span>${spjSt(p)}</div><div class="sm muted">${e(p.client || '')}${p.loc ? ' · ' + e(p.loc) : ''}${p.rera ? ' · RERA ' + e(p.rera) : ''}</div>${spjLife(p)}${spjNums(p)}${F.n ? `<div class="stack" style="gap:6px"><div class="spread sm"><span><b>Sales</b> · ${F.sold} of ${F.n} units sold · ${F.rem} remaining</span><b>${Math.round(F.sold / F.n * 100)}%</b></div>${spjBar(F)}</div>` : ''}</div></div>`;
   const bar = `<div class="tabs" role="tablist" aria-label="${e(p.short)}" style="margin:14px 0">${SPJ_TABS.map(([k, n]) => `<button type="button" role="tab" aria-selected="${k === t}" class="${k === t ? 'on' : ''}" data-act="spjSub" data-v="${k}">${e(n)}</button>`).join('')}</div>`;
-  const body = t === 'cs' ? csTplTab(pid, { noSel: 1 }) : t === 'as' ? (F.n ? unitListCard(pid).replace(`data-act="salesGo" data-pid="${pid}" data-v="mst"`, 'data-act="spjSub" data-v="cs"') : card('Assign to units', `<div class="empty">No units yet.${prjCan() ? `<div style="margin-top:10px"><button type="button" class="btn pri" data-act="spjSetup" data-pid="${pid}">Set up units</button></div>` : ''}</div>`)) : t === 'pm' ? spjPm(pid) : spjSum(pid);
+  const body = t === 'cs' ? csTplTab(pid, { noSel: 1 }) : t === 'as' ? (F.n ? unitListCard(pid).replace(`data-act="salesGo" data-pid="${pid}" data-v="mst"`, 'data-act="spjSub" data-v="cs"').replace('<details><summary class="sm" style="cursor:pointer;margin-bottom:6px">Show every unit with its price</summary>', '<details open><summary class="sm" style="cursor:pointer;margin-bottom:6px">Every unit — its price and cost sheet (Assign to change one)</summary>') : card('Assign to units', `<div class="empty">No units yet.${prjCan() ? `<div style="margin-top:10px"><button type="button" class="btn pri" data-act="spjSetup" data-pid="${pid}">Set up units</button></div>` : ''}</div>`)) : t === 'pm' ? spjPm(pid) : t === 'ud' ? udTab(pid) : spjSum(pid);
   return top + bar + body; }
 
 V.sales = (orig => () => {
@@ -86,3 +86,57 @@ Object.assign(ACT15, {
 (() => { const ss = ACT15.salesSec; ACT15.salesSec = d => { if (d.v === 'prj') S.spjOpen = ''; return ss(d); }; })();
 /* a project card opens with Enter or Space too */
 document.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target && ev.target.matches && ev.target.matches('.spjc')) { ev.preventDefault(); ev.target.click(); } });
+
+/* ---------- Unit details (owner, 12 Dec 2026): after the project is created, the details of every unit are filled here —
+   type (2 BHK, 3 BHK …), carpet area, super built-up area, basic rate, parking (kind, number of slots, charge), facing, floor.
+   Basic price = area × basic rate (the area the project quotes on). Units on hold, booked or sold are locked: their price is on the
+   booking. Changes are kept on the screen until "Save changes"; the unit list in Pre sales, the cost sheets and the price list use them. */
+const udBasic = u => Math.round(uArea(u) * (+u.rate || 0));
+function udRowVals(tr) { const g = k => { const x = tr.querySelector(`[data-k="${k}"]`); return x ? String(x.value).trim() : ''; };
+  return { floor: g('floor'), type: g('type'), carpet: g('carpet'), sba: g('sba'), rate: g('rate'), parkT: g('parkT'), parkN: g('parkN'), park: g('park'), facing: g('facing') }; }
+function udNew(u, v) { const pt = v.parkT || 'None'; return { floor: +v.floor, type: v.type, carpet: +v.carpet, sba: +v.sba || 0, rate: +v.rate, facing: v.facing, parkT: pt, parkN: pt === 'None' ? 0 : Math.max(0, Math.round(+v.parkN || 0)), park: pt === 'None' ? 0 : Math.round(+v.park || 0) }; }
+const UD_KEYS = ['floor', 'type', 'carpet', 'sba', 'rate', 'facing', 'parkT', 'parkN', 'park'];
+/* a unit's current details as the grid shows them (older units have no parking kind or slots stored) */
+const udBase = u => { const pt = u.parkT || (u.park ? 'Covered' : 'None'); return { floor: +u.floor || 0, type: u.type || '', carpet: +u.carpet || 0, sba: +u.sba || 0, rate: +u.rate || 0, facing: u.facing || '', parkT: pt, parkN: pt === 'None' ? 0 : u.parkN != null ? +u.parkN : u.park ? 1 : 0, park: pt === 'None' ? 0 : Math.round(+u.park || 0) }; };
+const udChanged = (u, nw) => { const b = udBase(u); return UD_KEYS.filter(k => String(b[k]) !== String(nw[k])); };
+function udTab(pid) { const p = P(pid), U = S.units[pid] || [], can = prjCan();
+  if (!U.length) return card('Unit details', `<div class="empty">No units yet.${can ? `<div style="margin-top:10px"><button type="button" class="btn pri" data-act="spjSetup" data-pid="${pid}">Set up units</button></div><p class="sm muted" style="margin-top:8px">Describe a typical floor once (kinds of unit, areas, rate, parking); the app makes every unit, and you then fill or correct each one here.</p>` : ' The MD or the Sales Manager sets up the units.'}</div>`);
+  const types = [...new Set(U.map(u => u.type))]; let ty = S.udSel; if (ty && !types.includes(ty)) ty = ''; const L = U.filter(u => !ty || u.type === ty);
+  const on = p.rateOn === 'sba' ? 'super built-up' : 'carpet';
+  const opt = (o, v) => o.map(x => { const [k, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${e(k)}" ${k === v ? 'selected' : ''}>${e(t)}</option>`; }).join('');
+  const inp = (k, v, w, ty_) => `<input data-k="${k}" ${ty_ === 'n' ? 'type="number" min="0" step="any"' : ''} value="${e(v == null ? '' : v)}" style="width:${w}px;max-width:100%" aria-label="${k}">`;
+  const row = u => { const busy = unitBusy(u) || !can; const fr = Math.round(frOf(u, pid).amt);
+    const cells = busy ? [`${floorLbl(u.floor)}`, e(u.type), (+u.carpet).toLocaleString('en-IN'), u.sba ? (+u.sba).toLocaleString('en-IN') : '—', '₹' + (+u.rate).toLocaleString('en-IN'), `<span class="sm">${e(parkTxt(u))}</span>`, e(u.facing || '—')]
+      : [inp('floor', u.floor, 52, 'n'), `<input data-k="type" list="ud-types" value="${e(u.type)}" style="width:84px;max-width:100%" aria-label="Type">`, inp('carpet', u.carpet, 78, 'n'), inp('sba', u.sba || '', 78, 'n'), inp('rate', u.rate, 78, 'n'),
+        `<div class="row" style="gap:4px;flex-wrap:nowrap"><select data-k="parkT" style="width:118px;max-width:100%" aria-label="Parking">${opt(PARK_T.map(([k, t]) => [k, k === 'None' ? 'No parking' : k === 'Two-wheeler' ? t : k + ' car']), u.parkT || (u.park ? 'Covered' : 'None'))}</select><input data-k="parkN" type="number" min="0" step="1" value="${e(u.parkN != null ? u.parkN : u.park ? 1 : 0)}" style="width:52px" aria-label="Parking slots" title="Number of parking slots"><input data-k="park" type="number" min="0" step="any" value="${e(u.park || 0)}" style="width:80px" aria-label="Parking charge" title="Parking charge ₹ (0 = included)"></div>`,
+        `<select data-k="facing" style="width:96px;max-width:100%" aria-label="Facing">${opt(FACINGS.includes(u.facing) || !u.facing ? [''].concat(FACINGS) : [''].concat(FACINGS, [u.facing]), u.facing || '')}</select>`];
+    const bp = `<td class="num udbp"><b>${rsF(udBasic(u))}</b>${fr ? `<div class="sm muted">+ floor rise ${rsF(fr)}</div>` : ''}${u.park ? `<div class="sm muted">+ parking ${rsF(u.park)}</div>` : ''}</td>`;
+    return `<tr class="udrow${busy ? '' : ' uded'}" data-no="${e(u.no)}"><td><b>${e(u.no)}</b><div class="sm muted">${e(uSt(u.status))}</div>${can && !unitBusy(u) ? `<button type="button" class="btn sm" style="margin-top:4px" data-act="unitEdit" data-pid="${pid}" data-no="${e(u.no)}" title="Unit number, status, cost sheet">More</button>` : ''}</td>${cells.slice(0, 5).map(c => `<td>${c}</td>`).join('')}${bp}${cells.slice(5).map(c => `<td>${c}</td>`).join('')}</tr>`; };
+  const th = `<thead><tr><th>Unit</th><th>Floor</th><th>Type</th><th data-ml="Carpet sq ft">Carpet sq ft</th><th data-ml="Super built-up">Super built-up sq ft</th><th data-ml="Basic rate">Rate ₹/sq ft ${on}</th><th class="num" data-ml="Basic price">Basic price</th><th data-ml="Parking">Parking · slots · charge ₹</th><th>Facing</th></tr></thead>`;
+  const chips = types.length > 1 ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin:0 0 10px">${[['', 'All · ' + U.length]].concat(types.map(t => [t, t + ' · ' + U.filter(u => u.type === t).length])).map(([k, n]) => `<button type="button" class="btn sm${(ty || '') === k ? ' pri' : ''}" data-act="udType" data-v="${e(k)}">${e(n)}</button>`).join('')}</div>` : '';
+  const ed = can ? L.filter(u => !unitBusy(u)) : [], lk = L.filter(u => !ed.includes(u)), free = ed.length;
+  const sum = `<p class="sm" style="margin:0 0 10px">${U.length} units · ${types.map(t => `${e(t)} ${U.filter(u => u.type === t).length}`).join(' · ')}. <b>Basic price</b> = ${on} area × basic rate${frOf(U[0], pid).c.frRate ? '; floor rise and parking are added on the price sheet' : '; parking is added on the price sheet'}.${can ? ` ${free} unit${free === 1 ? '' : 's'} on this list can be changed; units on hold, booked or sold are locked — their price is on the booking.` : ''}</p>`;
+  const acts = can ? `<span class="sm muted" id="ud-dirty" style="align-self:center"></span><button type="button" class="btn sm" data-act="unitMore" data-pid="${pid}">+ Add units</button><button type="button" class="btn sm" data-act="unitPrice" data-pid="${pid}">Change prices</button>${free ? `<button type="button" class="btn sm pri" data-act="udSave" data-pid="${pid}">Save changes</button>` : ''}` : '';
+  return card(`Unit details — ${e(p.short)}`, sum + chips + `<datalist id="ud-types">${[...new Set(UT_SUG.concat(col0('types')).concat(types))].map(t => `<option value="${e(t)}">`).join('')}</datalist>${ed.length ? `<div class="tbl udtbl"><table style="width:100%">${th}<tbody>${ed.map(row).join('')}</tbody></table></div>` : `<div class="empty">${can ? 'No unit on this list can be changed — every one is on hold, booked or sold.' : ''}</div>`}` +
+    (lk.length ? `<details style="margin-top:12px"${ed.length ? '' : ' open'}><summary class="sm" style="cursor:pointer">${can ? `Units on hold, booked or sold (${lk.length}) — locked: their price is on the booking` : `All units (${lk.length})`}</summary><div class="tbl udtbl" style="margin-top:6px"><table style="width:100%">${th}<tbody>${lk.map(row).join('')}</tbody></table></div></details>` : '') +
+    (can && free ? `<div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button type="button" class="btn pri" data-act="udSave" data-pid="${pid}">Save changes</button></div>` : ''), acts); }
+/* live basic price while typing, and the count of rows changed but not saved */
+document.addEventListener('input', ev => { const tr = ev.target && ev.target.closest && ev.target.closest('tr.uded'); if (!tr) return; udLive(tr); });
+document.addEventListener('change', ev => { const tr = ev.target && ev.target.closest && ev.target.closest('tr.uded'); if (!tr) return; udLive(tr); });
+function udLive(tr) { const pid = S.spjOpen, u = (S.units[pid] || []).find(x => x.no === tr.dataset.no); if (!u) return; const nw = udNew(u, udRowVals(tr)); const x = Object.assign({}, u, nw);
+  const c = tr.querySelector('.udbp'); let fr = 0; try { fr = Math.round(frOf(x, pid).amt); } catch (er) { fr = 0; }
+  if (c) c.innerHTML = `<b>${rsF(udBasic(x))}</b>${fr ? `<div class="sm muted">+ floor rise ${rsF(fr)}</div>` : ''}${x.park ? `<div class="sm muted">+ parking ${rsF(x.park)}</div>` : ''}`;
+  const ch = udChanged(u, nw).length; tr.style.background = ch ? 'var(--sunk)' : ''; tr.dataset.dirty = ch ? '1' : '';
+  const n = document.querySelectorAll('tr.uded[data-dirty="1"]').length, d = document.getElementById('ud-dirty'); if (d) d.textContent = n ? `${n} unit${n > 1 ? 's' : ''} changed — not saved yet` : ''; }
+Object.assign(ACT15, {
+  udType: d => { const n = document.querySelectorAll('tr.uded[data-dirty="1"]').length; if (n && !confirm(`${n} unit${n > 1 ? 's' : ''} changed but not saved. Leave without saving?`)) return; S.udSel = d.v; rerender(); },
+  udSave: d => { const pid = d.pid; if (!prjCan()) { toast('Only the MD or the Sales Manager edits units'); return; } const U = S.units[pid] || []; const out = [];
+    for (const tr of document.querySelectorAll('tr.uded')) { const u = U.find(x => x.no === tr.dataset.no); if (!u || unitBusy(u)) continue; const v = udRowVals(tr), nw = udNew(u, v); const ch = udChanged(u, nw); if (!ch.length) continue;
+      const bad = !v.type ? 'enter the unit type' : !/^\d+$/.test(v.floor) ? 'check the floor' : !(nw.carpet > 0) ? 'enter the carpet area' : !(nw.rate > 0) ? 'enter the basic rate' : nw.sba && nw.sba < nw.carpet ? 'the super built-up area is smaller than the carpet area' : P(pid).rateOn === 'sba' && !(nw.sba > 0) ? 'enter the super built-up area (the basic rate is quoted on it)' : nw.parkT !== 'None' && !(nw.parkN > 0) ? 'enter the number of parking slots' : '';
+      if (bad) { toast(`${u.no}: ${bad}`); tr.scrollIntoView && tr.scrollIntoView({ block: 'center' }); const f = tr.querySelector('input,select'); if (f) f.focus(); return; }
+      out.push({ u, nw, ch, old: unitVal(u) }); }
+    if (!out.length) { toast('Nothing changed'); return; }
+    out.forEach(x => { Object.assign(x.u, x.nw); }); typesAdd(out.map(x => x.u));
+    log(`Unit details of ${P(pid).short} saved — ${out.length} unit${out.length > 1 ? 's' : ''}: ${out.slice(0, 6).map(x => `${x.u.no} (${x.ch.map(k => k + ' → ' + x.nw[k]).join(', ')}; price ${inr(x.old)} → ${inr(unitVal(x.u))})`).join('; ')}${out.length > 6 ? ' …' : ''}`, pid, 'Sales');
+    toast(`${out.length} unit${out.length > 1 ? 's' : ''} saved`); rerender(); },
+});
