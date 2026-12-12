@@ -7,6 +7,7 @@
    reached. Cost per lead = approved spend on a source ÷ that source's new leads; lead → booking = bookings made in the same
    months ÷ new leads (bookings carry their own source and sales person, so bookings entered without a lead still count).
    Documents in process = every booking not yet at possession (only those booked in the picked months when months are picked).
+   Period: the picker at the top (preset or From–To dates, default the last 6 months); leads, bookings and spend are counted by date inside it.
    There is no fixed cost-per-lead target. Filters work like Power BI: click a bar, column, point or row to filter the
    whole tab; click it again to remove it; Ctrl+click adds more in the same chart. Filters are kept only on this
    screen (not saved, not shared). Reads the CRM lists only — it never changes a record. */
@@ -27,10 +28,33 @@ const cdP = (a, b, d = 1) => b ? (a / b * 100).toFixed(d) + '%' : '—';
 const cdN = n => Number(n).toLocaleString('en-IN');
 const cdSum = (a, f) => a.reduce((s, x) => s + f(x), 0);
 const cdMon = k => MON[+k.slice(5, 7) - 1];
-/* the last 6 months up to this month, from TODAY */
-function cdMonths() { const y = +TODAY.slice(0, 4), m = +TODAY.slice(5, 7), out = []; for (let i = 5; i >= 0; i--) { let mm = m - i, yy = y; while (mm < 1) { mm += 12; yy--; } out.push(yy + '-' + String(mm).padStart(2, '0')); } return out; }
+/* the period shown (owner, 13 Dec 2026): a preset or From–To dates, kept on this screen only (S.cdRangeSel, S.cdFrom, S.cdTo);
+   default the last 6 months up to today. Financial year = April to March. At most 36 months. */
+const CD_RANGES = [['6m', 'Last 6 months'], ['tm', 'This month'], ['lm', 'Last month'], ['3m', 'Last 3 months'], ['12m', 'Last 12 months'], ['fy', 'This financial year'], ['lfy', 'Last financial year'], ['custom', 'Custom dates']];
+const cdYM = (y, m) => { while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return y + '-' + String(m).padStart(2, '0'); };
+const cdEnd = ym => ym + '-' + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate()).padStart(2, '0');
+const cdOkD = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+function cdRange() {
+  const k = CD_RANGES.some(r => r[0] === S.cdRangeSel) ? S.cdRangeSel : '6m', y = +TODAY.slice(0, 4), m = +TODAY.slice(5, 7), fy = m >= 4 ? y : y - 1;
+  const back = n => [cdYM(y, m - n + 1) + '-01', TODAY];
+  let [a, b] = k === 'tm' ? back(1) : k === 'lm' ? [cdYM(y, m - 1) + '-01', cdEnd(cdYM(y, m - 1))] : k === '3m' ? back(3) : k === '12m' ? back(12) : k === 'fy' ? [fy + '-04-01', TODAY] : k === 'lfy' ? [(fy - 1) + '-04-01', fy + '-03-31'] : k === 'custom' ? [cdOkD(S.cdFrom) ? S.cdFrom : back(6)[0], cdOkD(S.cdTo) ? S.cdTo : TODAY] : back(6);
+  if (b > TODAY) b = TODAY; if (a > b) [a, b] = [b, a];
+  const lo = cdYM(+b.slice(0, 4), +b.slice(5, 7) - 35) + '-01'; if (a < lo) a = lo;
+  return { k, a, b };
+}
+const cdIn = d => { const R = cdRange(); return !!d && d >= R.a && d <= R.b; };
+function cdMonths() { const R = cdRange(), out = []; let y = +R.a.slice(0, 4), m = +R.a.slice(5, 7); const last = R.b.slice(0, 7); for (let i = 0; i < 36; i++) { const ym = cdYM(y, m + i); out.push(ym); if (ym >= last) break; } return out; }
 const cdSel = () => CD.month.size ? cdMonths().filter(m => CD.month.has(m)) : cdMonths();
-const cdPer = () => { const s = cdSel(), a = cdMonths(); if (!CD.month.size) return `${cdMon(a[0])} ${a[0].slice(0, 4)} – ${cdMon(a[5])} ${a[5].slice(0, 4)}`; return s.map(cdMon).join(', ') + ' ' + s[s.length - 1].slice(0, 4); };
+/* whole months (the last one may run to today) read as "Jul 2026 – Dec 2026"; other ranges show the dates */
+const cdWhole = () => { const R = cdRange(); return R.a.slice(8) === '01' && (R.b === TODAY || R.b === cdEnd(R.b.slice(0, 7))); };
+const cdMY = ym => cdMon(ym) + ' ' + ym.slice(0, 4);
+const cdPer = () => { const s = cdSel(), R = cdRange(); if (CD.month.size) return s.map(cdMon).join(', ') + ' ' + s[s.length - 1].slice(0, 4);
+  if (!cdWhole()) return R.a === R.b ? fd(R.a) : `${fd(R.a)} – ${fd(R.b)}`; const a = R.a.slice(0, 7), b = R.b.slice(0, 7); return a === b ? cdMY(a) : `${cdMY(a)} – ${cdMY(b)}`; };
+/* month labels on the charts: every month up to 12, then every 2nd or 3rd; the year is added when the range crosses a year */
+const cdMLab = (ms, i) => { const k = Math.ceil(ms.length / 12); if (i % k && i !== ms.length - 1) return ''; const yrs = ms[0].slice(0, 4) !== ms[ms.length - 1].slice(0, 4); return cdMon(ms[i]) + (yrs && ms.length > 6 ? ' ' + ms[i].slice(2, 4) : ''); };
+/* the period picker: changing a date switches to "Custom dates" (capture phase runs before the page redraws) */
+document.addEventListener('change', ev => { const t = ev.target; if (!t || !t.id) return; if (t.id === 'cdFrom' || t.id === 'cdTo') { const R = cdRange(); if (R.k !== 'custom' || !cdOkD(S.cdFrom)) S.cdFrom = R.a; if (R.k !== 'custom' || !cdOkD(S.cdTo)) S.cdTo = R.b; S.cdRangeSel = 'custom'; CD.month.clear(); }
+  else if (t.id === 'cdRange') { if (t.value === 'custom') { const R = cdRange(); S.cdFrom = R.a; S.cdTo = R.b; } CD.month.clear(); } }, true);
 
 /* ---------- the records, read once per screen ---------- */
 function cdDoc(b) {
@@ -39,11 +63,10 @@ function cdDoc(b) {
   return { st: pst, pend: pend.length, docs: pend.map(x => x[1]), ds, over: !b.agr && pst < 2 && ds > CSET().agrDays };
 }
 function cdRows(pid) {
-  const ms = cdMonths(), d0 = ms[0] + '-01';
   const bkOf = {}; S.bookings.filter(b => b.pid === pid && !b.cancel && b.lead).forEach(b => { bkOf[b.lead] = b; });
   const lostCat = Object.fromEntries(CM('lost').map(x => [x[0], x[1]]));
   const me = meName();
-  return S.leads.filter(l => l.pid === pid && l.date && l.date >= d0 && l.date <= TODAY && (!cdOwn() || l.owner === me)).map(l => {
+  return S.leads.filter(l => l.pid === pid && cdIn(l.date) && (!cdOwn() || l.owner === me)).map(l => {
     const b = bkOf[l.id] || null, st = lStage(l);
     let r = 0; for (let i = CD_LS.length - 1; i > 0; i--) if (lReached(l, CD_LS[i])) { r = i; break; }
     if (b) r = 6;
@@ -65,9 +88,9 @@ function cdBks(pid) {
   const lo = {}; S.leads.forEach(l => { if (l.pid === pid) lo[l.id] = l; }); const me = meName();
   return S.bookings.filter(b => b.pid === pid && !b.cancel && b.date && b.date <= TODAY).map(b => { const l = b.lead && lo[b.lead]; return { b, m: b.date.slice(0, 7), src: srcGroup((l && l.src) || b.src || ''), owner: (l && l.owner) || b.crm || '—', d: cdDoc(b) }; }).filter(x => !cdOwn() || x.owner === me);
 }
-/* allTime: documents in process look at every open booking unless months are picked */
+/* allTime: documents in process look at every open booking unless months are picked; everything else counts bookings made in the period */
 function cdBPass(x, ex, allTime) {
-  if (ex !== 'month') { if (CD.month.size) { if (!CD.month.has(x.m)) return false; } else if (!allTime && !cdMonths().includes(x.m)) return false; }
+  if (ex !== 'month' && CD.month.size) { if (!CD.month.has(x.m) || !cdIn(x.b.date)) return false; } else if (!allTime && !cdIn(x.b.date)) return false;
   if (ex !== 'source' && CD.source.size && !CD.source.has(x.src)) return false;
   if (ex !== 'reason' && CD.reason.size) return false;
   if (ex !== 'doc' && CD.doc.size && !(x.d && CD.doc.has(String(x.d.st)))) return false;
@@ -78,7 +101,7 @@ const cdDim = (dim, v) => dim === 'stage' ? (CD.stage != null && +v !== CD.stage
 /* spend categories → the source group they buy leads for ('' = supporting spend, not tied to one source) */
 function cdCats() { return CM('spendCat').map(c => { const s = catSrc(c); return { c: c[0], k: c[1], g: s.length ? srcGroup(s[0]) : '' }; }); }
 function cdSpend(pid, months) {
-  const inM = d => months.includes(String(d).slice(0, 7));
+  const inM = d => months.includes(String(d).slice(0, 7)) && cdIn(String(d).slice(0, 10));
   return cdCats().map(x => ({ ...x,
     b: cdSum(CL('crmBudget').filter(b => b.pid === pid && b.cat === x.c && months.includes(b.month)), b => +b.amt || 0),
     a: cdSum(CL('crmSpend').filter(s => s.pid === pid && s.cat === x.c && spendOk(s) && inM(s.date)), s => +s.amt || 0),
@@ -104,7 +127,8 @@ function cdCard(id, title, sub, chart, tableHtml) {
 /* ---------- the tab ---------- */
 function cdTab(pid) {
   if (CD.pid !== pid) { CD.month.clear(); CD.source.clear(); CD.reason.clear(); CD.doc.clear(); CD.stage = null; CD.pid = pid; }
-  const own = cdOwn(), me = meName(), ms = cdMonths(), sel = cdSel(), st = CSET();
+  const ms = cdMonths(); [...CD.month].forEach(m => { if (!ms.includes(m)) CD.month.delete(m); });
+  const own = cdOwn(), me = meName(), sel = cdSel(), st = CSET(), RG = cdRange();
   const ROWS = cdRows(pid), BROWS = cdBks(pid);
   const team = [...new Set(col0('team').concat(S.leads.filter(l => l.pid === pid && l.owner).map(l => l.owner), BROWS.map(x => x.owner).filter(n => n !== '—')))];
   if (own && !col0('team').includes(me)) return rule(`<b>Your name is not in the sales team list.</b> The dashboard shows the leads assigned to you, and leads are assigned by the names in Sales & CRM → Masters → Sales team. Ask the Sales Manager or the administrator to add <b>${e(me)}</b> there (spelled exactly as your user name).`);
@@ -114,7 +138,7 @@ function cdTab(pid) {
   const SP = own ? [] : cdSpend(pid, sel).filter(x => !CD.source.size || CD.source.has(x.g));
   const spent = cdSum(SP, x => x.a), budget = cdSum(SP, x => x.b), pend = CD.source.size ? 0 : cdSum(SP, x => x.pend);
   const leadGen = cdSum(SP.filter(x => x.g), x => x.a);
-  const cplLeads = S.leads.filter(l => l.pid === pid && l.date && sel.includes(l.date.slice(0, 7)) && l.date <= TODAY && (!CD.source.size || CD.source.has(srcGroup(l.src)))).length;
+  const cplLeads = S.leads.filter(l => l.pid === pid && cdIn(l.date) && sel.includes(l.date.slice(0, 7)) && (!CD.source.size || CD.source.has(srcGroup(l.src)))).length;
   const reach = CD_ST.map((_, i) => A.filter(x => x.r >= i).length);
   const steps = Object.entries(CD_SOP).map(([i, [j, key, lbl]]) => ({ lbl, sop: +st[key], r: reach[j] ? reach[i] / reach[j] * 100 : null })).filter(s => s.r != null);
   const weakest = steps.slice().sort((a, b) => (a.r - a.sop) - (b.r - b.sop))[0];
@@ -127,7 +151,7 @@ function cdTab(pid) {
   ['month', 'source', 'reason', 'doc'].forEach(d => { if (CD[d].size) chips.push([d, [...CD[d]].map(v => d === 'month' ? cdMon(v) : d === 'doc' ? PST[+v] : v).join(', ')]); });
   if (CD.stage != null) chips.push(['stage', CD_ST[CD.stage] + ' or further']);
   const who = own ? `<span class="sm muted">Your leads only (${e(me)})</span>` : `<label class="sm muted" for="cdWho">Sales person</label><select id="cdWho" data-bind="cdWhoSel"><option value="">Everyone</option>${team.map(n => `<option ${n === S.cdWhoSel ? 'selected' : ''}>${e(n)}</option>`).join('')}</select>`;
-  const fbar = `<div class="cdfbar">${chips.length ? `<span class="sm muted">Filtered by</span>${chips.map(([d, t]) => `<span class="cdchip">${CD_DIM[d]}: <b>${e(t)}</b><button type="button" data-act="cdClear" data-v="${d}" aria-label="Remove ${CD_DIM[d]} filter">✕</button></span>`).join('')}<button type="button" class="btn sm" data-act="cdClear" data-v="all">Clear all</button>` : `<span class="sm muted">Click any bar, column, point or row to filter the whole dashboard. Click it again to remove it; Ctrl+click picks more than one.</span>`}<span style="flex:1"></span>${who}<span class="sm muted">${e(cdPer())}</span></div>`;
+  const fbar = `<div class="cdfbar">${chips.length ? `<span class="sm muted">Filtered by</span>${chips.map(([d, t]) => `<span class="cdchip">${CD_DIM[d]}: <b>${e(t)}</b><button type="button" data-act="cdClear" data-v="${d}" aria-label="Remove ${CD_DIM[d]} filter">✕</button></span>`).join('')}<button type="button" class="btn sm" data-act="cdClear" data-v="all">Clear all</button>` : `<span class="sm muted">Click any bar, column, point or row to filter the whole dashboard. Click it again to remove it; Ctrl+click picks more than one.</span>`}<span style="flex:1"></span>${who}<span class="cdper" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap"><label class="sm muted" for="cdRange">Period</label><select id="cdRange" data-bind="cdRangeSel">${CD_RANGES.map(([k, t]) => `<option value="${k}" ${k === RG.k ? 'selected' : ''}>${t}</option>`).join('')}</select><input type="date" id="cdFrom" data-bind="cdFrom" value="${RG.a}" max="${TODAY}" aria-label="From date"><span class="sm muted">to</span><input type="date" id="cdTo" data-bind="cdTo" value="${RG.b}" max="${TODAY}" aria-label="To date"></span></div>`;
 
   /* story */
   const bySrc = groups.map(g => { const ls = A.filter(x => x.src === g); return { g, n: ls.length, q: ls.filter(x => x.r >= 2).length, b: BK.filter(x => x.src === g).length }; });
@@ -140,12 +164,12 @@ function cdTab(pid) {
   story += `<p>${own ? '' : budget ? `Marketing used <b>${cdP(spent, budget, 0)} of the budget</b>${over.length ? `; ${e(cdAnd(over.map(o => o.c)))} went over` : ''}. ` : spent ? `Marketing spend ${cdL(spent)} (no budget set for these months). ` : ''}${bks.length ? `<b>${docPend} of ${bks.length} booking${bks.length === 1 ? '' : 's'} in process waiting for documents</b>${docOver ? `, ${docOver} past the ${st.agrDays}-day agreement limit` : ''}.` : 'No booking in process.'}</p>`;
 
   /* KPIs */
-  const nm = sel.length; let leadSub = `${nm} month${nm > 1 ? 's' : ''} · ${Math.round(N / nm)} a month on average`;
+  const nm = sel.length, nd = diff(RG.a, RG.b) + 1; let leadSub = !CD.month.size && !cdWhole() && nd < 60 ? `${nd} day${nd > 1 ? 's' : ''}` : nm > 1 ? `${nm} months · ${Math.round(N / nm)} a month on average` : `${cdPer()}`;
   if (CD.month.size === 1) { const i = ms.indexOf(sel[0]); if (i > 0) { const prev = ROWS.filter(x => x.m === ms[i - 1] && cdPass(x, 'month')).length; if (prev) leadSub = `${N >= prev ? 'up' : 'down'} ${Math.abs(Math.round((N - prev) / prev * 100))}% on ${cdMon(ms[i - 1])} (${prev})`; } }
   const conv = N ? B / N * 100 : 0;
   const tiles = [kpi('Lead → booking', N ? conv.toFixed(1) + '%' : '—', N && aim != null ? `SOP aim ${aimTxt} · ${conv >= aim ? 'above' : 'below'}` : 'No leads in this selection', N && aim != null ? (conv >= aim ? 'good' : 'bad') : ''),
     kpi('New leads', cdN(N), leadSub),
-    kpi('Bookings done', B, B ? `${cdCr(BV)} · average ${cdL(BV / B)}` : 'In these months')];
+    kpi('Bookings done', B, B ? `${cdCr(BV)} · average ${cdL(BV / B)}` : 'In this period')];
   if (own) tiles.push(kpi('Still open', A.filter(x => x.status === 'Open').length, 'leads to follow up'), kpi('Site visits done', reach[4], cdP(reach[4], N, 0) + ' of your leads'));
   else tiles.push(kpi('Cost per lead', cplLeads && leadGen ? inr(Math.round(leadGen / cplLeads)) : '—', `${cdL(leadGen)} spend ÷ ${cdN(cplLeads)} new leads`), kpi('Marketing spend', cdL(spent), budget ? `${cdP(spent, budget, 0)} of ${cdL(budget)} budget${pend ? ' · ' + inr(pend) + ' awaiting approval' : ''}` : 'No budget set', budget && spent > budget ? 'bad' : ''));
   tiles.push(kpi('Documents in process', `${docPend}<span class="sm muted" style="font-weight:400"> of ${bks.length}</span>`, docOver ? `${docOver} past the ${st.agrDays}-day agreement limit` : 'None past the agreement limit', docOver ? 'bad' : ''));
@@ -159,7 +183,7 @@ function cdTab(pid) {
     let g = ''; for (let v = 0; v <= top.max + 1e-9; v += top.step) g += `<line class="vgrid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="vtick" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`;
     mr.forEach((r, i) => {
       const cx = L + step * i + step / 2, tp = y(r.n), h = y(0) - tp, rr = Math.min(4, h / 2);
-      g += `<g class="${cdDim('month', r.m) ? 'dim' : ''}">${r.n ? `<path class="cdcol" d="M${cx - cw / 2} ${y(0)} V${tp + rr} Q${cx - cw / 2} ${tp} ${cx - cw / 2 + rr} ${tp} H${cx + cw / 2 - rr} Q${cx + cw / 2} ${tp} ${cx + cw / 2} ${tp + rr} V${y(0)} Z"/>` : ''}<text class="vlab" x="${cx}" y="${tp - 6}" text-anchor="middle">${r.n}</text></g><text class="vtick" x="${cx}" y="${H - 6}" text-anchor="middle">${cdMon(r.m)}</text>`;
+      g += `<g class="${cdDim('month', r.m) ? 'dim' : ''}">${r.n ? `<path class="cdcol" d="M${cx - cw / 2} ${y(0)} V${tp + rr} Q${cx - cw / 2} ${tp} ${cx - cw / 2 + rr} ${tp} H${cx + cw / 2 - rr} Q${cx + cw / 2} ${tp} ${cx + cw / 2} ${tp + rr} V${y(0)} Z"/>` : ''}<text class="vlab" x="${cx}" y="${tp - 6}" text-anchor="middle">${r.n}</text></g><text class="vtick" x="${cx}" y="${H - 6}" text-anchor="middle">${cdMLab(ms, i)}</text>`;
       g += `<rect class="cdhit" x="${L + step * i}" y="${T - 18}" width="${step}" height="${H - T - Bm + 18}" ${cdMark('month', r.m, `${cdMon(r.m)} ${r.m.slice(0, 4)}|${r.n} new leads · ${r.b} booking${r.b === 1 ? '' : 's'} made (${cdP(r.b, r.n)} lead → booking)`)}/>`;
     });
     return cdCard('mon', 'New leads, month by month', 'Every new person who enquired, by the month they came in. Click a month to see only that month.', `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="New leads by month">${g}</svg>`,
@@ -169,12 +193,12 @@ function cdTab(pid) {
   /* 1b lead → booking by month (one line, one axis) */
   const trend = (() => {
     const W = 560, H = 260, L = 40, R = 14, T = 14, Bm = 24, cv = mr.map(r => r.n ? r.b / r.n * 100 : null);
-    const top = cdNice(Math.max(aim || 0, 1, ...cv.filter(v => v != null)) * 1.15), step = (W - L - R) / (mr.length - 1);
-    const x = i => L + i * step, y = v => T + (H - T - Bm) * (1 - v / top.max);
+    const top = cdNice(Math.max(aim || 0, 1, ...cv.filter(v => v != null)) * 1.15), step = (W - L - R) / Math.max(1, mr.length - 1);
+    const x = i => mr.length === 1 ? (L + W - R) / 2 : L + i * step, y = v => T + (H - T - Bm) * (1 - v / top.max);
     let g = ''; mr.forEach((r, i) => { if (CD.month.has(r.m)) g += `<rect class="cdsel" x="${x(i) - step / 2}" y="${T}" width="${step}" height="${H - T - Bm}"/>`; });
     for (let v = 0; v <= top.max + 1e-9; v += top.step) g += `<line class="vgrid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="vtick" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${+v.toFixed(1)}%</text>`;
     if (aim != null) g += `<line class="cdref" x1="${L}" x2="${W - R}" y1="${y(aim)}" y2="${y(aim)}"/><text class="vtick" x="${L + 6}" y="${y(aim) - 6}">SOP aim ${aimTxt}</text>`;
-    g += mr.map((r, i) => `<text class="vtick" x="${x(i)}" y="${H - 6}" text-anchor="middle">${cdMon(r.m)}</text>`).join('');
+    g += mr.map((r, i) => `<text class="vtick" x="${x(i)}" y="${H - 6}" text-anchor="middle">${cdMLab(ms, i)}</text>`).join('');
     const pts = cv.map((v, i) => v == null ? null : [x(i), y(v)]);
     g += `<path class="vline" style="stroke:var(--series-1)" d="${pts.map((p, i) => p ? ((i && pts[i - 1] ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)) : '').join(' ')}"/>`;
     pts.forEach((p, i) => { if (p) g += `<circle class="vdot${cdDim('month', mr[i].m) ? ' dim' : ''}" style="fill:var(--series-1)" cx="${p[0]}" cy="${p[1]}" r="5"/>`; });
@@ -209,7 +233,7 @@ function cdTab(pid) {
   /* 2a source performance (cost per lead, lead → booking per source) */
   const srcPerf = (() => {
     const S_ = ROWS.filter(x => cdPass(x, 'source')), SB = BROWS.filter(x => cdBPass(x, 'source')), spM = own ? [] : cdSpend(pid, sel);
-    const rs = groups.map(g => { const ls = S_.filter(x => x.src === g); const sp = cdSum(spM.filter(x => x.g === g), x => x.a); const cl = S.leads.filter(l => l.pid === pid && l.date && sel.includes(l.date.slice(0, 7)) && l.date <= TODAY && srcGroup(l.src) === g).length; return { g, n: ls.length, q: ls.filter(x => x.r >= 2).length, b: SB.filter(x => x.src === g).length, sp, cpl: cl && sp ? sp / cl : null }; }).filter(r => r.n || r.sp || r.b);
+    const rs = groups.map(g => { const ls = S_.filter(x => x.src === g); const sp = cdSum(spM.filter(x => x.g === g), x => x.a); const cl = S.leads.filter(l => l.pid === pid && cdIn(l.date) && sel.includes(l.date.slice(0, 7)) && srcGroup(l.src) === g).length; return { g, n: ls.length, q: ls.filter(x => x.r >= 2).length, b: SB.filter(x => x.src === g).length, sp, cpl: cl && sp ? sp / cl : null }; }).filter(r => r.n || r.sp || r.b);
     const tn = cdSum(rs, r => r.n), tq = cdSum(rs, r => r.q), tb = cdSum(rs, r => r.b), ts = cdSum(rs, r => r.sp);
     const cols = [{ t: 'Source' }, { t: 'New leads', n: 1 }, { t: 'Share', n: 1 }, { t: 'Qualified', n: 1 }].concat(own ? [] : [{ t: 'Spend', n: 1 }, { t: 'Cost per lead', n: 1 }]).concat([{ t: 'Bookings', n: 1 }, { t: 'Lead → booking', n: 1 }]).concat(own ? [] : [{ t: 'Cost per booking', n: 1 }]);
     const row = r => [e(r.g), cdN(r.n), cdP(r.n, tn), cdP(r.q, r.n, 0)].concat(own ? [] : [r.sp ? cdL(r.sp) : '—', r.cpl ? inr(Math.round(r.cpl)) : '—']).concat([r.b, cdP(r.b, r.n)]).concat(own ? [] : [r.b && r.sp ? inr(Math.round(r.sp / r.b)) : r.sp ? '<span class="muted">no booking</span>' : '—']);
@@ -260,13 +284,13 @@ function cdTab(pid) {
       cdTbl([{ t: 'Stage' }, { t: 'Bookings', n: 1 }, { t: 'All documents in', n: 1 }, { t: 'Waiting', n: 1 }, { t: 'Overdue', n: 1 }], rs.map(r => [e(r.n), r.all, r.all - r.pend, r.pend, r.over]), ['Total', tA, tA - tP, tP, tO], i => cdRowAttr('doc', i, PST[i])) + wait);
   })();
 
-  if (!ROWS.length && !BROWS.length) return `<div class="viz cdash">${fbar}${rule('<b>No new leads or bookings in the last six months' + (own ? ' assigned to you' : ' for this project') + '.</b> The dashboard fills in as leads are added in the Leads tab.')}</div>`;
+  if (!ROWS.length && !BROWS.length) return `<div class="viz cdash">${fbar}${rule('<b>No new leads or bookings in ' + e(cdPer()) + (own ? ' assigned to you' : ' for this project') + '.</b> Pick another period above, or add leads in the Leads tab.')}</div>`;
   return `<div class="viz cdash">${fbar}<div class="cdstory">${story}</div><div class="kpis">${tiles.join('')}</div>
     <div class="cdsec">1 · New leads and conversion</div><div class="cdg2">${months}${trend}</div><div class="cdg32">${funnel}${lost}</div>
     <div class="cdsec">2 · Lead sources${own ? '' : ': where leads come from and what each costs'}</div>${srcPerf}${share}
     ${own ? '' : `<div class="cdsec">3 · Marketing spend against budget</div>${spend}`}
     <div class="cdsec">${own ? 3 : 4} · Bookings and documents in process</div>${docs}
-    <p class="sm muted">${own ? 'Your leads only: leads assigned to you in the last six months. ' : ''}New leads = every new person who enquired (a repeat enquiry is not a new lead), counted in the month they came in. Bookings = bookings made in these months, with their own source and sales person. ${own ? '' : 'Marketing spend responds to the month and source filters only (spend is not recorded per person or per lead); spend awaiting approval is not counted.'}</p></div>`;
+    <p class="sm muted">${own ? 'Your leads only: leads assigned to you in the period chosen. ' : ''}New leads = every new person who enquired (a repeat enquiry is not a new lead), counted in the month they came in. Bookings = bookings made in these months, with their own source and sales person. ${own ? '' : 'Marketing spend responds to the month and source filters only (spend is not recorded per person or per lead); spend awaiting approval is not counted.'}</p></div>`;
 }
 const cdAnd = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 function cdNice(max) { const m = Math.max(max, 1), raw = m / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), s = [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= raw); return { step: s, max: Math.ceil(m / s) * s }; }
