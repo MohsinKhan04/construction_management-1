@@ -245,9 +245,9 @@ R['GET /api/att/:id'] = async (req, res, u, id) => {
 };
 /* documents attached to Sales & CRM records (booking documents, the registered agreement, loan papers, change-request drawings):
    a PDF or an image up to 10 MB, kept in the attachments table under a reference such as "bk:BK/VB2501/001".
-   Site-visit photos use "vs:<visit>". Opened by the sales, accounts and administrator roles; change-request files ("cr:") also by the construction team. */
+   Site-visit photos use "vs:<visit>", floor plans of a project "fp:<project>". Opened by the sales, accounts and administrator roles; change-request files ("cr:") also by the construction team. */
 const MAX_DOC = 10 * 1024 * 1024; const DOC_MIME = IMG_MIME.concat(['application/pdf']);
-const DOC_REF = /^(bk|cr|ln|vs):[A-Za-z0-9_\/.-]{1,60}$/;
+const DOC_REF = /^(bk|cr|ln|vs|fp):[A-Za-z0-9_\/.-]{1,60}$/;
 const DOC_ROLES = ['MD', 'Sales Manager', 'Sales Executive', 'Accounts'], CR_ROLES = ['PM – Civil', 'Project Planning Head', 'Site Engineer', 'PMC', 'PM – Commercial'];
 const docMagic = (b, mime) => mime === 'application/pdf' ? b.slice(0, 5).toString('latin1') === '%PDF-' : magicOk(b, mime);
 const docRead = async (u, ref) => DOC_ROLES.includes(u.role) || (ref.startsWith('cr:') && CR_ROLES.includes(u.role)) || await isAdmin(u);
