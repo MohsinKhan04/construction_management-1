@@ -1330,6 +1330,57 @@ details.w9more[open]>summary{background:var(--sunk)}
 .uxdraft{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:12px}
 .uxnavft{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 14px}
 tr.uxmiss td{color:var(--bad)}tr.uxmiss td .btn{color:inherit}tr.uxmiss td .muted{color:var(--muted)}
+
+/* ---------- sign-in page, two panels (ux11.js, 13 Dec 2026) ---------- */
+.login.lx{--lx-bg:#F6F3EE;--lx-card:#FFFFFF;--lx-ink:#1E2430;--lx-mut:#667085;--lx-line:#E4E0D8;--lx-in:#FBFAF8;--lx-acc:#D0612D;--lx-acc2:#B9531F;--lx-ring:rgba(208,97,45,.22);
+  display:grid;grid-template-columns:minmax(380px,46%) 1fr;place-items:stretch;padding:0;min-height:100vh;min-height:100dvh;background:var(--lx-bg);color:var(--lx-ink)}
+.lx .lxside{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:32px;padding:44px 52px;color:#E6EAF2;
+  background:radial-gradient(900px 500px at 110% -10%,rgba(208,97,45,.35),transparent 60%),radial-gradient(700px 500px at -20% 120%,rgba(56,104,180,.35),transparent 60%),#0F172A}
+.lx .lxside::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(180deg,#000 30%,transparent 95%);-webkit-mask-image:linear-gradient(180deg,#000 30%,transparent 95%);pointer-events:none}
+.lx .lxside>*{position:relative}
+.lx .lxtop{display:flex;align-items:center;gap:12px}
+.lx .lxmark{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font:700 15px/1 var(--f-body,system-ui);color:#fff;background:linear-gradient(135deg,#E07A45,#C2521F);box-shadow:0 6px 18px rgba(208,97,45,.45)}
+.lx .lxtop b{display:block;font-size:16px;color:#fff;letter-spacing:.1px}.lx .lxtop small{font-size:12px;color:#9AA6BC;letter-spacing:.4px;text-transform:uppercase}
+.lx .lxmid h2{margin:0 0 12px;font-size:34px;line-height:1.15;font-weight:700;color:#fff;letter-spacing:-.5px;max-width:15ch}
+.lx .lxmid>p{margin:0 0 28px;font-size:15px;line-height:1.55;color:#B4BED0;max-width:42ch}
+.lx .lxmid ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}
+.lx .lxmid li{display:flex;gap:12px;align-items:flex-start}
+.lx .lxck{flex:0 0 26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#F4B58F;background:rgba(208,97,45,.18);border:1px solid rgba(240,150,100,.35)}
+.lx .lxmid li b{display:block;font-size:14px;color:#fff}.lx .lxmid li small{display:block;font-size:13px;color:#9AA6BC;line-height:1.45;margin-top:2px}
+.lx .lxacc{display:flex;flex-wrap:wrap;gap:8px}
+.lx .lxchip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;font-size:13px;color:#DCE2EC;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.lx .lxchip i{font-style:normal;font-size:10.5px;font-weight:700;color:#fff;width:26px;height:22px;border-radius:999px;display:grid;place-items:center}
+.lx .lxmain{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:40px 24px}
+.lx .lcard{width:min(400px,100%);background:var(--lx-card);color:var(--lx-ink);border:1px solid var(--lx-line);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 24px 48px -12px rgba(16,24,40,.14);padding:34px 32px 28px;gap:16px}
+.lx .lcard .lbrand{display:none}
+.lx .lxhd h1{margin:0;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.3px;color:var(--lx-ink)}
+.lx .lxhd p{margin:6px 0 0;font-size:14px;color:var(--lx-mut)}
+.lx .lcard label{font-size:13px;font-weight:600;color:var(--lx-ink)}
+.lx .lxin{position:relative;display:flex;flex:1;min-width:0}
+.lx .lxin svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--lx-mut);pointer-events:none}
+.lx .lcard input[type=text],.lx .lcard input[type=password]{width:100%;height:46px;padding:0 12px 0 40px;font-size:15px;border-radius:10px;border:1px solid var(--lx-line);background:var(--lx-in);color:var(--lx-ink);transition:border-color .15s,box-shadow .15s,background .15s}
+.lx .lcard #np1,.lx .lcard #np2,.lx .lcard #opw{padding-left:12px}
+.lx .lcard input::placeholder{color:#A0A7B4}
+.lx .lcard input:focus{outline:none;border-color:var(--lx-acc);box-shadow:0 0 0 4px var(--lx-ring);background:var(--lx-card)}
+.lx .pwrow{gap:8px}.lx .pwrow .btn{height:46px;border-radius:10px;padding:0 14px;border:1px solid var(--lx-line);background:var(--lx-card);color:var(--lx-ink)}
+.lx .lbtn{height:48px;border-radius:10px;font-size:15px;font-weight:600;gap:8px}
+.login.lx .lcard .lbtn.pri{background:var(--lx-acc);border-color:var(--lx-acc);color:#fff;box-shadow:0 8px 20px -8px rgba(208,97,45,.6)}
+.login.lx .lcard .lbtn.pri:hover{background:var(--lx-acc2);border-color:var(--lx-acc2)}
+.lx .lbtn.pri:focus-visible{outline:none;box-shadow:0 0 0 4px var(--lx-ring)}
+.lx .lxkey{margin:-6px 0 0;text-align:center;font-size:12px;color:var(--lx-mut)}
+.lx .lcard .sm,.lx .lcard .muted{color:var(--lx-mut)}
+.lx .lerr{border-radius:10px}
+.lx .lxfoot{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--lx-mut);text-align:center}
+@media (max-width:900px){
+  .login.lx{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .lx .lxside{padding:22px 20px 20px;gap:14px}
+  .lx .lxmid h2{font-size:22px;margin:0;max-width:none}.lx .lxmid>p,.lx .lxmid ul,.lx .lxacc{display:none}
+  .lx .lxmain{justify-content:flex-start;padding:20px 16px 28px}
+  .lx .lcard{padding:24px 20px 20px;border-radius:14px}
+  .lx .lxhd h1{font-size:22px}
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .login.lx{--lx-bg:#0B1220;--lx-card:#131C2E;--lx-ink:#E6EAF2;--lx-mut:#94A0B6;--lx-line:#263247;--lx-in:#0F1726;--lx-ring:rgba(224,122,69,.3)}}
+:root[data-theme="dark"] .login.lx{--lx-bg:#0B1220;--lx-card:#131C2E;--lx-ink:#E6EAF2;--lx-mut:#94A0B6;--lx-line:#263247;--lx-in:#0F1726;--lx-ring:rgba(224,122,69,.3)}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -14174,6 +14225,45 @@ if (typeof w9Work === 'function') w9Work = (orig => function () { const h = orig
 parseRoute = (orig => function () { const m = /^#sales\/lead\/([A-Za-z0-9_-]{1,40})$/.exec(location.hash || ''); orig(); if (m) { S.salesTab = 'pipe'; route = 'sales'; PUSH.lead = decodeURIComponent(m[1]); try { history.replaceState(null, '', '#sales/pipe'); } catch (x) { /* old browser */ } } })(parseRoute);
 render = (orig => function () { const r = orig.apply(this, arguments); if (PUSH.lead && S.ent === 'INH' && S.leads) { const id = PUSH.lead; PUSH.lead = null; setTimeout(() => { const l = LEADOF(id); if (!l) toast('That lead is no longer in the list'); else if (typeof leadSeen === 'function' && !leadSeen(l)) toast('That lead belongs to ' + l.owner); else ACT.leadView({ id }); }, 50); } if (typeof SYNC !== 'undefined' && SYNC.me && !PUSH.synced) pushResync(); return r; })(render);
 try { if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => { const u = ev.data && ev.data.pmOpen; if (u && typeof u === 'string' && new URL(u).origin === location.origin) { location.hash = new URL(u).hash || '#sales'; } }); } catch (x) { /* no service worker */ }
+
+/* ---------- sign-in page (owner, 13 Dec 2026: "more professional and engaging"; Enter must sign in) ----------
+   Two panels: the product on the left (dark), the form on the right; one column on phones. The form keeps what was
+   typed and where the cursor was when the page redraws (timers redraw every minute), and Enter in either box signs in. */
+const LX_PTS = [['Enquiry to handover', 'Estimates, contracts, WBS, daily site reports and billing in one place.'], ['Approvals that follow your SOPs', 'Every request reaches the right person, with a full record.'], ['Works on site', 'Installs on any phone and keeps working on a weak network.']];
+const LX_IC = { chk: 'M20 6 9 17l-5-5', user: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10', lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4', shield: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z' };
+const lxIc = (k, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${LX_IC[k]}"/></svg>`;
+loginHtml = (orig => function () {
+  let h = orig.apply(this, arguments); if (typeof h !== 'string' || !/^<div class="login">/.test(h)) return h;
+  const pw = /id="pwform"/.test(h);
+  h = h.replace('<h1>Sign in</h1>', '<div class="lxhd"><h1>Welcome back</h1><p>Sign in with the user ID your administrator gave you.</p></div>')
+    .replace('<label for="lid">User ID</label><input id="lid"', `<label for="lid">User ID</label><span class="lxin">${lxIc('user')}<input id="lid" placeholder="e.g. rkulkarni"`)
+    .replace(/(<input id="lid"[^>]*>)/, '$1</span>')
+    .replace('<div class="pwrow"><input id="lpw"', `<div class="pwrow"><span class="lxin">${lxIc('lock')}<input id="lpw" placeholder="Your password"`)
+    .replace(/(<input id="lpw"[^>]*>)/, '$1</span>')
+    .replace('<button class="btn pri lbtn" type="submit">Sign in</button>', '<button class="btn pri lbtn" type="submit">Sign in <span aria-hidden="true">→</span></button><p class="lxkey">Tip: press Enter to sign in</p>');
+  const side = `<aside class="lxside" aria-label="About Project Management"><div class="lxtop"><div class="lxmark">PM</div><div><b>Project Management</b><small>Construction ERP</small></div></div>
+    <div class="lxmid"><h2>Every project, from enquiry to handover.</h2><p>One place for your sites, your money and your sales — with the numbers checked at every step.</p>
+    <ul>${LX_PTS.map(([t, d]) => `<li><span class="lxck">${lxIc('chk', 15)}</span><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ul></div>
+    <div class="lxacc"><span class="lxchip"><i style="background:${ACCT.EPC ? ACCT.EPC.c : '#D0612D'}">${ACCT.EPC ? e(ACCT.EPC.m) : 'MG'}</i>${ACCT.EPC ? e(ACCT.EPC.n) : 'Matri Globe Turnkey'}</span><span class="lxchip"><i style="background:${ACCT.INH ? ACCT.INH.c : '#2F8653'}">${ACCT.INH ? e(ACCT.INH.m) : 'VB'}</i>${ACCT.INH ? e(ACCT.INH.n) : 'Vardan Buildcon'}</span></div></aside>`;
+  const foot = `<div class="lxfoot">${lxIc('shield', 14)}<span>Secure sign-in · your password is never stored</span></div>`;
+  if (pw) h = h.replace('<p class="sm">Hello', '<div class="lxhd"><h1>Set your password</h1><p>A one-time step before you start.</p></div><p class="sm">Hello');
+  h = h.replace('Forgot your password? Ask the administrator (MD) to reset it in Masters → Users.', 'Forgot your password? Ask your administrator to reset it.');
+  return h.replace(/^<div class="login">/, `<div class="login lx${pw ? ' lxpw' : ''}">${side}<div class="lxmain">`).replace(/<\/form><\/div>$/, '</form>' + foot + '</div></div>');
+})(loginHtml);
+/* keep typing and cursor through a redraw of the sign-in page */
+(() => {
+  let keep = null;
+  const grab = () => { const lp = document.getElementById('acct'); if (!lp || lp.hidden) return null; const ids = ['lid', 'lpw', 'np1', 'np2', 'opw'], v = {}; let any = false; ids.forEach(i => { const el = document.getElementById(i); if (el) { v[i] = el.value; any = true; } }); if (!any) return null; const a = document.activeElement; return { v, f: a && ids.includes(a.id) ? a.id : null, s: a && a.selectionStart, t: (document.getElementById('lpw') || {}).type }; };
+  render = (orig => function () { keep = grab(); const r = orig.apply(this, arguments); if (keep) { const k = keep; keep = null; Object.entries(k.v).forEach(([i, val]) => { const el = document.getElementById(i); if (el && val && !el.value) el.value = val; }); const lp = document.getElementById('lpw'); if (lp && k.t === 'text') lp.type = 'text'; if (k.f) { const back = () => { const el = document.getElementById(k.f); if (el && document.activeElement !== el) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (x) { /* not a text field */ } } }; back(); setTimeout(back, 1); } } return r; })(render);
+})();
+/* Enter in the user ID goes to the password (or signs in when it is filled); Enter in the password always signs in */
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter' || ev.isComposing || !ev.target || !['lid', 'lpw', 'np1', 'np2', 'opw'].includes(ev.target.id)) return;
+  const f = ev.target.form; if (!f) return; ev.preventDefault();
+  if (ev.target.id === 'lid') { const p = document.getElementById('lpw'); if (p && !p.value) { p.focus(); return; } }
+  if (ev.target.id === 'np1' || ev.target.id === 'opw') { const n = ev.target.id === 'opw' ? 'np1' : 'np2'; const x = document.getElementById(n); if (x && !x.value) { x.focus(); return; } }
+  const b = f.querySelector('button[type=submit]'); if (b && b.disabled) return; if (f.requestSubmit) f.requestSubmit(b || undefined); else if (b) b.click();
+}, true);
 
 const PMM = (() => {
 

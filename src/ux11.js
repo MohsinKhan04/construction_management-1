@@ -256,3 +256,42 @@ if (typeof w9Work === 'function') w9Work = (orig => function () { const h = orig
 parseRoute = (orig => function () { const m = /^#sales\/lead\/([A-Za-z0-9_-]{1,40})$/.exec(location.hash || ''); orig(); if (m) { S.salesTab = 'pipe'; route = 'sales'; PUSH.lead = decodeURIComponent(m[1]); try { history.replaceState(null, '', '#sales/pipe'); } catch (x) { /* old browser */ } } })(parseRoute);
 render = (orig => function () { const r = orig.apply(this, arguments); if (PUSH.lead && S.ent === 'INH' && S.leads) { const id = PUSH.lead; PUSH.lead = null; setTimeout(() => { const l = LEADOF(id); if (!l) toast('That lead is no longer in the list'); else if (typeof leadSeen === 'function' && !leadSeen(l)) toast('That lead belongs to ' + l.owner); else ACT.leadView({ id }); }, 50); } if (typeof SYNC !== 'undefined' && SYNC.me && !PUSH.synced) pushResync(); return r; })(render);
 try { if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => { const u = ev.data && ev.data.pmOpen; if (u && typeof u === 'string' && new URL(u).origin === location.origin) { location.hash = new URL(u).hash || '#sales'; } }); } catch (x) { /* no service worker */ }
+
+/* ---------- sign-in page (owner, 13 Dec 2026: "more professional and engaging"; Enter must sign in) ----------
+   Two panels: the product on the left (dark), the form on the right; one column on phones. The form keeps what was
+   typed and where the cursor was when the page redraws (timers redraw every minute), and Enter in either box signs in. */
+const LX_PTS = [['Enquiry to handover', 'Estimates, contracts, WBS, daily site reports and billing in one place.'], ['Approvals that follow your SOPs', 'Every request reaches the right person, with a full record.'], ['Works on site', 'Installs on any phone and keeps working on a weak network.']];
+const LX_IC = { chk: 'M20 6 9 17l-5-5', user: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10', lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4', shield: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z' };
+const lxIc = (k, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${LX_IC[k]}"/></svg>`;
+loginHtml = (orig => function () {
+  let h = orig.apply(this, arguments); if (typeof h !== 'string' || !/^<div class="login">/.test(h)) return h;
+  const pw = /id="pwform"/.test(h);
+  h = h.replace('<h1>Sign in</h1>', '<div class="lxhd"><h1>Welcome back</h1><p>Sign in with the user ID your administrator gave you.</p></div>')
+    .replace('<label for="lid">User ID</label><input id="lid"', `<label for="lid">User ID</label><span class="lxin">${lxIc('user')}<input id="lid" placeholder="e.g. rkulkarni"`)
+    .replace(/(<input id="lid"[^>]*>)/, '$1</span>')
+    .replace('<div class="pwrow"><input id="lpw"', `<div class="pwrow"><span class="lxin">${lxIc('lock')}<input id="lpw" placeholder="Your password"`)
+    .replace(/(<input id="lpw"[^>]*>)/, '$1</span>')
+    .replace('<button class="btn pri lbtn" type="submit">Sign in</button>', '<button class="btn pri lbtn" type="submit">Sign in <span aria-hidden="true">→</span></button><p class="lxkey">Tip: press Enter to sign in</p>');
+  const side = `<aside class="lxside" aria-label="About Project Management"><div class="lxtop"><div class="lxmark">PM</div><div><b>Project Management</b><small>Construction ERP</small></div></div>
+    <div class="lxmid"><h2>Every project, from enquiry to handover.</h2><p>One place for your sites, your money and your sales — with the numbers checked at every step.</p>
+    <ul>${LX_PTS.map(([t, d]) => `<li><span class="lxck">${lxIc('chk', 15)}</span><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ul></div>
+    <div class="lxacc"><span class="lxchip"><i style="background:${ACCT.EPC ? ACCT.EPC.c : '#D0612D'}">${ACCT.EPC ? e(ACCT.EPC.m) : 'MG'}</i>${ACCT.EPC ? e(ACCT.EPC.n) : 'Matri Globe Turnkey'}</span><span class="lxchip"><i style="background:${ACCT.INH ? ACCT.INH.c : '#2F8653'}">${ACCT.INH ? e(ACCT.INH.m) : 'VB'}</i>${ACCT.INH ? e(ACCT.INH.n) : 'Vardan Buildcon'}</span></div></aside>`;
+  const foot = `<div class="lxfoot">${lxIc('shield', 14)}<span>Secure sign-in · your password is never stored</span></div>`;
+  if (pw) h = h.replace('<p class="sm">Hello', '<div class="lxhd"><h1>Set your password</h1><p>A one-time step before you start.</p></div><p class="sm">Hello');
+  h = h.replace('Forgot your password? Ask the administrator (MD) to reset it in Masters → Users.', 'Forgot your password? Ask your administrator to reset it.');
+  return h.replace(/^<div class="login">/, `<div class="login lx${pw ? ' lxpw' : ''}">${side}<div class="lxmain">`).replace(/<\/form><\/div>$/, '</form>' + foot + '</div></div>');
+})(loginHtml);
+/* keep typing and cursor through a redraw of the sign-in page */
+(() => {
+  let keep = null;
+  const grab = () => { const lp = document.getElementById('acct'); if (!lp || lp.hidden) return null; const ids = ['lid', 'lpw', 'np1', 'np2', 'opw'], v = {}; let any = false; ids.forEach(i => { const el = document.getElementById(i); if (el) { v[i] = el.value; any = true; } }); if (!any) return null; const a = document.activeElement; return { v, f: a && ids.includes(a.id) ? a.id : null, s: a && a.selectionStart, t: (document.getElementById('lpw') || {}).type }; };
+  render = (orig => function () { keep = grab(); const r = orig.apply(this, arguments); if (keep) { const k = keep; keep = null; Object.entries(k.v).forEach(([i, val]) => { const el = document.getElementById(i); if (el && val && !el.value) el.value = val; }); const lp = document.getElementById('lpw'); if (lp && k.t === 'text') lp.type = 'text'; if (k.f) { const back = () => { const el = document.getElementById(k.f); if (el && document.activeElement !== el) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (x) { /* not a text field */ } } }; back(); setTimeout(back, 1); } } return r; })(render);
+})();
+/* Enter in the user ID goes to the password (or signs in when it is filled); Enter in the password always signs in */
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter' || ev.isComposing || !ev.target || !['lid', 'lpw', 'np1', 'np2', 'opw'].includes(ev.target.id)) return;
+  const f = ev.target.form; if (!f) return; ev.preventDefault();
+  if (ev.target.id === 'lid') { const p = document.getElementById('lpw'); if (p && !p.value) { p.focus(); return; } }
+  if (ev.target.id === 'np1' || ev.target.id === 'opw') { const n = ev.target.id === 'opw' ? 'np1' : 'np2'; const x = document.getElementById(n); if (x && !x.value) { x.focus(); return; } }
+  const b = f.querySelector('button[type=submit]'); if (b && b.disabled) return; if (f.requestSubmit) f.requestSubmit(b || undefined); else if (b) b.click();
+}, true);
