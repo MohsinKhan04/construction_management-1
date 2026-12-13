@@ -82,7 +82,7 @@ V.masters = () => {
 function mUsers() {
   const us = S.users;
   return `<div class="kpis">${kpi('Users', us.filter(u => u.active).length, us.filter(u => !u.active).length + ' inactive')}${kpi('Roles in use', new Set(us.map(u => u.role)).size, 'of ' + ROLES.length)}${kpi('Restricted users', us.filter(u => u.scope !== 'all').length, 'by location / project')}${kpi('Custom module access', us.filter(u => u.mods).length, 'override the role default')}</div>` +
-    card('Users', table([
+    (() => { const C = [
       { t: 'User', f: u => `<b>${e(u.name)}</b>${u.id === S.uid ? ' <span class="pill info">you</span>' : ''}<div class="sm muted">${e(u.email)} · ${e(u.phone || '')}</div>` },
       { t: 'Role', f: u => `<span class="sm"><b>${e(u.role)}</b></span>` },
       { t: 'Accounts', f: u => (u.ents || []).map(x => `<span class="pill">${ACCT[x].m}</span>`).join(' ') },
@@ -90,7 +90,9 @@ function mUsers() {
       { t: 'Modules', f: u => `<span class="sm">${modsOf(u).length} of ${MOD_ALL().length}</span><div class="sm muted">${u.role === 'MD' ? 'full access' : u.mods ? 'custom' : 'role default'}</div>` },
       { t: 'Status', f: u => u.active ? pill('Active', 'good') : pill('Inactive') },
       { t: '', f: u => `<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-act="userEdit" data-id="${u.id}">Edit</button>${u.active && u.id !== S.uid && (u.ents || []).includes(S.ent) ? `<button class="btn sm" data-act="userAs" data-id="${u.id}">Sign in as</button>` : ''}</div>` },
-    ], us), '<span class="sm muted">Sign in as a user to see the app exactly as they will: only their modules and their projects.</span>', true);
+    ]; const act = us.filter(u => u.active), ina = us.filter(u => !u.active);
+      /* usability review: inactive users are listed on their own, below the active ones */
+      return card('Users', table(C, act), '<span class="sm muted">Sign in as a user to see the app exactly as they will: only their modules and their projects.</span>', true) + (ina.length ? card(`Inactive users (${ina.length})`, table(C, ina), '<span class="sm muted">They cannot sign in. Edit a user to make them active again.</span>', true) : ''); })();
 }
 function modChecks(sel, prefix) {
   return NAV.map(([g, col, items]) => `<fieldset class="modset"><legend style="color:${col}">${g}</legend>${items.map(([k, t]) => `<label><input type="checkbox" name="${prefix}${k}" ${sel.includes(k) ? 'checked' : ''}> ${e(t)}</label>`).join('')}</fieldset>`).join('');

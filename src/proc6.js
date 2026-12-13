@@ -99,7 +99,7 @@ function rfqTab2(pid) {
   vendInit(); const L = S.rfqs.filter(r => r.pid === pid); const c = purCfg();
   return rule(`<b>Rule (D-20).</b> Orders above ${inr(c.lim)} need at least 3 quotes and a comparative; the lowest <b>delivered cost with GST</b> is L1. The comparative goes to the ${e(c.csAppr)}${c.csAppr !== 'MD' ? `, or to the MD above ${inr(c.md)}` : ''}; the PO is raised after approval and goes straight to the vendor.${c.one ? ` Orders up to ${inr(c.lim)} can be placed on one quote (Direct PO on the indent).` : ''}`) +
     card('Requests for quotation', table([
-      { t: 'RFQ', f: r => `${code(r.id)}<div class="sm muted">${fds(r.date)} · quotes due ${fds(r.due)}${r.ind ? ' · ' + e(r.ind) : ''}</div>` },
+      { t: 'RFQ', f: r => `${code(r.id)}<div class="sm muted">${fds(r.date)} · quotes due ${r.due < TODAY && !/PO|Closed|Cancel/i.test(r.status || '') ? `<b style="color:var(--bad)">${fds(r.due)} — passed</b>` : fds(r.due)}${r.ind ? ' · ' + e(r.ind) : ''}</div>` },
       { t: 'Item', f: r => `<b>${e(r.item)}</b><div class="sm muted">${fq(r.qty, r.unit)} ${e(r.unit)} · need by ${fds(r.need)}</div>` },
       { t: 'Quotes', f: r => { const qs = Object.values(r.quotes); const lo = qs.length ? Math.min(...qs.map(qGross)) : 0; return `<div class="stack" style="gap:2px">${r.vendors.map(n => { const q = r.quotes[n]; return `<span class="sm">${e(n)}: ${q ? `<b style="${qGross(q) === lo ? 'color:var(--good)' : ''}">${qShow(q)}</b> · ${q.days} d` : '<span class="muted">awaited</span>'}</span>`; }).join('')}</div>`; } },
       { t: 'Status', f: r => pill(r.status, r.status === 'PO raised' ? 'good' : r.status === 'Cancelled' ? '' : /approved/i.test(r.status) ? 'good' : 'warn') + (r.cs ? `<div class="sm muted">${e(r.cs)}</div>` : '') + (r.po ? `<div class="sm muted">${e(r.po)}</div>` : '') },
@@ -127,7 +127,7 @@ function poTab(pid) {
     card('PO / Work Order Register ' + code('D-21'), table([
       { t: 'PO', f: x => `${code(x.id)}<div class="sm muted">${fds(x.date)} · ${e(x.ind || '')}</div>` }, { t: 'Vendor', k: 'vendor' }, { t: 'Item', k: 'item' },
       { t: 'Ordered', num: 1, f: x => fq(x.qty, x.unit) + ' ' + e(x.unit) }, { t: 'Rate', num: 1, f: x => pRs(x.rate) }, { t: 'Value', num: 1, ml: 'Value (before GST)', f: x => inr(x.qty * x.rate) },
-      { t: 'Received', num: 1, f: x => fq(poRec(x), x.unit) }, { t: 'Balance', num: 1, f: x => `<b>${fq(Math.max(0, x.qty - poRec(x)), x.unit)}</b>` },
+      { t: 'Received', num: 1, f: x => fq(poRec(x), x.unit) + ' ' + e(x.unit) }, { t: 'Balance', num: 1, f: x => `<b>${fq(Math.max(0, x.qty - poRec(x)), x.unit)}</b> ${e(x.unit)}` },
       { t: 'Delivery', f: x => x.qty - poRec(x) <= 1e-9 ? pill('Completed', 'good') : pill('Due ' + fds(x.due), x.due < TODAY ? 'bad' : 'warn') },
       { t: 'To vendor', f: poSentPill }, { t: '', f: x => pBtn('View PO', 'purPoView', { id: x.id }) },
     ], pos, { empty: 'No purchase orders for this project.' }), '', true);

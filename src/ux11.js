@@ -106,3 +106,112 @@ render = (orig => function () { const r = orig.apply(this, arguments); try { uxW
   return h + card('Document code on reports', `<p class="sm muted" style="margin:0 0 10px">The SOP code printed at the top right of DPRs and other reports, for each account.</p><div class="form">${inp('EPC')}${inp('INH')}</div>`); }; })();
 ACT15.userAs = d => { const su = sessUser(), u = S.users.find(x => x.id === d.id); ACT12.userAs(d);
   if (su && u) S.audit.unshift({ t: TODAY + ' ' + nowHM(), who: su.name + ' (' + su.role + ')', what: u.id === su.id ? 'Back to own view' : `Started viewing the app as ${u.name} (${u.role})`, pid: null, type: 'Access', ent: S.ent }); save(); };
+
+/* ---- forms: no silent loss of what was typed (report: "Cancel and Escape throw the entry away without asking") ----
+   Cancel, ×, Back and Escape on a pop-up form in which something was typed first ask "Discard what you entered?" (shown inside
+   the form, so it works on phones and in the claude.ai copy). The Daily Progress Report is also saved as a draft in this
+   browser every few seconds and when a field changes — works without a connection — and offered back ("Restore the draft")
+   the next time the same project and date are opened. A submitted DPR removes its draft. */
+const UX_SNAP = new WeakMap();
+const uxFormVals = f => { const o = {}; f.querySelectorAll('input[name],select[name],textarea[name]').forEach(el => { if (el.type === 'file' || el.type === 'button' || el.type === 'submit') return; const k = el.name; if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked) o[k] = (o[k] ? o[k] + '\u0001' : '') + el.value; else if (!(k in o)) o[k] = ''; } else o[k] = el.value; }); return o; };
+const uxTopForm = () => { const all = document.querySelectorAll('.scrim form#mform'); return all[all.length - 1] || null; };
+function uxDirty(f) { f = f || uxTopForm(); if (!f || !UX_SNAP.has(f)) return false; const a = UX_SNAP.get(f), b = uxFormVals(f); return Object.keys(b).some(k => (a[k] || '') !== (b[k] || '')) || f.querySelectorAll('input[type=file]').length && [...f.querySelectorAll('input[type=file]')].some(x => x.files && x.files.length); }
+function uxDiscardOk(go) {
+  const f = uxTopForm(); if (!f || !uxDirty(f)) return go();
+  let bar = f.querySelector('.uxdisc'); if (bar) { bar.querySelector('[data-k=keep]').focus(); return; }
+  const foot = f.querySelector('footer') || f;
+  foot.insertAdjacentHTML('beforebegin', `<div class="uxdisc formerr" role="alert"><b>Discard what you entered?</b><span class="sm">${UX_DRAFT.key(f) ? 'A draft of this report is kept in this browser.' : 'It has not been saved.'}</span><button type="button" class="btn sm" data-k="keep">Keep editing</button><button type="button" class="btn sm bad" data-k="go">Discard</button></div>`);
+  bar = f.querySelector('.uxdisc');
+  bar.querySelector('[data-k=keep]').onclick = () => bar.remove(); bar.querySelector('[data-k=go]').onclick = () => { bar.remove(); UX_SNAP.delete(f); go(); };
+  bar.querySelector('[data-k=keep]').focus();
+}
+const UX_DRAFT = {
+  key: f => { const t = (f.getAttribute('aria-label') || ''); if (!/Daily Progress Report/.test(t)) return ''; const b = f.querySelector('.bd b'); return 'pm-draft:' + (S.ent || '') + ':' + t + ':' + (b ? b.textContent.trim() : ''); },
+  mine: new Set(),   // drafts written while this page is open: the form being re-drawn is not offered its own draft
+  save(f) { const k = UX_DRAFT.key(f); if (!k || !uxDirty(f)) return; UX_DRAFT.mine.add(k); try { localStorage.setItem(k, JSON.stringify({ at: TODAY + ' ' + nowHM(), v: uxFormVals(f) })); } catch (x) { /* storage full or blocked */ } },
+  get(f) { const k = UX_DRAFT.key(f); if (!k) return null; try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (x) { return null; } },
+  drop(f) { const k = UX_DRAFT.key(f); if (k) try { localStorage.removeItem(k); } catch (x) { /* blocked */ } },
+  fill(f, v) { Object.entries(v || {}).forEach(([k, val]) => { const els = f.querySelectorAll(`[name="${CSS.escape(k)}"]`); els.forEach(el => { if (el.type === 'file') return; if (el.type === 'checkbox' || el.type === 'radio') el.checked = String(val).split('\u0001').includes(el.value); else el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }); }); }
+};
+modal = (orig => function (title, body, onSubmit, ok) {
+  const sub = typeof onSubmit === 'function' ? function (fd_, form) { const r = onSubmit.apply(this, arguments); if (r !== false) { const f = form || uxTopForm(); if (f) UX_DRAFT.drop(f); } return r; } : onSubmit;
+  const r = orig.call(this, title, body, sub, ok); const f = uxTopForm();
+  if (f) { UX_SNAP.set(f, uxFormVals(f));
+    /* forms that fill themselves in just after opening are not "changed": take the snapshot again until the person types */
+    let touched = false; f.addEventListener('input', ev => { if (ev.isTrusted) touched = true; }, true); f.addEventListener('change', ev => { if (ev.isTrusted) touched = true; }, true);
+    [0, 400].forEach(ms => setTimeout(() => { if (!touched && document.body.contains(f)) UX_SNAP.set(f, uxFormVals(f)); }, ms));
+    const d = UX_DRAFT.mine.has(UX_DRAFT.key(f)) ? null : UX_DRAFT.get(f);
+    if (d && d.v) { const bd = f.querySelector('.bd'); if (bd) bd.insertAdjacentHTML('afterbegin', `<div class="uxdraft rule"><b>A draft of this report was saved ${e(fdt(d.at))}.</b> <button type="button" class="btn sm" data-k="rs">Restore the draft</button> <button type="button" class="btn sm" data-k="rm">Delete the draft</button></div>`);
+      const bar = f.querySelector('.uxdraft'); if (bar) { bar.querySelector('[data-k=rs]').onclick = () => { UX_DRAFT.fill(f, d.v); bar.remove(); toast('Draft restored — check it and submit'); }; bar.querySelector('[data-k=rm]').onclick = () => { UX_DRAFT.drop(f); bar.remove(); }; } }
+    if (UX_DRAFT.key(f)) { const save = () => UX_DRAFT.save(f); f.addEventListener('input', save); f.addEventListener('change', save); const t = setInterval(() => { if (!document.body.contains(f)) { clearInterval(t); return; } save(); }, 5000); }
+  }
+  return r;
+})(modal);
+ACT15.close = () => uxDiscardOk(() => closeOv());
+ACT15.ovBack = () => uxDiscardOk(() => ovBack());
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && uxTopForm() && uxDirty()) { ev.stopImmediatePropagation(); ev.preventDefault(); uxDiscardOk(() => closeOv()); } }, true);
+
+/* ---- Sales & CRM sections have their own address (report: "Sales dashboard, Pre sales and Post sales all sit on #sales") ----
+   #sales/<section> (e.g. #sales/pipe, #sales/book, #sales/dash) opens that section and can be bookmarked or shared; the
+   address follows the section shown. Plain #sales keeps opening the person's first section. */
+parseRoute = (orig => function () { const m = /^#sales\/(\w+)$/.exec(location.hash || ''); orig(); if (m && typeof SALES_TABN !== 'undefined' && SALES_TABN[m[1]]) { S.salesTab = m[1]; route = 'sales'; } })(parseRoute);
+render = (orig => function () { const r = orig.apply(this, arguments);
+  try { if (route === 'sales' && S.ent === 'INH' && S.salesTab && typeof SALES_TABN !== 'undefined' && SALES_TABN[S.salesTab] && /^#sales(\/\w+)?$/.test(location.hash || '#sales') && location.hash !== '#sales/' + S.salesTab) history.replaceState(null, '', '#sales/' + S.salesTab); } catch (x) { /* address bar not writable (sandbox) */ }
+  return r; })(render);
+
+/* ---- each role's own short menu (report: "show each role its own 5–8 items and put everything else under More") ----
+   The side menu starts with "Your work" — the pages that role uses every day — open; every other group stays in the menu,
+   folded, without repeating those pages. "Show full menu" (bottom of the menu) brings back the full grouped menu for this
+   browser (screen-only S.navAllMode). Roles without a list keep the full menu. */
+const ROLE_MENU = {
+  'MD': ['dashboard', 'approvals', 'alerts', 'projects', 'sales', 'cost', 'billing', 'reports'],
+  'Project Planning Head': ['dashboard', 'approvals', 'projects', 'precon', 'wbs', 'schedule', 'tasks', 'reports'],
+  'PM – Commercial': ['dashboard', 'approvals', 'procurement', 'cost', 'billing', 'changes', 'reports'],
+  'PM – Civil': ['dashboard', 'approvals', 'projects', 'schedule', 'diary', 'mb', 'tasks', 'quality'],
+  'PMC': ['dashboard', 'approvals', 'projects', 'diary', 'quality', 'safety', 'reports'],
+  'Site Engineer': ['dashboard', 'diary', 'labour', 'procurement', 'tasks', 'attendance'],
+  'Quality Engineer': ['dashboard', 'quality', 'diary', 'tasks', 'approvals'],
+  'Safety Officer': ['dashboard', 'safety', 'diary', 'tasks', 'approvals'],
+  'Billing Engineer': ['dashboard', 'mb', 'billing', 'diary', 'approvals', 'reports'],
+  'Accounts': ['dashboard', 'billing', 'ledger', 'cost', 'sales', 'approvals', 'reports'],
+  'Sales Manager': ['sales', 'dashboard', 'approvals', 'tasks', 'reports'],
+  'Sales Executive': ['sales', 'tasks', 'attendance']
+};
+const uxRoleList = () => S.navAllMode === 'all' ? null : (ROLE_MENU[S.role] || null);
+const uxNavHome = () => uxRoleList() ? 'Your work' : 'Overview';
+function uxNav() {
+  const L = uxRoleList(); if (!L) return NAV;
+  const all = Object.fromEntries(NAV.flatMap(g => g[2].map(it => [it[0], it])));
+  const mine = L.filter(k => all[k] && canSee(k)); if (mine.length < 3) return NAV;
+  return [['Your work', 'var(--accent)', mine.map(k => all[k])]].concat(NAV.map(([g, c, it]) => [g, c, it.filter(x => !mine.includes(x[0]))]));
+}
+ACT15.uxNavAll = () => { S.navAllMode = S.navAllMode === 'all' ? '' : 'all'; S.navG = {}; save(); render(); };
+ACT15.uxNavOpenAll = () => { S.navG = S.navG || {}; const gs = [...document.querySelectorAll('#nav .ng')]; const on = gs.some(g => !g.classList.contains('open')); gs.forEach(g => { g.classList.toggle('open', on); const h = g.querySelector('h6'); if (h) { h.setAttribute('aria-expanded', on); S.navG[h.dataset.g] = on; } }); save(); const b = document.querySelector('[data-act="uxNavOpenAll"]'); if (b) b.textContent = on ? 'Fold all groups' : 'Open all groups'; };
+function uxNavPost() {
+  const nav = document.getElementById('nav'); if (!nav || nav.querySelector('.uxnavft')) return;
+  const last = [...nav.querySelectorAll('.ng')].pop(); if (!last) return;
+  const allOpen = [...nav.querySelectorAll('.ng')].every(g => g.classList.contains('open'));
+  last.insertAdjacentHTML('afterend', `<div class="uxnavft"><button type="button" class="btn sm" data-act="uxNavOpenAll">${allOpen ? 'Fold all groups' : 'Open all groups'}</button>${ROLE_MENU[S.role] ? `<button type="button" class="btn sm" data-act="uxNavAll">${S.navAllMode === 'all' ? 'Short menu for my role' : 'Show full menu'}</button>` : ''}</div>`);
+}
+render = (orig => function () { const r = orig.apply(this, arguments); try { uxNavPost(); } catch (x) { /* never stop the page */ } return r; })(render);
+
+/* ---- Daily site diary: days without a DPR are listed in red (report: "the list does not show the 29 days without a DPR") ----
+   For every project on site (stages 6–8) in the project filter, each day of the last 30 (from the project start) without a
+   DPR is listed, newest first, with "+ Enter DPR" while the day can still be entered (the DPR form allows the last 7 days). */
+(() => { const vd = V.diary; V.diary = (...a) => { const h = vd(...a); if (typeof h !== 'string') return h;
+  const ps = projs().filter(p => p.stage >= 6 && p.stage <= 8 && (S.pf === 'ALL' || S.pf === p.id));
+  const miss = []; ps.forEach(p => { const got = new Set(S.dprs.filter(d => d.pid === p.id).map(d => d.date)); for (let k = 1; k <= 30; k++) { const d = addDays(TODAY, -k); if (p.start && d < p.start) break; if (!got.has(d)) miss.push({ p, d, k }); } });
+  if (!miss.length) return h;
+  miss.sort((x, y) => y.d.localeCompare(x.d) || x.p.short.localeCompare(y.p.short));
+  const rows = miss.slice(0, 60).map(m => `<tr class="uxmiss"><td><b>${fds(m.d)}</b><div class="sm">${WDAY[dow(m.d)]}</div></td><td>${e(m.p.short)}</td><td><b>No DPR</b></td><td>${m.k <= 6 && canSee('diary') ? `<button type="button" class="btn sm" data-act="uxDprDay" data-pid="${m.p.id}" data-date="${m.d}">+ Enter DPR</button>` : '<span class="sm muted">older than 7 days — record the reason in the hindrance register</span>'}</td></tr>`).join('');
+  const box = card(`Days without a DPR — last 30 days ${pill(String(miss.length), 'bad')}`, `<div class="tbl"><table><thead><tr><th>Date</th><th>Project</th><th>DPR</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${miss.length > 60 ? `<p class="sm muted">Showing the latest 60 of ${miss.length}.</p>` : ''}`, '', true);
+  const i = h.indexOf('<div class="card'); return i >= 0 ? h.slice(0, i) + box + h.slice(i) : h + box; }; })();
+ACT15.uxDprDay = d => dprForm(d.pid, { ddate: d.date });
+
+/* ---- Billing for Vardan: customer dues live in Sales & CRM (report: "₹5.59 Cr in customer dues but the ageing table here is empty") ---- */
+(() => { const vb = V.billing; V.billing = (...a) => { const h = vb(...a); if (typeof h !== 'string' || S.ent !== 'INH') return h;
+  let dues = 0; try { dues = dashRec().tot; } catch (x) { /* sales data not loaded */ }
+  const box = `<div class="rule" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:14px"><span><b>Customer dues ${dues ? inr(dues) : ''} are kept in Sales & CRM → Post sales</b> — demands, receipts and ageing per booking. This page holds contractor bills and client RA bills, which Vardan's own projects mostly do not have.</span>${canSee('sales') ? '<a class="btn sm" href="#sales/coll">Open Post sales → Collections</a>' : ''}</div>`;
+  return uxAfterHead(h, box); }; })();
+/* puts html right after the page heading (before the first tiles, tabs, grid or card) */
+function uxAfterHead(h, html) { const m = /<div class="(?:kpis|tabs|grid|card|rule|billbar)[^"]*"/.exec(h); return m ? h.slice(0, m.index) + html + h.slice(m.index) : h + html; }

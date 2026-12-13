@@ -28,7 +28,7 @@ function projPage(p, P_) {
 }
 const ACT15 = {
   pTab: d => { S.pTab = S.pTab || {}; S.pTab[d.pid] = d.v; rerender(); const w = document.getElementById('work'); if (w) w.scrollTop = 0; },
-  navg: d => { S.navG = S.navG || {}; S.navG[d.g] = !document.querySelector(`.ng h6[data-g="${d.g}"]`).parentElement.classList.contains('open'); const app = document.getElementById('app'); const keep = app.classList.contains('navopen'); rerender(); if (keep) app.classList.add('navopen'); }, // opening a menu group keeps the slide-out menu open
+  navg: d => { S.navG = S.navG || {}; const ng = document.querySelector(`.ng h6[data-g="${d.g}"]`).parentElement; const on = !ng.classList.contains('open'); S.navG[d.g] = on; /* usability review: open or close the group in place — no redraw, nothing moves under the cursor */ ng.classList.toggle('open', on); const h6 = ng.querySelector('h6'); if (h6) h6.setAttribute('aria-expanded', on); save(); }, // opening a menu group keeps the slide-out menu open
   pfTo: d => { S.pf = d.pid; },
 };
 

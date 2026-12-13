@@ -54,7 +54,10 @@ dprForm = function (pid, keep) {
   const mats = els.map(x => elMats(pid, x));
   const eq = (S.equip || []).filter(x => x.pid === pid); const eqDown = eq.filter(x => !/working|idle|available/i.test(x.status || 'Working'));
   const actV = x => ex ? (exA[x.c] || '') : '';
-  const tomV = x => ex && ex.tom ? (ex.tom[x.c] || '') : '';
+  /* plan for tomorrow (usability review: it started at 0): a saved DPR keeps what was typed; a new one is filled from the
+     schedule — the element's balance spread over the days left to its finish date, for elements whose window includes tomorrow */
+  const tomSched = x => { const t1 = addDays(ddate, 1), st = x.rs || x.ts || p.start, fin = x.rf || x.tf || p.end; if (isDone(x) || !fin || t1 < st || t1 > fin) return ''; const v = bal(x) / Math.max(1, diff(t1, fin) + 1); return v > 0 ? String(+v.toFixed(x.u === 'MT' ? 2 : 1)) : ''; };
+  const tomV = x => ex && ex.tom ? (ex.tom[x.c] || '') : ex ? '' : tomSched(x);
   const exOver = {}; ((ex && ex.over) || []).forEach(o => { exOver[o.c] = o.why; });
   /* work rows */
   let rowsW = ''; let gPrev = null; const gOpen = {}, gPlan = {}, gVal = {}; els.forEach(x => { const gc = grp(x.c).c; gOpen[gc] = (gOpen[gc] || 0) + (isDone(x) ? 0 : 1); if (!isDone(x) && prev[x.c] > 0) gPlan[gc] = (gPlan[gc] || 0) + 1; if (+actV(x) > 0 || +tomV(x) > 0 || exOver[x.c]) gVal[gc] = 1; });

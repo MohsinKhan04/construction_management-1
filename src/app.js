@@ -24,7 +24,7 @@ const docLink = c => `<a href="#" class="code" data-act="doc" data-code="${c}" s
 const kpi = (l, v, s = '', tone = '') => `<div class="kpi ${tone}"><span class="l">${e(l)}</span><span class="v">${v}</span>${s ? `<span class="s">${s}</span>` : ''}</div>`;
 const card = (title, body, right = '', flush = false) => `<section class="card"><header><h3>${title}</h3><div class="row">${right}</div></header><div class="bd ${flush ? 'flush' : ''}">${body}</div></section>`;
 function table(cols, rows, opt = {}) {
-  if (!rows.length) return `<div class="empty">${opt.empty || 'No records for this filter.'}</div>`;
+  if (!rows.length) return `<div class="empty">${opt.empty || (S.pf && S.pf !== 'ALL' && P(S.pf) ? `Nothing recorded for ${e(P(S.pf).short)} yet. Choose “All projects” at the top to see every project.` : 'Nothing recorded yet.')}</div>`;
   return `<div class="tbl"><table><thead><tr>${cols.map(c => `<th class="${c.num ? 'num' : ''}">${c.t}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr ${opt.click ? `class="click" ${opt.click(r)}` : ''}>${cols.map(c => `<td class="${c.num ? 'num' : ''}">${c.f ? c.f(r) : e(r[c.k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 const bar = (v, mark) => `<div class="bar"><i style="width:${Math.min(100, Math.max(0, v))}%"></i>${mark != null ? `<b style="left:${Math.min(100, mark)}%"></b>` : ''}</div>`;
@@ -335,8 +335,9 @@ V.reports = () => {
   const psel = `<select data-bind="pf" aria-label="Project">${ex.map(p => `<option value="${p.id}" ${S.pf === p.id ? 'selected' : ''}>${e(p.code + ' · ' + p.short)}</option>`).join('')}</select>`;
   const p = P(S.pf);
   if (tab === 'daily') {
-    const ds = S.dprs.filter(d => d.pid === p.id); const date = ds.find(d => d.date === S.repDate) ? S.repDate : (ds[ds.length - 1] || {}).date;
-    ctl = psel + `<select data-bind="repDate" aria-label="Date">${ds.slice().reverse().map(d => `<option value="${d.date}" ${d.date === date ? 'selected' : ''}>${fd(d.date)}</option>`).join('')}</select>`;
+    const ds = S.dprs.filter(d => d.pid === p.id).sort((x, y) => x.date.localeCompare(y.date)); const date = ds.find(d => d.date === S.repDate) ? S.repDate : ((S.repDate ? ds.filter(d => d.date <= S.repDate).pop() : null) || ds[ds.length - 1] || {}).date;
+    /* a calendar instead of a list of dates (usability review); a day without a DPR shows the nearest earlier one, and says so */
+    ctl = psel + `<input type="date" data-bind="repDate" aria-label="Date" value="${date || ''}"${ds.length ? ` min="${ds[0].date}" max="${ds[ds.length - 1].date}"` : ''}>${S.repDate && date && S.repDate !== date ? `<span class="sm" style="color:var(--warn)">No DPR on ${fd(S.repDate)} — showing ${fd(date)}</span>` : ''}`;
     const d = ds.find(x => x.date === date); body = d ? dprBar(d) + dprSheet(d) : '<div class="empty">No DPR for this project.</div>';
   } else if (tab === 'receipt') {
     const date = S.recDate || addDays(TODAY, -2); const days = []; let c = TODAY; for (let i = 0; i < 8; i++) { c = addDays(c, -1); if (dow(c) !== 0) days.push(c); }
