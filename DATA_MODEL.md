@@ -186,3 +186,11 @@ File bytes are kept in the browser's IndexedDB (database `pm-files`, store `blob
 | `push_subs` | *13 Dec 2026* (`server/push.js`). One row per phone or browser that switched on phone notifications: endpoint (only Google / Apple / Mozilla / Microsoft push services are accepted), user_id, its two public keys (p256dh, auth), ua, created_at, last_ok, fails. A phone the push service says is gone is removed; a deactivated user's rows are removed |
 | `push_sent` | Which first-call reminder went to whom (`sla:<lead id>:<user id>`), so each is sent once; kept 30 days |
 | `push_keys` | The server's VAPID key pair for phone notifications, made once when `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` are not set on Railway. Never sent to a browser, logged or put in a backup |
+
+## Per-browser keys (not shared, not in the export)
+
+| Key | What it holds |
+|---|---|
+| `pm-tour:<user id>` | `1` once that person has seen the first-day tour on this device |
+| `pm-routekeys` | per page, which screen-only tab keys belong in its link (`#billing?billTab=…`) |
+| `pm-recent:<account>:<user id>` | the last 8 pages opened (title, tab, link) for "Recently opened" in the top search |
