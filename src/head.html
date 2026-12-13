@@ -1394,4 +1394,16 @@ tr.uxmiss td{color:var(--bad)}tr.uxmiss td .btn{color:inherit}tr.uxmiss td .mute
 .uxfsum{background:var(--bad-soft);color:var(--bad);border-radius:6px;padding:8px 10px;font-size:13px;margin-bottom:10px}
 .uxrq{color:var(--bad);font-weight:600}
 .gsr .gsh{padding:8px 12px 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+/* ===== Sales & CRM pre-sales requests (13 Dec 2026, crm11.js): lead stage tabs, unit of interest picker ===== */
+.c11tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin:0 0 12px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.c11tab{flex:0 0 auto;background:none;border:0;border-bottom:2px solid transparent;padding:9px 12px;font:inherit;font-size:14px;color:var(--muted);cursor:pointer;white-space:nowrap;margin-bottom:-1px;border-radius:0}
+.c11tab:hover{color:var(--ink)}
+.c11tab.on{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+.c11tab .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:10px;background:var(--sunk);font-size:12px;font-weight:500;color:var(--muted)}
+.c11tab.on .cnt{background:var(--accent);color:#fff}
+.c11tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.uoil{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 10px;max-height:240px;overflow:auto;margin-top:6px;padding:6px;border:1px solid var(--line);border-radius:8px}
+.uoiu{display:flex;align-items:center;gap:6px;font-weight:400;cursor:pointer;padding:3px 0}
+.uoiu[hidden]{display:none}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){.c11tab{padding:10px 12px;font-size:15px}.uoil{grid-template-columns:1fr 1fr}}
 </style>
