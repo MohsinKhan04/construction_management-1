@@ -193,7 +193,7 @@ function leadWire(self) { const m = document.getElementById('mform'); if (!m || 
 ['leadNew', 'leadEdit'].forEach(k => { const o = ACT15[k]; ACT15[k] = d => { o(d); leadWire(k === 'leadEdit' ? LEADOF(d.id) : null); }; });
 /* duplicate enquiries: the lead's owner and the Sales Manager see them */
 ALERT_HOOKS.push(add => { if (!S.leads || typeof crmPids !== 'function') return; crmPids().forEach(p => { if (!entOk(p) || p.ent !== 'INH') return; const R = S.leads.filter(l => l.pid === p.id && lOpen(l) && (l.reenq || []).some(r => r.date >= addDays(TODAY, -(+CSET().dupDays || 2))));
-  if (R.length) add('medium', p.id, `${R.length} duplicate enquir${R.length > 1 ? 'ies' : 'y'} — existing lead${R.length > 1 ? 's' : ''} came in again: ${R.slice(0, 3).map(l => l.name + ' (' + (l.owner || '—') + ')').join(', ')}${R.length > 3 ? '…' : ''}`, 'A repeat enquiry is added to the existing lead; its owner calls back the same day', 'Sales Manager', 'D-01'); }); });
+  if (R.length) add('medium', p.id, `${R.length} duplicate enquir${R.length > 1 ? 'ies' : 'y'} — existing lead${R.length > 1 ? 's' : ''} came in again${(RN => RN.length ? ': ' + RN.slice(0, 3).map(l => l.name + ' (' + (l.owner || '—') + ')').join(', ') + (RN.length > 3 ? '…' : '') : '')(R.filter(leadSeen))}`, 'A repeat enquiry is added to the existing lead; its owner calls back the same day', 'Sales Manager', 'D-01'); }); });
 
 /* ---------- waiting for approval, hold timers, rescheduled leads ---------- */
 const apAge = id => { const a = S.approvals.find(x => x.id === id); if (!a || a.status !== 'Pending') return null; const t = Date.parse(String(a.at || a.on + ' 00:00').replace(' ', 'T') + ':00Z'), n = Date.parse(tsNow().replace(' ', 'T') + ':00Z'); return isFinite(t) && isFinite(n) ? Math.max(0, Math.round((n - t) / 36e5)) : null; };
@@ -216,7 +216,7 @@ function lTgtHtml(pid) { if (typeof tgRows !== 'function') return ''; const T = 
 
 /* ---------- a unit's prospective customers (owner, 11 Dec 2026): every open lead interested in this unit, best first ---------- */
 function unitPros(pid, u) {
-  const L = S.leads.filter(l => l.pid === pid && lOpen(l)); const cs = new Set(CL('crmActs').filter(a => a.pid === pid && a.type === 'Cost sheet' && String(a.rem || '').startsWith(u.no + ' ')).map(a => a.lead));
+  const L = S.leads.filter(l => l.pid === pid && lOpen(l) && leadSeen(l)); const cs = new Set(CL('crmActs').filter(a => a.pid === pid && a.type === 'Cost sheet' && String(a.rem || '').startsWith(u.no + ' ')).map(a => a.lead));
   const vis = new Set(CL('crmVisits').filter(v => v.pid === pid && [v.units, v.act && v.act.units].some(x => x && new RegExp('(^|[^\\w-])' + u.no.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&') + '($|[^\\w-])', 'i').test(x))).map(v => v.lead));
   return L.map(l => { const why = []; let sc = 0; if (u.holdLead === l.id) { sc += 100; why.push('holding it'); } if (cs.has(l.id)) { sc += 40; why.push('cost sheet given'); } if (vis.has(l.id)) { sc += 30; why.push('saw it on a visit'); } if (l.need && needMatch(l.need, u.type)) { sc += 10; why.push('wants ' + u.type); } if (l.interest === 'Hot') sc += 3; if (lStage(l) === 'Negotiation') sc += 5; return { l, sc, why }; }).filter(x => x.sc >= 10).sort((a, b) => b.sc - a.sc || String(b.l.date).localeCompare(String(a.l.date)));
 }

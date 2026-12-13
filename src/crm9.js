@@ -83,11 +83,11 @@ V.sales = (prev => () => {
 
 /* ---------- C. the process strip: the tab bar of Pre sales and Post sales, with what needs attention ---------- */
 function w9Strip(pid, sk, tab) {
-  const L = S.leads.filter(l => l.pid === pid), U = (S.units && S.units[pid]) || [], B = S.bookings.filter(b => b.pid === pid && !b.cancel); let st;
+  const L = S.leads.filter(l => l.pid === pid && leadSeen(l)), own = leadSeenIds(), U = (S.units && S.units[pid]) || [], B = S.bookings.filter(b => b.pid === pid && !b.cancel); let st;
   if (sk === 'pre') {
     const open = L.filter(lOpen).length, late = L.filter(slaLate).length, neg = L.filter(l => lStage(l) === 'Negotiation').length;
     const fu = fuAll(pid).filter(f => f.st === 'Open'), fod = fu.filter(f => f.date < TODAY).length, ftd = fu.filter(f => f.date === TODAY).length;
-    const vis = CL('crmVisits').filter(v => v.pid === pid && v.st === 'Planned'), vtd = vis.filter(v => v.date === TODAY).length, vmi = vis.filter(v => v.date < TODAY).length, vtm = vis.filter(v => v.date === addDays(TODAY, 1)).length;
+    const vis = CL('crmVisits').filter(v => v.pid === pid && v.st === 'Planned' && (!own || own.has(v.lead))), vtd = vis.filter(v => v.date === TODAY).length, vmi = vis.filter(v => v.date < TODAY).length, vtm = vis.filter(v => v.date === addDays(TODAY, 1)).length;
     const av = U.filter(u => u.status === 'Available').length, hd = U.filter(u => u.status === 'Hold').length, sold = U.filter(uSold).length;
     st = [['pipe', 'Leads', open, late ? [late + ' first call overdue', 'bad'] : [neg + ' in negotiation', '']],
       ['fu', 'Follow-ups', fod + ftd, fod ? [fod + ' overdue' + (ftd ? ' · ' + ftd + ' today' : ''), 'bad'] : [ftd ? ftd + ' due today' : 'none due today', ftd ? 'warn' : '']],
@@ -188,7 +188,7 @@ leadsTab = (o => pid => {
   const sel = `<select data-bind="crmLView" aria-label="Narrow down by stage or check"><option value="${e(chipOn)}"${NARROW.includes(cur) ? '' : ' selected'}>Any stage</option>${NARROW.map(x => `<option value="${e(x)}"${x === cur ? ' selected' : ''}>${e(lsl(x))} · ${cnt(x)}</option>`).join('')}</select>`;
   h = h.replace(/<select data-bind="crmLView"[^>]*>[\s\S]*?<\/select>/, sel);
   h = h.replace(/<button class="btn sm (pri)?" data-act="crmBoard" data-v="(list|board)">/g, (m, p1, v) => `<button type="button" class="btn sm${p1 ? ' sel' : ''}" aria-pressed="${!!p1}" data-act="crmBoard" data-v="${v}">`);
-  const late = cur === 'First call due' ? 0 : S.leads.filter(l => l.pid === pid && slaLate(l)).length;
+  const late = cur === 'First call due' ? 0 : S.leads.filter(l => l.pid === pid && leadSeen(l) && slaLate(l)).length;
   return (late ? `<div class="w9alert"><span><b>${late} lead${late === 1 ? ' is' : 's are'} waiting for the first call</b> — it is due within ${e(String(CSET().slaHrs))} hours of the enquiry.</span><button type="button" class="btn sm" data-act="crmLV" data-v="First call due">Show ${late === 1 ? 'it' : 'them'}</button></div>` : '') + h;
 })(leadsTab);
 
@@ -417,7 +417,7 @@ gsearch = (o => q => {
   let out = o(q); if (S.ent !== 'INH' || !S.leads || !canSee('sales')) return out; const qq = q.trim().toLowerCase(); if (qq.length < 2) return out;
   out = out.map(x => x.href === '#sales' && /^Booking /.test(x.sub) ? Object.assign({}, x, { href: '#w9:bk:' + encodeURIComponent(x.sub.slice(8)) }) : x);
   const add = (t, sub, href) => { if (out.length < 14 && !out.some(y => y.href === href)) out.push({ t, sub, href }); }; const qd = qq.replace(/\D/g, ''), me = meName(), pids = new Set(crmPids().map(p => p.id));
-  S.leads.filter(l => pids.has(l.pid) && ((l.name + ' ' + l.id).toLowerCase().includes(qq) || (qd.length >= 4 && String(l.phone || '').replace(/\D/g, '').includes(qd)))).sort((a, b) => (b.owner === me) - (a.owner === me)).slice(0, 5)
+  S.leads.filter(l => pids.has(l.pid) && leadSeen(l) && ((l.name + ' ' + l.id).toLowerCase().includes(qq) || (qd.length >= 4 && String(l.phone || '').replace(/\D/g, '').includes(qd)))).sort((a, b) => (b.owner === me) - (a.owner === me)).slice(0, 5)
     .forEach(l => add(l.name, `Lead ${l.id} · ${lsl(lStage(l))}${P(l.pid) ? ' · ' + P(l.pid).short : ''}`, '#w9:ld:' + encodeURIComponent(l.id)));
   S.bookings.filter(b => pids.has(b.pid) && (String(b.id).toLowerCase().includes(qq) || (qd.length >= 4 && String(b.phone || '').replace(/\D/g, '').includes(qd)))).slice(0, 3).forEach(b => add(b.cust + ' · ' + b.unit, 'Booking ' + b.id, '#w9:bk:' + encodeURIComponent(b.id)));
   [['work', 'My work'], ['pipe', 'Leads'], ['fu', 'Follow-ups'], ['vis', 'Site visits'], ['inv', 'Units'], ['book', 'Bookings'], ['dem', 'Demand letters'], ['coll', 'Collections'], ['brk', 'Brokers'], ['mkt', 'Marketing'], ['rep', 'Sales reports'], ['prj', 'Projects & units'], ['setup', 'Setup']]
@@ -496,4 +496,17 @@ Object.assign(ACT15, {
       const ch = Object.keys(nv).filter(k => String(nv[k] ?? '') !== String(p[k] ?? '')); if (!ch.length) { toast('Nothing changed'); return; }
       if (ch.includes('end') && (!p.fend || p.fend === p.end)) nv.fend = nv.end;
       log(`Project ${p.code} edited in Sales & CRM: ` + ch.map(k => `${lbl[k]} “${p[k] ?? ''}” → “${nv[k]}”`).join('; '), p.id, 'Sales'); Object.assign(p, nv); toast(p.code + ' updated'); }, 'Save changes'); },
+});
+
+/* ---------- R. a Sales Executive works only on their own leads (owner, 13 Dec 2026; the rule is leadSeen in crm.js) ----------
+   Lists, counts, search, follow-ups, visits and pickers already leave other people's leads out; this guard also stops a
+   lead of someone else being opened or changed from a link (a booking, an old message, a re-enquiry on a lead of another
+   person, a lead just assigned to someone else). The Sales Manager and the Director keep every lead. */
+['leadView', 'leadEdit', 'leadLog', 'leadLost', 'leadReact', 'leadHold', 'leadCost', 'leadWon', 'visNew', 'csDisc'].forEach(a => {
+  const o = ACT15[a]; if (typeof o !== 'function') return;
+  ACT15[a] = d => { const l = d && d.id ? LEADOF(d.id) : null; if (!l || leadSeen(l)) return o(d);
+    const who = l.owner || 'another person', re = (l.reenq || []).slice(-1)[0];
+    toast(re && re.by === meName() && re.at === tsNow() ? `Already a lead — ${l.name} (${l.id}), assigned to ${who}. Added to that lead as a re-enquiry and ${who} is alerted.`
+      : l.by === meName() && l.at === tsNow() ? `Lead ${l.id} (${l.name}) added and assigned to ${who} — it is in their list now, not yours.`
+      : `${l.name} (${l.id}) is assigned to ${who} — the lead is in their list, not yours. Only ${who} and the Sales Manager can open it.`); };
 });
