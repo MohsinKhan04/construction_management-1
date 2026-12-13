@@ -528,7 +528,7 @@ html.standalone .demo{display:none}
 .chip{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:14px;padding:4px 10px;font:12.5px var(--f-body);cursor:pointer;white-space:nowrap}.chip:hover{border-color:var(--accent);color:var(--accent)}
 .askrow{display:flex;gap:8px;align-items:flex-end}.askrow textarea{flex:1;resize:none;min-height:38px;max-height:120px;font:14px var(--f-body);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .askrow textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
-@media (min-width:1360px){body.askon .main{margin-right:420px}}
+@media (min-width:1800px){body.askon .main{margin-right:420px}}
 @media (max-width:820px),(max-height:500px) and (pointer:coarse){
   .soplayout{grid-template-columns:1fr}.soptoc{position:static;flex-direction:row;overflow-x:auto;padding:6px;scrollbar-width:none}.soptoc a{white-space:nowrap;flex:none;padding:5px 9px;background:var(--sunk)}
   .ss-g{grid-template-columns:1fr}.sopsec{padding:12px}
@@ -1326,6 +1326,10 @@ details.w9more[open]>summary{background:var(--sunk)}
 .uxwho{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
 .navuser + .uxwho{display:none}
 .lhead h1{color:var(--ink)}.lhead p,.lfoot label{color:var(--muted)}
+.uxdisc{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 16px 10px}.uxdisc .btn:first-of-type{margin-left:auto}
+.uxdraft{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:12px}
+.uxnavft{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 14px}
+tr.uxmiss td{color:var(--bad)}tr.uxmiss td .btn{color:inherit}tr.uxmiss td .muted{color:var(--muted)}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -1994,7 +1998,7 @@ const docLink = c => `<a href="#" class="code" data-act="doc" data-code="${c}" s
 const kpi = (l, v, s = '', tone = '') => `<div class="kpi ${tone}"><span class="l">${e(l)}</span><span class="v">${v}</span>${s ? `<span class="s">${s}</span>` : ''}</div>`;
 const card = (title, body, right = '', flush = false) => `<section class="card"><header><h3>${title}</h3><div class="row">${right}</div></header><div class="bd ${flush ? 'flush' : ''}">${body}</div></section>`;
 function table(cols, rows, opt = {}) {
-  if (!rows.length) return `<div class="empty">${opt.empty || 'No records for this filter.'}</div>`;
+  if (!rows.length) return `<div class="empty">${opt.empty || (S.pf && S.pf !== 'ALL' && P(S.pf) ? `Nothing recorded for ${e(P(S.pf).short)} yet. Choose “All projects” at the top to see every project.` : 'Nothing recorded yet.')}</div>`;
   return `<div class="tbl"><table><thead><tr>${cols.map(c => `<th class="${c.num ? 'num' : ''}">${c.t}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr ${opt.click ? `class="click" ${opt.click(r)}` : ''}>${cols.map(c => `<td class="${c.num ? 'num' : ''}">${c.f ? c.f(r) : e(r[c.k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 const bar = (v, mark) => `<div class="bar"><i style="width:${Math.min(100, Math.max(0, v))}%"></i>${mark != null ? `<b style="left:${Math.min(100, mark)}%"></b>` : ''}</div>`;
@@ -2305,8 +2309,9 @@ V.reports = () => {
   const psel = `<select data-bind="pf" aria-label="Project">${ex.map(p => `<option value="${p.id}" ${S.pf === p.id ? 'selected' : ''}>${e(p.code + ' · ' + p.short)}</option>`).join('')}</select>`;
   const p = P(S.pf);
   if (tab === 'daily') {
-    const ds = S.dprs.filter(d => d.pid === p.id); const date = ds.find(d => d.date === S.repDate) ? S.repDate : (ds[ds.length - 1] || {}).date;
-    ctl = psel + `<select data-bind="repDate" aria-label="Date">${ds.slice().reverse().map(d => `<option value="${d.date}" ${d.date === date ? 'selected' : ''}>${fd(d.date)}</option>`).join('')}</select>`;
+    const ds = S.dprs.filter(d => d.pid === p.id).sort((x, y) => x.date.localeCompare(y.date)); const date = ds.find(d => d.date === S.repDate) ? S.repDate : ((S.repDate ? ds.filter(d => d.date <= S.repDate).pop() : null) || ds[ds.length - 1] || {}).date;
+    /* a calendar instead of a list of dates (usability review); a day without a DPR shows the nearest earlier one, and says so */
+    ctl = psel + `<input type="date" data-bind="repDate" aria-label="Date" value="${date || ''}"${ds.length ? ` min="${ds[0].date}" max="${ds[ds.length - 1].date}"` : ''}>${S.repDate && date && S.repDate !== date ? `<span class="sm" style="color:var(--warn)">No DPR on ${fd(S.repDate)} — showing ${fd(date)}</span>` : ''}`;
     const d = ds.find(x => x.date === date); body = d ? dprBar(d) + dprSheet(d) : '<div class="empty">No DPR for this project.</div>';
   } else if (tab === 'receipt') {
     const date = S.recDate || addDays(TODAY, -2); const days = []; let c = TODAY; for (let i = 0; i < 8; i++) { c = addDays(c, -1); if (dow(c) !== 0) days.push(c); }
@@ -2435,6 +2440,8 @@ function preconINH() {
 const wbsElOf = (pid, c) => S.wbs[pid] && c ? S.wbs[pid].els.find(x => x.c === c) : null;
 /* usability review 13 Dec 2026: a part of a small quantity (a lump sum billed 10% = 0.10 LS) is shown with its decimals, not as 0 */
 /* quantities: whole numbers stay whole; a fraction is shown (2 places below 10, 1 place above) so a balance always equals the figures beside it (usability review: 1,536.5 was shown as 1,537) */
+// variance % worked out from the quantities as they are shown, so the figures on a row agree
+const vPct = (q, t, u) => { const r = x => +(+x || 0).toFixed(u === 'MT' ? 3 : 2); t = r(t); return t ? (r(q) - t) / t * 100 : 0; };
 const fq = (v, u) => v == null ? '—' : (u === 'MT' ? (+v).toFixed(2) : Math.abs(v - Math.round(v)) <= 0.004 ? Math.round(v).toLocaleString('en-IN') : Math.abs(v) < 10 ? String(+(+v).toFixed(2)) : (+v).toLocaleString('en-IN', { maximumFractionDigits: 1 }));
 const mmItem = (pid, item) => (S.mm[pid] || []).find(m => m.item === item);
 const grnQty = (pid, item) => S.grns.filter(g => g.pid === pid && g.item === item).reduce((s, g) => s + g.qr, 0);
@@ -2563,7 +2570,7 @@ function raciTeamCard(p) {
 /* ---------- DPR material issue ---------- */
 function dprIssueSec(d) {
   if (!d.iss || !d.iss.length) return sec('Material issued (D-23)', '<span class="sm">Nil</span>');
-  return sec('Material issued against today\'s work (D-23) vs theoretical consumption', table([{ t: 'WBS', f: i => code(i.wbs || '—') }, { t: 'Activity', f: i => e((d.acts.find(a => a.a === i.a) || {}).n || i.a) }, { t: 'Material', k: 'item' }, { t: 'Theoretical', num: 1, f: i => fq(i.theo, i.u) + ' ' + i.u }, { t: 'Issued', num: 1, f: i => `<b>${fq(i.qty, i.u)}</b> ${i.u}` }, { t: 'Variance', num: 1, f: i => { const m = mmItem(d.pid, i.item); const v = i.theo ? (i.qty - i.theo) / i.theo * 100 : 0; return `<span style="color:${m && v > m.allow ? 'var(--bad)' : 'inherit'}">${v >= 0 ? '+' : ''}${v.toFixed(1)}%</span>`; } }], d.iss));
+  return sec('Material issued against today\'s work (D-23) vs theoretical consumption', table([{ t: 'WBS', f: i => code(i.wbs || '—') }, { t: 'Activity', f: i => e((d.acts.find(a => a.a === i.a) || {}).n || i.a) }, { t: 'Material', k: 'item' }, { t: 'Theoretical', num: 1, f: i => fq(i.theo, i.u) + ' ' + i.u }, { t: 'Issued', num: 1, f: i => `<b>${fq(i.qty, i.u)}</b> ${i.u}` }, { t: 'Variance', num: 1, f: i => { const m = mmItem(d.pid, i.item); const v = vPct(i.qty, i.theo, i.u); return `<span style="color:${m && v > m.allow ? 'var(--bad)' : 'inherit'}">${v >= 0 ? '+' : ''}${v.toFixed(1)}%</span>`; } }], d.iss));
 }
 function weeklyWbsSec(p, we) {
   const w = S.wbs[p.id]; const ws = addDays(we, -5); let out = '';
@@ -2597,7 +2604,7 @@ V.procurement = () => {
   if (tab === 'grn') body = card('Material Inward Register – GRN at site ' + code('D-22'), table([{ t: 'GRN', f: r => `${code(r.id)}<div class="sm muted">${fds(r.date)} · ${e(r.ch)} · ${e(r.veh)}</div>` }, { t: 'PO', f: r => code(r.po) }, { t: 'Supplier / item', f: r => `<b>${e(r.item)}</b><div class="sm muted">${e(r.sup)}</div>` }, { t: 'Challan qty', num: 1, f: r => fq(r.qc, r.unit) }, { t: 'Received', num: 1, f: r => `<b>${fq(r.qr, r.unit)}</b> ${r.unit}` }, { t: 'Received by / verified', f: r => `<span class="sm">${e(r.by)} / ${e(r.ver)}</span>` }, { t: 'Status', f: r => pill(r.acc, r.sd ? 'warn' : 'good') + (r.sd ? `<div class="sm" style="color:var(--warn)">${e(r.sd)}</div>` : '') }], grns.slice(0, 60)), `<button class="btn sm pri" data-act="newGrn">+ Record GRN</button>`, true);
   if (tab === 'issue') body = `<div class="grid g21">${card('Material Issue Register ' + code('D-23') + ' – one slip per DPR activity', table([{ t: 'Slip', f: i => `${code(i.slip)}<div class="sm muted">${fds(i.date)}</div>` }, { t: 'Material', f: i => `<b>${e(i.item)}</b>` }, { t: 'Qty', num: 1, f: i => fq(i.qty, i.u) + ' ' + i.u }, { t: 'For WBS / activity', f: i => `${code(i.wbs || '—')} <span class="sm">${e(i.a)}</span>` }, { t: 'Issued to', f: i => `<span class="sm">${e(i.to)}</span>` }, { t: 'DPR', f: i => `<a href="#" data-act="viewDpr" data-id="${i.dpr}" class="code" style="color:var(--accent)">${fds(i.date)}</a>` }], iss.slice(0, 50)), `<span class="sm muted">${iss.length} slips</span>`, true)}
     ${card('Stock register', table([{ t: 'Material', f: m => `<b>${e(m.item)}</b>` }, { t: 'Book', num: 1, f: m => fq(bookStock(pid, m.item), m.unit) + ' ' + m.unit }, { t: 'Physical ' + fds(S.physDate), num: 1, f: m => { const r = S.physRatio[pid + '|' + m.item]; return r ? fq(bookStock(pid, m.item) * r, m.unit) : '<span class="muted">—</span>'; } }, { t: 'Diff', num: 1, f: m => { const r = S.physRatio[pid + '|' + m.item]; return r ? `<b style="color:${(1 - r) * 100 > S.doa.stockTol ? 'var(--bad)' : 'inherit'}">${((r - 1) * 100).toFixed(1)}%</b>` : ''; } }], mm.filter(m => !isDirectMat(m.item, m.unit))), '', true)}</div>`;
-  if (tab === 'recon') { const rows = S.dprs.filter(d => d.pid === pid).slice(-12).reverse().flatMap(d => d.iss.map(i => ({ ...i, date: d.date, work: (d.acts.find(a => a.a === i.a) || {}) }))); body = card('DPR work done vs material issued – daily', table([{ t: 'Date', f: r => fds(r.date) }, { t: 'WBS', f: r => code(r.wbs) }, { t: 'Work done (DPR)', f: r => `${e(r.work.n)} <b>${r.work.act}</b> ${e(r.work.u)}` }, { t: 'Material', k: 'item' }, { t: 'Theoretical', num: 1, f: r => fqm(r.theo, r.u) }, { t: 'Issued', num: 1, f: r => fqm(r.qty, r.u) }, { t: 'Variance', num: 1, f: r => { const m = mmItem(pid, r.item); const v = r.theo ? (r.qty - r.theo) / r.theo * 100 : 0; return `<span style="color:${m && v > m.allow ? 'var(--bad)' : 'inherit'}">${v >= 0 ? '+' : ''}${v.toFixed(1)}%</span>`; } }], rows), '', true) + card('Material Reconciliation Statement ' + code('D-24') + ' · October 2026', table([{ t: 'Item', k: 'item' }, { t: 'Work done', k: 'work' }, { t: 'Theoretical', num: 1, f: r => r.theo + ' ' + r.unit }, { t: 'Actual issue', num: 1, f: r => r.act + ' ' + r.unit }, { t: 'Variance', num: 1, f: r => { const v = (r.act - r.theo) / r.theo * 100; return `<b style="color:${v > r.allow ? 'var(--bad)' : 'var(--good)'}">${v.toFixed(1)}%</b>`; } }, { t: 'Allowed', num: 1, f: r => r.allow + '%' }], S.recon.filter(r => r.pid === pid)), '', true); }
+  if (tab === 'recon') { const rows = S.dprs.filter(d => d.pid === pid).slice(-12).reverse().flatMap(d => d.iss.map(i => ({ ...i, date: d.date, work: (d.acts.find(a => a.a === i.a) || {}) }))); body = card('DPR work done vs material issued – daily', table([{ t: 'Date', f: r => fds(r.date) }, { t: 'WBS', f: r => code(r.wbs) }, { t: 'Work done (DPR)', f: r => `${e(r.work.n)} <b>${r.work.act}</b> ${e(r.work.u)}` }, { t: 'Material', k: 'item' }, { t: 'Theoretical', num: 1, f: r => fqm(r.theo, r.u) }, { t: 'Issued', num: 1, f: r => fqm(r.qty, r.u) }, { t: 'Variance', num: 1, f: r => { const m = mmItem(pid, r.item); const v = vPct(r.qty, r.theo, r.u); return `<span style="color:${m && v > m.allow ? 'var(--bad)' : 'inherit'}">${v >= 0 ? '+' : ''}${v.toFixed(1)}%</span>`; } }], rows), '', true) + card('Material Reconciliation Statement ' + code('D-24') + ' · October 2026', table([{ t: 'Item', k: 'item' }, { t: 'Work done', k: 'work' }, { t: 'Theoretical', num: 1, f: r => r.theo + ' ' + r.unit }, { t: 'Actual issue', num: 1, f: r => r.act + ' ' + r.unit }, { t: 'Variance', num: 1, f: r => { const v = (r.act - r.theo) / r.theo * 100; return `<b style="color:${v > r.allow ? 'var(--bad)' : 'var(--good)'}">${v.toFixed(1)}%</b>`; } }, { t: 'Allowed', num: 1, f: r => r.allow + '%' }], S.recon.filter(r => r.pid === pid)), '', true); }
   return head('Procurement & site stores', 'One chain from BOQ to consumption: indent (D-19) → comparative statement (D-20) → PO (D-21) → GRN at site (D-22) → issue against DPR work (D-23 / D-08) → reconciliation (D-24). Every issue slip is tied to a DPR activity and its WBS element.', `${psel}<button class="btn" data-act="newGrn">+ GRN</button><button class="btn pri" data-act="newIndent">+ Indent</button>`) +
     `<div class="chain">${chain.map(([t, c, n, k]) => `<button class="lnk ${tab === k ? 'on' : ''}" data-act="procTab" data-v="${k}"><span class="code">${c}</span><b>${t}</b><span>${n}</span></button>`).join('')}</div>` +
     `<div class="kpis">${kpi('Materials tracked', mm.length, 'linked to WBS via DPR norms')}${kpi('Below re-order level', low.length, low.filter(m => !nextPo(pid, m.item)).length + ' without open PO', low.length ? 'bad' : 'good')}${kpi('Open PO value', inr(pos.reduce((s, x) => s + Math.max(0, x.qty - poRec(x)) * x.rate, 0)), pos.filter(x => x.qty - poRec(x) > 0).length + ' POs open')}${kpi('GRNs (4 weeks)', grns.length, grns.filter(g => g.sd).length + ' with short supply', grns.some(g => g.sd) ? 'warn' : '')}${kpi('Issued vs theoretical', (() => { const q = mm.reduce((s, m) => s + issQty(pid, m.item) * m.rate, 0), t = mm.reduce((s, m) => s + theoQty(pid, m.item) * m.rate, 0); return ((q - t) / t * 100 >= 0 ? '+' : '') + ((q - t) / t * 100).toFixed(1) + '%'; })(), 'by value, 4 weeks')}</div>` +
@@ -4615,7 +4622,7 @@ V.masters = () => {
 function mUsers() {
   const us = S.users;
   return `<div class="kpis">${kpi('Users', us.filter(u => u.active).length, us.filter(u => !u.active).length + ' inactive')}${kpi('Roles in use', new Set(us.map(u => u.role)).size, 'of ' + ROLES.length)}${kpi('Restricted users', us.filter(u => u.scope !== 'all').length, 'by location / project')}${kpi('Custom module access', us.filter(u => u.mods).length, 'override the role default')}</div>` +
-    card('Users', table([
+    (() => { const C = [
       { t: 'User', f: u => `<b>${e(u.name)}</b>${u.id === S.uid ? ' <span class="pill info">you</span>' : ''}<div class="sm muted">${e(u.email)} · ${e(u.phone || '')}</div>` },
       { t: 'Role', f: u => `<span class="sm"><b>${e(u.role)}</b></span>` },
       { t: 'Accounts', f: u => (u.ents || []).map(x => `<span class="pill">${ACCT[x].m}</span>`).join(' ') },
@@ -4623,7 +4630,9 @@ function mUsers() {
       { t: 'Modules', f: u => `<span class="sm">${modsOf(u).length} of ${MOD_ALL().length}</span><div class="sm muted">${u.role === 'MD' ? 'full access' : u.mods ? 'custom' : 'role default'}</div>` },
       { t: 'Status', f: u => u.active ? pill('Active', 'good') : pill('Inactive') },
       { t: '', f: u => `<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-act="userEdit" data-id="${u.id}">Edit</button>${u.active && u.id !== S.uid && (u.ents || []).includes(S.ent) ? `<button class="btn sm" data-act="userAs" data-id="${u.id}">Sign in as</button>` : ''}</div>` },
-    ], us), '<span class="sm muted">Sign in as a user to see the app exactly as they will: only their modules and their projects.</span>', true);
+    ]; const act = us.filter(u => u.active), ina = us.filter(u => !u.active);
+      /* usability review: inactive users are listed on their own, below the active ones */
+      return card('Users', table(C, act), '<span class="sm muted">Sign in as a user to see the app exactly as they will: only their modules and their projects.</span>', true) + (ina.length ? card(`Inactive users (${ina.length})`, table(C, ina), '<span class="sm muted">They cannot sign in. Edit a user to make them active again.</span>', true) : ''); })();
 }
 function modChecks(sel, prefix) {
   return NAV.map(([g, col, items]) => `<fieldset class="modset"><legend style="color:${col}">${g}</legend>${items.map(([k, t]) => `<label><input type="checkbox" name="${prefix}${k}" ${sel.includes(k) ? 'checked' : ''}> ${e(t)}</label>`).join('')}</fieldset>`).join('');
@@ -4836,7 +4845,7 @@ function projPage(p, P_) {
 }
 const ACT15 = {
   pTab: d => { S.pTab = S.pTab || {}; S.pTab[d.pid] = d.v; rerender(); const w = document.getElementById('work'); if (w) w.scrollTop = 0; },
-  navg: d => { S.navG = S.navG || {}; S.navG[d.g] = !document.querySelector(`.ng h6[data-g="${d.g}"]`).parentElement.classList.contains('open'); const app = document.getElementById('app'); const keep = app.classList.contains('navopen'); rerender(); if (keep) app.classList.add('navopen'); }, // opening a menu group keeps the slide-out menu open
+  navg: d => { S.navG = S.navG || {}; const ng = document.querySelector(`.ng h6[data-g="${d.g}"]`).parentElement; const on = !ng.classList.contains('open'); S.navG[d.g] = on; /* usability review: open or close the group in place — no redraw, nothing moves under the cursor */ ng.classList.toggle('open', on); const h6 = ng.querySelector('h6'); if (h6) h6.setAttribute('aria-expanded', on); save(); }, // opening a menu group keeps the slide-out menu open
   pfTo: d => { S.pf = d.pid; },
 };
 
@@ -6494,7 +6503,7 @@ window.erpPost = () => {
     ctx.insertAdjacentHTML('beforeend', `<a class="tbi" href="#" data-act="ntfOpen" title="Notifications" aria-label="Notifications">${erpIc('bell', 18)}${ntfUnread() ? `<span class="tbc">${ntfUnread()}</span>` : ''}</a><button class="tbi" data-act="chatOpen" title="Help & assistant" aria-label="Help">${erpIc('help', 18)}</button>`);
     const lab = ctx.querySelector('label[for=userSel]'); if (lab) lab.remove(); }
   const ph = document.querySelector('#work .ph'); if (ph && !ph.querySelector('.phi')) { const p = ph.querySelector('p'); const h = ph.querySelector('h1'); const ey = ph.querySelector('.eyebrow');
-    if (ey) ey.innerHTML = `<a href="#dashboard">${erpIc('home', 13)}</a><span>/</span>${e(ey.textContent)}<span>/</span><b>${e(h ? h.textContent : '')}</b>`;
+    if (ey) ey.innerHTML = `<a href="#dashboard" aria-label="Dashboard" title="Dashboard">${erpIc('home', 13)}</a><span>/</span>${e(ey.textContent)}<span>/</span><b>${e(h ? h.textContent : '')}</b>`;
     if (p && h && p.textContent.length > 70) { p.classList.add('phd'); h.insertAdjacentHTML('beforeend', ` <button class="phi" data-act="phInfo" title="About this page" aria-label="About this page" aria-expanded="false">${erpIc('info', 16)}</button>`); } }
 };
 document.addEventListener('input', ev => { if (ev.target.id !== 'gsq') return; const r = ev.target.parentNode.querySelector('.gsr'); const L = gsearch(ev.target.value); r.hidden = !ev.target.value.trim(); r.innerHTML = L.length ? L.map((x, i) => `<a href="${x.href}" class="${i ? '' : 'on'}"><b>${e(x.t)}</b><small>${e(x.sub)}</small></a>`).join('') : '<div class="gsn">No matches</div>'; });
@@ -7875,7 +7884,7 @@ const CRM_DEF = {
   chg: [['Stamp duty', '% of value', '7', '0', 'Agreement registration', 'Customer direct'], ['Registration fee', '% of value', '1', '30000', 'Agreement registration', 'Customer direct'], ['DHC', 'Fixed', '1500', '0', 'Agreement registration', 'Customer direct'], ['Legal documentation', 'Fixed', '10000', '0', 'Agreement stage', 'Company'], ['Water + electric meter', 'Fixed', '50000', '0', 'Before possession', 'Company'], ['Maintenance', 'Fixed', '15000', '0', 'Before possession', 'Company'], ['Transformer', 'Fixed', '20000', '0', 'Before possession', 'Company']],
   holidays: [],
   planFor: { P2: 'CLP' },
-  set: { slaHrs: 2, holdHrs: 72, cnrN: 5, cnrDays: 10, nurtureLost: 30, discLimit: 3, credit: 15, agrDays: 30, docD1: 7, docD3: 15, docD4: 30, docD5: 30, interest: 0, cashLimit: 199999, brokerage: 1, cplTarget: 250, weeklyOff: 2, wkndWeight: 2, rLeadQual: 40, rQualVisit: 40, rVisitNeg: 40, rNegBkg: 25 },
+  set: { slaHrs: 2, pushFrom: 8, pushTo: 21, holdHrs: 72, cnrN: 5, cnrDays: 10, nurtureLost: 30, discLimit: 3, credit: 15, agrDays: 30, docD1: 7, docD3: 15, docD4: 30, docD5: 30, interest: 0, cashLimit: 199999, brokerage: 1, cplTarget: 250, weeklyOff: 2, wkndWeight: 2, rLeadQual: 40, rQualVisit: 40, rVisitNeg: 40, rNegBkg: 25 },
 };
 const CM = k => { const o = S.crmCfg && S.crmCfg[k]; return o !== undefined && o !== null ? o : CRM_DEF[k]; };
 const CSET = () => Object.assign({}, CRM_DEF.set, (S.crmCfg && S.crmCfg.set) || {});
@@ -7894,6 +7903,8 @@ const lStage = l => ({ 'Site visit': 'Visited', Booked: 'Won' }[l.stage] || l.st
 const lOpen = l => LS_OPEN.includes(lStage(l));
 const lRank = s => ['New', 'Contacted', 'Qualified', 'Visit Scheduled', 'Visited', 'Negotiation', 'Won'].indexOf(s);
 const lReached = (l, s) => lRank(lStage(l)) >= lRank(s) || (l.hist || []).some(h => lRank(h.st) >= lRank(s)) || (s === 'Visited' && CL('crmVisits').some(v => v.lead === l.id && v.st === 'Done'));
+/* Indian mobile numbers shown one way: +91 98xxx xxxxx (usability review: mixed formats); other numbers as typed */
+const phoneTxt = p => { const d = String(p || '').replace(/\D/g, ''); const m = d.length === 10 ? d : d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : ''; return m && /^[6-9]/.test(m) ? '+91 ' + m.slice(0, 5) + ' ' + m.slice(5) : String(p || '—'); };
 const lSrc = s => ({ 'Channel partner': 'Broker', Referral: 'Reference' }[s] || s);
 const srcGroup = s => (CM('src').find(x => x[0] === lSrc(s)) || [])[1] || 'Other';
 const outConn = o => (CM('outcomes').find(x => x[0] === o) || [])[1] === 'Y';
@@ -7968,13 +7979,13 @@ function leadsTab(pid) {
   if (board) { const cols = LS.filter(s => s !== 'Won' || all.some(l => lStage(l) === 'Won')); return chips + bar_ + `<div class="kanban k9">${cols.map(st => { const xs = all.filter(l => lStage(l) === st).filter(l => !S.crmWhoSel || leadOwnOnly() || l.owner === S.crmWhoSel); return `<div class="kcol"><h4>${e(lsl(st))} <span class="cnt">${xs.length}</span></h4>${xs.slice(0, 40).map(l => `<div class="kc" data-act="leadView" data-id="${l.id}" role="button" tabindex="0"><b>${e(l.name)}</b><div class="sm muted">${e(l.need || '—')} · ${e(lBudget(l))} · ${e(lSrc(l.src))}</div>${l.next && lOpen(l) ? `<div class="sm" style="color:${l.next < TODAY ? 'var(--bad)' : 'var(--muted)'}">Next ${fds(l.next)}${l.next < TODAY ? ' · overdue' : ''}</div>` : ''}${l.interest ? pill(l.interest, intTone(l.interest)) : ''}</div>`).join('') || '<div class="sm muted" style="padding:6px">—</div>'}${xs.length > 40 ? `<div class="sm muted">+${xs.length - 40} more — use the list</div>` : ''}</div>`; }).join('')}</div>`; }
   return chips + lTgtHtml(pid) + bar_ + card(`Leads · ${L.length}`, table([
     { t: 'Lead', f: l => `<b>${e(l.name)}</b><div class="sm muted">${code(l.id)} · ${fds(l.date)}${(l.reenq || []).length ? ' · ' + (l.reenq.length) + ' re-enquiry' : ''}</div>` },
-    { t: 'Mobile', f: l => `<span class="sm">${e(l.phone)}</span>` },
-    { t: 'Source', f: l => `${e(lSrc(l.src))}<div class="sm muted">${e(srcGroup(l.src))}</div>` },
+    { t: 'Mobile', f: l => `<span class="sm" style="white-space:nowrap">${e(phoneTxt(l.phone))}</span>` },
+    { t: 'Source', f: l => `${e(lSrc(l.src))}${srcGroup(l.src) !== lSrc(l.src) && srcGroup(l.src) !== 'Other' ? `<div class="sm muted">${e(srcGroup(l.src))}</div>` : ''}` },
     { t: 'Requirement', f: l => `${e(l.need || '—')}<div class="sm muted">${e(lBudget(l))}</div>` },
     { t: 'Stage', f: l => pill(lsl(lStage(l)), lStage(l) === 'Won' ? 'good' : lStage(l) === 'Lost' ? 'bad' : lStage(l) === 'Negotiation' ? 'warn' : '') + lAwait(l).map(t => `<div class="sm" style="color:var(--warn)">${e(t)}</div>`).join('') + lHoldTxt(l) + (slaLate(l) ? `<div class="sm" style="color:var(--bad)">First call overdue</div>` : '') },
     { t: 'Assigned to', f: l => `<span class="sm">${e(l.owner || '—')}</span>` },
     { t: 'Next action', f: l => { const v = visOpen(l); if (v) return `<span class="sm">Visit ${fds(v.date)} ${e(v.time || '')}</span>`; return lOpen(l) ? (l.next ? `<span class="sm" style="color:${l.next < TODAY ? 'var(--bad)' : 'inherit'}">${e(l.nextT || 'Call')} ${fds(l.next)}</span>` : `<span class="sm" style="color:var(--bad)">none set</span>`) : '—'; } },
-    { t: 'Interest', f: l => l.interest ? pill(l.interest, intTone(l.interest)) : '—' }], L.slice(0, 300), { click: l => `data-act="leadView" data-id="${l.id}"`, empty: 'No leads in this view.' }), `<span class="sm muted">${L.length > 300 ? 'first 300 · ' : ''}click a lead to open it</span>`, true) +
+    ].concat(L.some(l => l.interest) ? [{ t: 'Interest', f: l => l.interest ? pill(l.interest, intTone(l.interest)) : '—' }] : []), L.slice(0, 300), { click: l => `data-act="leadView" data-id="${l.id}"`, empty: 'No leads in this view.' }), `<span class="sm muted">${L.length > 300 ? 'first 300 · ' : ''}click a lead to open it</span>`, true) +
     rule('<b>Rules.</b> Every open lead must have a future follow-up or a planned visit. First call within ' + CSET().slaHrs + ' hours of the lead being added. A mobile number or email already in the system adds a re-enquiry to the existing lead instead of a new lead, and its owner is alerted. <b>Lost leads</b> are kept under the <b>Lost</b> view above (a manager can reactivate one); leads waiting for an approval are under <b>Awaiting approval</b>.');
 }
 
@@ -7987,7 +7998,7 @@ function leadFile(l) {
     .concat((l.reenq || []).map(r => ({ at: r.at || r.date, h: `<b>Re-enquiry</b> <span class="muted">· via ${e(r.src)}${r.pid !== l.pid ? ' · ' + e(P(r.pid).short) : ''}</span>` })))
     .concat([{ at: (l.at || l.date + ' 00:00'), h: `<b>Lead created</b> <span class="muted">· ${e(lSrc(l.src))}${l.notes && !A.length ? ' · ' + e(l.notes) : ''}</span>` }]).sort((x, y) => String(y.at).localeCompare(String(x.at)));
   return `${locked ? `<div class="rule" style="background:var(--good-soft)"><b>Moved to Post Sales on ${fd(l.wonOn || (b && b.date))}.</b> This lead is read-only for Sales; the customer file continues under booking ${e(l.bid || '')}.</div>` : ''}${l.lostReq ? rule(`<b>Lost — awaiting Sales Manager approval</b> (${e(l.lostReq.reason)}) ${apWait(l.lostReq.ap)}. ${apButtonsFor(l.lostReq.ap)}`) : ''}${lAwaitDisc(l)}
-  <dl class="kv"><dt>Lead</dt><dd>${code(l.id)} · ${fd(l.date)} · ${pill(lsl(st), st === 'Won' ? 'good' : st === 'Lost' ? 'bad' : '')}${l.interest ? ' ' + pill(l.interest, intTone(l.interest)) : ''}</dd><dt>Mobile</dt><dd><a href="tel:${e(l.phone)}">${e(l.phone)}</a>${l.alt ? ' · ' + e(l.alt) : ''} · <a href="https://wa.me/91${digits(l.phone)}" target="_blank" rel="noopener">WhatsApp</a>${l.email ? ' · ' + e(l.email) : ''}</dd>
+  <dl class="kv"><dt>Lead</dt><dd>${code(l.id)} · ${fd(l.date)} · ${pill(lsl(st), st === 'Won' ? 'good' : st === 'Lost' ? 'bad' : '')}${l.interest ? ' ' + pill(l.interest, intTone(l.interest)) : ''}</dd><dt>Mobile</dt><dd><a href="tel:${e(l.phone)}">${e(phoneTxt(l.phone))}</a>${l.alt ? ' · ' + e(l.alt) : ''} · <a href="https://wa.me/91${digits(l.phone)}" target="_blank" rel="noopener">WhatsApp</a>${l.email ? ' · ' + e(l.email) : ''}</dd>
   <dt>Project</dt><dd>${e(P(l.pid).short)}${l.city ? ' · lives in ' + e(l.city) : ''}</dd><dt>Source</dt><dd>${e(lSrc(l.src))} (${e(srcGroup(l.src))})${l.camp ? ' · campaign ' + e(l.camp) : ''}${br ? ' · broker ' + e(br.name) : ''}${l.refBy ? ' · referred by ' + e(l.refBy) : ''}</dd>
   <dt>Requirement</dt><dd>${e(l.need || '—')} · ${e(lBudget(l))}${l.purpose ? ' · ' + e(l.purpose) : ''}${l.occ ? ' · ' + e(l.occ) : ''} · qualified ${l.qual === 'Yes' || lReached(l, 'Qualified') ? 'Yes' : 'No'}</dd><dt>Assigned to</dt><dd>${e(l.owner || '—')}</dd>${lHoldDl(l)}
   ${l.closeDate && lOpen(l) ? `<dt>Expected closing</dt><dd>${fd(l.closeDate)}${l.closeRem ? ' · ' + e(l.closeRem) : ''}</dd>` : ''}${st === 'Nurture' && l.revive ? `<dt>Revive on</dt><dd>${fd(l.revive)}</dd>` : ''}${st === 'Lost' ? `<dt>Lost reason</dt><dd>${e(l.lostReason || l.notes || '—')}${l.lostNote ? ' · ' + e(l.lostNote) : ''}</dd>` : ''}
@@ -8068,7 +8079,7 @@ Object.assign(ACT15, {
     const br = brokerFrom(f); if ((l.broker || '') !== br) { ch.push('broker'); l.broker = br; } if (ch.some(c => c.startsWith('brange'))) l.budget = brVal(l.brange) || l.budget; if (ch.some(c => c.startsWith('owner'))) { const fo = fuOpen(l); if (fo) fo.owner = l.owner; }
     if (ch.length) crmAct(l, { type: 'Edit', rem: ch.join(' · ') }); setTimeout(() => ACT.leadView({ id: l.id }), 50); }, 'Save'); },
   leadLog: d => { const l = LEADOF(d.id); if (!lOpen(l)) { toast('This lead is ' + lStage(l)); return; } const st = lStage(l); const man = ['', 'Contacted', 'Qualified', 'Negotiation', 'Nurture'].filter(s => s !== st);
-    modal(`Log activity · ${e(l.name)} (T2)`, `<p class="sm muted">${e(l.phone)} · now ${e(lsl(st))}${fuOpen(l) ? ' · follow-up due ' + fd(fuOpen(l).date) : ''}</p>` + fields([{ k: 'type', l: 'Activity', type: 'select', o: ['Call', 'WhatsApp', 'Meeting', 'Note'], v: 'Call' }, { k: 'out', l: 'Call outcome', type: 'select', o: col0('outcomes'), v: col0('outcomes')[0] }, { k: 'rem', l: 'Remark (what the customer said)', type: 'textarea', w: 1, v: '' },
+    modal(`Log activity · ${e(l.name)} (T2)`, `<p class="sm muted">${e(phoneTxt(l.phone))} · now ${e(lsl(st))}${fuOpen(l) ? ' · follow-up due ' + fd(fuOpen(l).date) : ''}</p>` + fields([{ k: 'type', l: 'Activity', type: 'select', o: ['Call', 'WhatsApp', 'Meeting', 'Note'], v: 'Call' }, { k: 'out', l: 'Call outcome', type: 'select', o: col0('outcomes'), v: col0('outcomes')[0] }, { k: 'rem', l: 'Remark (what the customer said)', type: 'textarea', w: 1, v: '' },
       { k: 'nd', l: 'Next follow-up / call-back date*', type: 'date', min: TODAY, v: addDays(TODAY, 2), h: 'For “Call-back requested”, the date the customer gave' }, { k: 'slot', l: 'Time slot', type: 'select', o: [''].concat(col0('slots')), v: '' }, { k: 'time', l: 'Exact time', type: 'time', v: '' }, { k: 'nt', l: 'Next action type', type: 'select', o: ['Call', 'WhatsApp', 'Meeting'], v: 'Call' }, { k: 'purpose', l: 'Purpose (e.g. discuss with spouse, after salary)', v: '' },
       { k: 'stage', l: 'Move lead to', type: 'select', o: man.map(s => [s, s ? lsl(s) : '— keep ' + lsl(st) + ' —']), v: '' }, { k: 'close', l: 'Expected closing date (for Negotiation)', type: 'date', v: l.closeDate || '' }, { k: 'closeRem', l: 'Closing remark', v: l.closeRem || '' }]) + `<p class="sm muted">To fix a visit use <b>Schedule visit</b>; for Won or Lost use those buttons on the lead.</p>`, f => {
       const call = f.type === 'Call', cb = call && f.out === CB_OUT, conn = call ? outConn(f.out) : true; const ns = f.stage;
@@ -8377,7 +8388,7 @@ function wonForm(l, pid, no) {
   const av = (S.units[pid] || []).filter(u => u.status === 'Available' || holdMine(u, l)); if (!av.length) { toast('No unit is available'); return; }
   const u0 = no || (l && (av.find(u => u.holdLead === l.id) || {}).no) || av[0].no; const pl = crmPlans()[planIdFor(pid)]; const bk0 = pl.st[0] && pl.st[0].fixed ? pl.st[0].fixed : '';
   const crmEx = (CM('team').find(t => /crm/i.test(t[1])) || [meName()])[0];
-  modal(l ? `Won — allot flat to ${e(l.name)}` : 'New booking (walk-in)', (l ? `<p class="sm muted">${e(l.phone)} · ${e(lSrc(l.src))} · lead ${e(l.id)}</p>` : '') + fields((l ? [] : [{ k: 'name', l: 'Customer name*', req: 1, v: '' }, { k: 'phone', l: 'Mobile*', req: 1, v: '' }, { k: 'src', l: 'Source*', type: 'select', o: col0('src'), v: 'Walk-in' }]).concat([
+  modal(l ? `Won — allot flat to ${e(l.name)}` : 'New booking (walk-in)', (l ? `<p class="sm muted">${e(phoneTxt(l.phone))} · ${e(lSrc(l.src))} · lead ${e(l.id)}</p>` : '') + fields((l ? [] : [{ k: 'name', l: 'Customer name*', req: 1, v: '' }, { k: 'phone', l: 'Mobile*', req: 1, v: '' }, { k: 'src', l: 'Source*', type: 'select', o: col0('src'), v: 'Walk-in' }]).concat([
     { k: 'unit', l: 'Flat*', type: 'select', o: av.map(u => [u.no, `${u.no} · ${u.type} · ${u.carpet} sq ft · ${uPriceTxt(u)}${u.status === 'Hold' ? ' · held' : ''}`]), v: u0 }, { k: 'disc', l: 'Discount % — leave blank for no discount', type: 'number', v: '', h: 'No discount: the agreed price is the list price' },
     { k: 'bdate', l: 'Booking date*', type: 'date', v: TODAY }, { k: 'amt', l: 'Booking amount received (₹)*', type: 'number', req: 1, v: bk0 }, { k: 'mode', l: 'Mode*', type: 'select', o: ['Cheque', 'DD', 'RTGS', 'NEFT', 'IMPS', 'UPI', 'Cash'], v: 'Cheque' }, { k: 'ref', l: 'Cheque / UTR no.*', v: '', h: 'Cheque number — 6 digits' }, { k: 'drawee', l: 'Drawee bank (cheque / DD)', v: '' },
     { k: 'fund', l: 'Funding*', type: 'select', o: ['Self', 'Loan'], v: 'Self' }, { k: 'bank', l: 'Loan bank (if loan)', v: '' }, { k: 'email', l: 'Email', v: l ? l.email || '' : '' }, { k: 'co', l: 'Co-applicant (if any)', v: '' }, { k: 'crm', l: 'CRM executive', type: 'select', o: col0('team'), v: crmEx },
@@ -8625,7 +8636,7 @@ function repTab(pid) {
 
 /* ---------- masters (SOP 5) ---------- */
 const MASTERS = [['src', 'Lead sources', ['Source', 'Source group']], ['groups', 'Source groups', ['Group']], ['lost', 'Lost reasons', ['Reason', 'Category']], ['budget', 'Budget ranges', ['Range', 'Min ₹', 'Max ₹']], ['types', 'Unit types', ['Type']], ['occ', 'Occupations', ['Occupation']], ['outcomes', 'Call outcomes', ['Outcome', 'Counts as connected (Y/N)']], ['vtypes', 'Visit types', ['Type']], ['resch', 'Reschedule reasons', ['Reason', 'Applies to (Both / Follow-up / Visit)']], ['slots', 'Time slots', ['Slot']], ['objections', 'Objection categories', ['Objection']], ['team', 'Sales team & CRM roles', ['Name', 'CRM role (Pre-sales / Sales Executive / Sales Manager / CRM Executive)']], ['spendCat', 'Spend categories & source mapping', ['Category', 'Type (Lead-generating / Supporting)', 'Mapped lead sources (comma) — or group for supporting']], ['docs', 'Document checklist', ['Stage (1–5)', 'Document', 'Mandatory (Yes / No / If any)', 'Applies to (All / Self / Loan)', 'Responsible']], ['chg', 'Charges — company default (projects without their own cost sheet)', ['Charge', 'Basis (Fixed / % of value)', 'Rate', 'Cap ₹ (0 = none)', 'Payable at (Agreement stage / Agreement registration / Before possession)', 'Collected by (Company / Customer direct)']], ['holidays', 'Holidays (targets)', ['Date (YYYY-MM-DD)', 'Name']]];
-const SET_LBL = [['slaHrs', 'First call within (hours)'], ['holdHrs', 'Unit hold period (hours)'], ['cnrN', 'CNR: unanswered calls before Nurture'], ['cnrDays', 'CNR: spread over at least (days)'], ['nurtureLost', 'Nurture: revive after / no-response Lost after (days)'], ['discLimit', 'Discount without the Director, up to (%)'], ['credit', 'Demand credit days'], ['agrDays', 'Agreement to Sell within (days of booking)'], ['docD1', 'Booking-stage documents within (days)'], ['docD3', 'Documents after the agreement within (days of the agreement)'], ['docD4', 'Documents before the sale deed within (days)'], ['docD5', 'Sale deed & possession documents within (days)'], ['interest', 'Delay interest % a year (0 = not charged)'], ['cashLimit', 'Cash limit per receipt (₹)'], ['brokerage', 'Standard brokerage (%)'], ['cplTarget', 'Cost-per-lead target (₹)'], ['weeklyOff', 'Weekly off (0 Sunday … 6 Saturday)'], ['wkndWeight', 'Weekend weight for site-visit targets'], ['rLeadQual', 'Lead → qualified (%)'], ['rQualVisit', 'Qualified → visit (%)'], ['rVisitNeg', 'Visit → negotiation (%)'], ['rNegBkg', 'Negotiation → booking (%)']];
+const SET_LBL = [['slaHrs', 'First call within (hours)'], ['pushFrom', 'Phone reminders from (hour, 0–23)'], ['pushTo', 'Phone reminders until (hour, 1–24)'], ['holdHrs', 'Unit hold period (hours)'], ['cnrN', 'CNR: unanswered calls before Nurture'], ['cnrDays', 'CNR: spread over at least (days)'], ['nurtureLost', 'Nurture: revive after / no-response Lost after (days)'], ['discLimit', 'Discount without the Director, up to (%)'], ['credit', 'Demand credit days'], ['agrDays', 'Agreement to Sell within (days of booking)'], ['docD1', 'Booking-stage documents within (days)'], ['docD3', 'Documents after the agreement within (days of the agreement)'], ['docD4', 'Documents before the sale deed within (days)'], ['docD5', 'Sale deed & possession documents within (days)'], ['interest', 'Delay interest % a year (0 = not charged)'], ['cashLimit', 'Cash limit per receipt (₹)'], ['brokerage', 'Standard brokerage (%)'], ['cplTarget', 'Cost-per-lead target (₹)'], ['weeklyOff', 'Weekly off (0 Sunday … 6 Saturday)'], ['wkndWeight', 'Weekend weight for site-visit targets'], ['rLeadQual', 'Lead → qualified (%)'], ['rQualVisit', 'Qualified → visit (%)'], ['rVisitNeg', 'Visit → negotiation (%)'], ['rNegBkg', 'Negotiation → booking (%)']];
 const isAdm = () => S.role === 'MD';
 /* Masters, in parts (crm6.js shows them under tabs) */
 const mstRule = () => rule(`Masters drive every drop-down, checklist and payment plan. Only the Director / administrator changes them${isAdm() ? '' : ' — you are viewing them'}. Values the SOP leaves to management (section 13.3) are set here.`);
@@ -10066,7 +10077,7 @@ SET_LBL.push(['nurtureAuto', 'Nurture: mark Lost automatically after (days in Nu
   ['staleDays', 'Cheque older than (days) is refused as stale'], ['bounceChg', 'Cheque bounce charges (₹)'], ['bounceDays', 'Bounce charges due within (days)'], ['chqAlert', 'Alert when a cheque is not cleared after (days)'], ['reraAcct', 'Share of each instalment for the RERA account (%)'],
   ['agDue', 'Ageing: "due soon" — days before the due date'], ['ag1', 'Ageing bucket 1 ends at (days overdue)'], ['ag2', 'Ageing bucket 2 ends at (days overdue)'], ['ag3', 'Ageing bucket 3 ends at (days overdue)'], ['ag4', 'Ageing bucket 4 ends at (days overdue) — later is the last bucket'], ['apHrs', 'Alert when an approval waits more than (hours)']);
 const SET_GRP = [
-  ['Leads and follow-ups', ['slaHrs', 'cnrN', 'cnrDays', 'nurtureLost', 'nurtureAuto', 'reschMax', 'dupDays', 'fuAlert', 'visAlert']],
+  ['Leads and follow-ups', ['slaHrs', 'pushFrom', 'pushTo', 'cnrN', 'cnrDays', 'nurtureLost', 'nurtureAuto', 'reschMax', 'dupDays', 'fuAlert', 'visAlert']],
   ['Units, discount and booking', ['holdHrs', 'holdsPerLead', 'discLimit', 'discMax', 'reraPct', 'agrDays', 'docD1', 'docD3', 'docD4', 'docD5', 'appsMax']],
   ['Demands and collections', ['credit', 'interest', 'cashLimit', 'staleDays', 'bounceChg', 'bounceDays', 'chqAlert', 'reraAcct', '#gst', '#bank']],
   ['Ageing buckets', ['agDue', 'ag1', 'ag2', 'ag3', 'ag4']],
@@ -10239,7 +10250,7 @@ wonForm = function (l, pid, no) {
   const av = (S.units[pid] || []).filter(u => u.status === 'Available' || holdMine(u, l)); if (!av.length) { toast('No unit is available'); return; }
   const u0 = no || (l && (av.find(u => u.holdLead === l.id) || {}).no) || av[0].no; const pl = crmPlans()[planIdFor(pid)]; const bk0 = pl.st[0] && pl.st[0].fixed ? pl.st[0].fixed : '';
   const crmEx = (CM('team').find(t => /crm/i.test(t[1])) || [meName()])[0]; const rp = +CSET().reraPct || 10, M = bkModes(), FT = fundTypes();
-  modal(l ? `Won — allot flat to ${e(l.name)}` : 'New booking (walk-in)', (l ? `<p class="sm muted">${e(l.phone)} · ${e(lSrc(l.src))} · lead ${e(l.id)}</p>` : '') + fields((l ? [] : [{ k: 'name', l: 'Customer name*', req: 1, v: '' }, { k: 'phone', l: 'Mobile* (10 digits)', req: 1, v: '' }, { k: 'src', l: 'Source*', type: 'select', o: col0('src'), v: 'Walk-in' }]).concat([
+  modal(l ? `Won — allot flat to ${e(l.name)}` : 'New booking (walk-in)', (l ? `<p class="sm muted">${e(phoneTxt(l.phone))} · ${e(lSrc(l.src))} · lead ${e(l.id)}</p>` : '') + fields((l ? [] : [{ k: 'name', l: 'Customer name*', req: 1, v: '' }, { k: 'phone', l: 'Mobile* (10 digits)', req: 1, v: '' }, { k: 'src', l: 'Source*', type: 'select', o: col0('src'), v: 'Walk-in' }]).concat([
     { k: 'unit', l: 'Flat*', type: 'select', o: av.map(u => [u.no, `${u.no} · ${u.type} · ${u.carpet} sq ft · ${uPriceTxt(u)}${u.status === 'Hold' ? ' · held' : ''}`]), v: u0 }, { k: 'disc', l: 'Discount % — leave blank for no discount', type: 'number', v: '', min: 0, h: 'No discount: the agreed price is the list price' },
     { k: 'bdate', l: 'Booking date*', type: 'date', v: TODAY, max: TODAY }, { k: 'amt', l: 'Booking amount received (₹)*', type: 'number', req: 1, v: bk0, min: 0, h: `At most ${rp}% of the agreed price until the agreement is registered (RERA)` },
     { k: 'mode', l: 'Mode*', type: 'select', o: M, v: M.includes('Cheque') ? 'Cheque' : M[0] }, { k: 'ref', l: 'Cheque / UTR no.*', v: '', h: (RC_REF[M.includes('Cheque') ? 'Cheque' : M[0]] || ['', ''])[1] }, { k: 'drawee', l: 'Drawee bank*', v: '' },
@@ -10636,11 +10647,11 @@ function w9Work() {
       calls.push({ l, tone: late ? 'bad' : 'warn', why: late ? `Follow-up overdue by ${diff(f.date, TODAY)} day${diff(f.date, TODAY) === 1 ? '' : 's'}` : f.src === 'Customer requested' ? `Customer asked for a call today${f.time ? ' at ' + f.time : f.slot ? ' (' + f.slot + ')' : ''}` : 'Follow-up due today', p: f.purpose, o: late ? 1 : f.src === 'Customer requested' ? 2 : 3, d: f.date + (f.time || '') }); });
     calls.sort((a, b) => a.o - b.o || String(a.d).localeCompare(String(b.d)));
     const c0 = calls[0];
-    put('calls', 'Calls to make', calls.map(c => ({ tone: c.tone, t: `${w9Lnk('leadView', c.l.id, e(c.l.name))} <span class="sm muted">${e(c.l.phone || '')}${pn(c.l.pid)}${sm && c.l.owner ? ' · ' + e(c.l.owner) : ''}</span>`, s: e(c.why) + (c.p ? ' · ' + e(String(c.p).slice(0, 90)) : ''), a: w9Tel(c.l.phone) + `<button type="button" class="btn sm" data-act="leadLog" data-id="${e(c.l.id)}">Log outcome</button>` })),
+    put('calls', 'Calls to make', calls.map(c => ({ tone: c.tone, t: `${w9Lnk('leadView', c.l.id, e(c.l.name))} <span class="sm muted">${e(phoneTxt(c.l.phone))}${pn(c.l.pid)}${sm && c.l.owner ? ' · ' + e(c.l.owner) : ''}</span>`, s: e(c.why) + (c.p ? ' · ' + e(String(c.p).slice(0, 90)) : ''), a: w9Tel(c.l.phone) + `<button type="button" class="btn sm" data-act="leadLog" data-id="${e(c.l.id)}">Log outcome</button>` })),
       c0 ? goBtn('fu', 'crmFuView', calls.some(c => c.o === 1) ? 'Overdue' : 'Today', 'All follow-ups', c0.l.pid) : '');
     /* visits today and visits not closed */
     const VI = CL('crmVisits').filter(v => pids.has(v.pid) && v.st === 'Planned' && v.date <= TODAY).filter(v => { const l = LEADOF(v.lead); return l && mine(l); }).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
-    put('vis', 'Site visits', VI.map(v => { const l = LEADOF(v.lead), miss = v.date < TODAY; return { tone: miss ? 'bad' : 'warn', t: `${w9Lnk('leadView', l.id, e(l.name))} <span class="sm muted">${e(l.phone || '')}${pn(v.pid)}</span>`, s: miss ? `Visit was planned for ${fds(v.date)} — report it or mark a no-show` : `Visit today${v.time ? ' at ' + e(v.time) : ''}${/^(Yes|Confirmed)$/.test(v.conf || '') ? ' · confirmed' : ''}${v.sp ? ' · with ' + e(v.sp) : ''}`, a: `<button type="button" class="btn sm" data-act="visRep" data-id="${e(v.id)}">Fill visit report</button><button type="button" class="btn sm" data-act="visNoShow" data-id="${e(v.id)}">No-show</button>` }; }),
+    put('vis', 'Site visits', VI.map(v => { const l = LEADOF(v.lead), miss = v.date < TODAY; return { tone: miss ? 'bad' : 'warn', t: `${w9Lnk('leadView', l.id, e(l.name))} <span class="sm muted">${e(phoneTxt(l.phone))}${pn(v.pid)}</span>`, s: miss ? `Visit was planned for ${fds(v.date)} — report it or mark a no-show` : `Visit today${v.time ? ' at ' + e(v.time) : ''}${/^(Yes|Confirmed)$/.test(v.conf || '') ? ' · confirmed' : ''}${v.sp ? ' · with ' + e(v.sp) : ''}`, a: `<button type="button" class="btn sm" data-act="visRep" data-id="${e(v.id)}">Fill visit report</button><button type="button" class="btn sm" data-act="visNoShow" data-id="${e(v.id)}">No-show</button>` }; }),
       VI.length ? goBtn('vis', 'crmVisView', VI.some(v => v.date < TODAY) ? 'Missed' : 'Today', 'All visits', VI[0].pid) : '');
     /* units on hold */
     const HO = []; PS.forEach(p => ((S.units && S.units[p.id]) || []).forEach(u => { if (u.status === 'Hold' && (sm || u.holdBy === me)) HO.push({ p, u }); }));
@@ -10766,7 +10777,7 @@ demTab = function (pid) {
     : `<div class="w9okl">${pill('All demands raised', 'good')}<span class="sm muted">Nothing new to raise — milestones are checked against the verified WBS progress.</span></div>`;
   const held = hold.length ? rule(`<b>${hold.length} demand${hold.length === 1 ? ' is' : 's are'} held back</b> — the booking has no registered Agreement to Sell yet, and RERA allows at most ${e(String(CS.reraPct))}% of the price before it. ${hold.length === 1 ? 'It is' : 'They are'} raised once the agreement is registered.`) : '';
   const cols = [{ t: 'Customer / unit', f: d => { const b = BK(d.bid); return b ? `<b>${e(b.cust)}</b><div class="sm muted">${e(b.unit)} · ${e(d.id)}</div>` : code(d.id); } }, { t: 'Milestone / charge', f: d => `<span class="sm">${e(dmName(d))}</span>` }, { t: 'Amount + GST', num: 1, f: d => inr(d.amt + (d.gst || 0)) },
-    { t: 'Due', f: d => `${fds(d.due)}${d.due < TODAY ? `<div class="sm w9bad">${diff(d.due, TODAY)} days late</div>` : ''}` }, { t: 'Balance', num: 1, f: d => { const s = demStatus(d); return `<b>${inr(s.bal)}</b>${s.part ? '<div class="sm muted">part paid</div>' : ''}`; } },
+    { t: 'Due', f: d => fds(d.due) }, { t: 'Days overdue', num: 1, ml: 'Overdue', f: d => d.due < TODAY && demStatus(d).bal > 1 ? `<b class="w9bad">${diff(d.due, TODAY)}</b>` : '—' }, { t: 'Balance', num: 1, f: d => { const s = demStatus(d); return `<b>${inr(s.bal)}</b>${s.part ? '<div class="sm muted">part paid</div>' : ''}`; } },
     { t: '', f: d => `<span class="row" style="gap:4px;flex-wrap:nowrap"><button type="button" class="btn sm" data-act="bkView" data-id="${d.bid}" data-tab="dem">Open</button><button type="button" class="btn sm" data-act="demLetter" data-id="${d.id}">PDF</button></span>` }];
   const od = D_.filter(d => demStatus(d).st === 'Overdue').sort((a, b) => String(a.due).localeCompare(String(b.due)));
   const due = D_.filter(d => demStatus(d).st === 'Due').sort((a, b) => String(a.due).localeCompare(String(b.due)));
@@ -11620,7 +11631,10 @@ dprForm = function (pid, keep) {
   const mats = els.map(x => elMats(pid, x));
   const eq = (S.equip || []).filter(x => x.pid === pid); const eqDown = eq.filter(x => !/working|idle|available/i.test(x.status || 'Working'));
   const actV = x => ex ? (exA[x.c] || '') : '';
-  const tomV = x => ex && ex.tom ? (ex.tom[x.c] || '') : '';
+  /* plan for tomorrow (usability review: it started at 0): a saved DPR keeps what was typed; a new one is filled from the
+     schedule — the element's balance spread over the days left to its finish date, for elements whose window includes tomorrow */
+  const tomSched = x => { const t1 = addDays(ddate, 1), st = x.rs || x.ts || p.start, fin = x.rf || x.tf || p.end; if (isDone(x) || !fin || t1 < st || t1 > fin) return ''; const v = bal(x) / Math.max(1, diff(t1, fin) + 1); return v > 0 ? String(+v.toFixed(x.u === 'MT' ? 2 : 1)) : ''; };
+  const tomV = x => ex && ex.tom ? (ex.tom[x.c] || '') : ex ? '' : tomSched(x);
   const exOver = {}; ((ex && ex.over) || []).forEach(o => { exOver[o.c] = o.why; });
   /* work rows */
   let rowsW = ''; let gPrev = null; const gOpen = {}, gPlan = {}, gVal = {}; els.forEach(x => { const gc = grp(x.c).c; gOpen[gc] = (gOpen[gc] || 0) + (isDone(x) ? 0 : 1); if (!isDone(x) && prev[x.c] > 0) gPlan[gc] = (gPlan[gc] || 0) + 1; if (+actV(x) > 0 || +tomV(x) > 0 || exOver[x.c]) gVal[gc] = 1; });
@@ -11738,7 +11752,7 @@ dprForm = function (pid, keep) {
     const th = {}; els.forEach((x, i) => mats[i].forEach(m => { const t = a[i] * (x.u === 'LS' ? 1 / 100 : 1) * m.n; if (t <= 0) return; const o = th[m.item] = th[m.item] || { u: m.u, t: 0, direct: m.direct }; o.t += t; }));
     const isd = {}; sl.filter(misLive).forEach(s => s.lines.forEach(l => { const o = isd[l.item] = isd[l.item] || { u: l.u, q: 0 }; o.q += +l.qty || 0; }));
     const items = [...new Set([...Object.keys(th), ...Object.keys(isd)])];
-    const cmp = items.length ? `<div class="tbl dprc"><table><thead><tr><th>Material</th><th class="num">Theoretical</th><th class="num">Issued (slips)</th><th class="num">Variance</th></tr></thead><tbody>${items.map(it => { const t = th[it], s = isd[it]; const u = (t || s).u; const tq = t ? t.t : 0, iq = t && t.direct ? tq : s ? s.q : 0; const v = tq ? (iq - tq) / tq * 100 : null; const m = mmItem(pid, it);
+    const cmp = items.length ? `<div class="tbl dprc"><table><thead><tr><th>Material</th><th class="num">Theoretical</th><th class="num">Issued (slips)</th><th class="num">Variance</th></tr></thead><tbody>${items.map(it => { const t = th[it], s = isd[it]; const u = (t || s).u; const tq = t ? t.t : 0, iq = t && t.direct ? tq : s ? s.q : 0; const v = tq ? vPct(iq, tq, u) : null; const m = mmItem(pid, it);
       return `<tr><td class="mtitle">${e(it)}${t && t.direct ? ' <span class="pill">direct to pour</span>' : ''}</td><td class="num m4">${fqm(tq, u)} ${e(u)}</td><td class="num m4"><b>${fqm(iq, u)}</b> ${e(u)}</td><td class="num m4">${v == null ? '—' : `<span style="color:${m && v > m.allow ? 'var(--bad)' : 'inherit'}">${v >= 0 ? '+' : ''}${v.toFixed(1)}%</span>`}</td></tr>`; }).join('')}</tbody></table></div>` : '';
     const list = sl.length ? `<div class="stack" style="gap:4px;margin-top:6px">${sl.map(s => `<div class="sm"><a href="#" class="code" data-act="misView" data-id="${e(s.id)}" style="color:var(--accent)">${e(s.id)}</a> · ${code(s.wbs)} · ${s.lines.map(l => e(l.item) + ' ' + fq(l.qty, l.u) + ' ' + e(l.u)).join(', ')} → ${e(s.to)} ${misLive(s) ? '' : pill(s.status, 'warn')}</div>`).join('')}</div>` : `<div class="empty" style="padding:10px">No issue slip for ${p.short} on ${fd(ddate)}.</div>`;
     return cmp + list + `<div class="spread" style="margin-top:6px;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm pri" data-act="dprMis">+ Issue slip</button>${sl.length ? '' : chk('noIss', 'No material issued today', fv('noIss', 0) && ex && !sl.length)}</div>`; };
@@ -12857,7 +12871,7 @@ function rfqTab2(pid) {
   vendInit(); const L = S.rfqs.filter(r => r.pid === pid); const c = purCfg();
   return rule(`<b>Rule (D-20).</b> Orders above ${inr(c.lim)} need at least 3 quotes and a comparative; the lowest <b>delivered cost with GST</b> is L1. The comparative goes to the ${e(c.csAppr)}${c.csAppr !== 'MD' ? `, or to the MD above ${inr(c.md)}` : ''}; the PO is raised after approval and goes straight to the vendor.${c.one ? ` Orders up to ${inr(c.lim)} can be placed on one quote (Direct PO on the indent).` : ''}`) +
     card('Requests for quotation', table([
-      { t: 'RFQ', f: r => `${code(r.id)}<div class="sm muted">${fds(r.date)} · quotes due ${fds(r.due)}${r.ind ? ' · ' + e(r.ind) : ''}</div>` },
+      { t: 'RFQ', f: r => `${code(r.id)}<div class="sm muted">${fds(r.date)} · quotes due ${r.due < TODAY && !/PO|Closed|Cancel/i.test(r.status || '') ? `<b style="color:var(--bad)">${fds(r.due)} — passed</b>` : fds(r.due)}${r.ind ? ' · ' + e(r.ind) : ''}</div>` },
       { t: 'Item', f: r => `<b>${e(r.item)}</b><div class="sm muted">${fq(r.qty, r.unit)} ${e(r.unit)} · need by ${fds(r.need)}</div>` },
       { t: 'Quotes', f: r => { const qs = Object.values(r.quotes); const lo = qs.length ? Math.min(...qs.map(qGross)) : 0; return `<div class="stack" style="gap:2px">${r.vendors.map(n => { const q = r.quotes[n]; return `<span class="sm">${e(n)}: ${q ? `<b style="${qGross(q) === lo ? 'color:var(--good)' : ''}">${qShow(q)}</b> · ${q.days} d` : '<span class="muted">awaited</span>'}</span>`; }).join('')}</div>`; } },
       { t: 'Status', f: r => pill(r.status, r.status === 'PO raised' ? 'good' : r.status === 'Cancelled' ? '' : /approved/i.test(r.status) ? 'good' : 'warn') + (r.cs ? `<div class="sm muted">${e(r.cs)}</div>` : '') + (r.po ? `<div class="sm muted">${e(r.po)}</div>` : '') },
@@ -12885,7 +12899,7 @@ function poTab(pid) {
     card('PO / Work Order Register ' + code('D-21'), table([
       { t: 'PO', f: x => `${code(x.id)}<div class="sm muted">${fds(x.date)} · ${e(x.ind || '')}</div>` }, { t: 'Vendor', k: 'vendor' }, { t: 'Item', k: 'item' },
       { t: 'Ordered', num: 1, f: x => fq(x.qty, x.unit) + ' ' + e(x.unit) }, { t: 'Rate', num: 1, f: x => pRs(x.rate) }, { t: 'Value', num: 1, ml: 'Value (before GST)', f: x => inr(x.qty * x.rate) },
-      { t: 'Received', num: 1, f: x => fq(poRec(x), x.unit) }, { t: 'Balance', num: 1, f: x => `<b>${fq(Math.max(0, x.qty - poRec(x)), x.unit)}</b>` },
+      { t: 'Received', num: 1, f: x => fq(poRec(x), x.unit) + ' ' + e(x.unit) }, { t: 'Balance', num: 1, f: x => `<b>${fq(Math.max(0, x.qty - poRec(x)), x.unit)}</b> ${e(x.unit)}` },
       { t: 'Delivery', f: x => x.qty - poRec(x) <= 1e-9 ? pill('Completed', 'good') : pill('Due ' + fds(x.due), x.due < TODAY ? 'bad' : 'warn') },
       { t: 'To vendor', f: poSentPill }, { t: '', f: x => pBtn('View PO', 'purPoView', { id: x.id }) },
     ], pos, { empty: 'No purchase orders for this project.' }), '', true);
@@ -13872,7 +13886,7 @@ function slaNtf() {
   const late = S.leads.filter(l => l.at && String(l.at).slice(0, 10) >= lim && (sm || l.owner === me) && entOk(P(l.pid)) && slaLate(l)); if (!late.length) return out;
   const due = l => tsAdd(l.at, h * 60), hrs = `${h} hour${h === 1 ? '' : 's'}`;
   const push = (key, at, t, pid, from, act) => out.push({ key, at, mine: 0, a: { id: key, pseudo: 1, kind: 'sla', pid, status: 'Pending', t, from, at, ntfAct: act } });
-  const one = l => push('SLA|' + l.id, due(l), `First call overdue — ${l.name} · ${l.phone || ''}${l.owner !== me ? ' (' + (l.owner || 'unassigned') + ')' : ''}`, l.pid, `${lSrc(l.src)}, logged ${String(l.at).slice(0, 10) === TODAY ? 'today ' + String(l.at).slice(11, 16) : fdt(String(l.at).slice(0, 16))} — not called within ${hrs}`,
+  const one = l => push('SLA|' + l.id, due(l), `First call overdue — ${l.name} · ${phoneTxt(l.phone)}${l.owner !== me ? ' (' + (l.owner || 'unassigned') + ')' : ''}`, l.pid, `${lSrc(l.src)}, logged ${String(l.at).slice(0, 10) === TODAY ? 'today ' + String(l.at).slice(11, 16) : fdt(String(l.at).slice(0, 16))} — not called within ${hrs}`,
     `${w9Tel(l.phone)}<button type="button" class="btn sm" data-act="leadLog" data-id="${e(l.id)}">Log the call</button><button type="button" class="btn sm" data-act="leadView" data-id="${e(l.id)}">Open lead</button>`);
   const many = (key, L, t) => { const last = L.reduce((a, l) => due(l) > a ? due(l) : a, '');
     push(key, last, t, L[0].pid, `${L.length} lead${L.length === 1 ? '' : 's'} not called within ${hrs} — ${L.slice(0, 3).map(l => l.name).join(', ')}${L.length > 3 ? '…' : ''}`, `<button type="button" class="btn sm" data-act="slaList" data-pid="${e(L[0].pid)}">Open the list</button>`); };
@@ -14010,6 +14024,156 @@ render = (orig => function () { const r = orig.apply(this, arguments); try { uxW
   return h + card('Document code on reports', `<p class="sm muted" style="margin:0 0 10px">The SOP code printed at the top right of DPRs and other reports, for each account.</p><div class="form">${inp('EPC')}${inp('INH')}</div>`); }; })();
 ACT15.userAs = d => { const su = sessUser(), u = S.users.find(x => x.id === d.id); ACT12.userAs(d);
   if (su && u) S.audit.unshift({ t: TODAY + ' ' + nowHM(), who: su.name + ' (' + su.role + ')', what: u.id === su.id ? 'Back to own view' : `Started viewing the app as ${u.name} (${u.role})`, pid: null, type: 'Access', ent: S.ent }); save(); };
+
+/* ---- forms: no silent loss of what was typed (report: "Cancel and Escape throw the entry away without asking") ----
+   Cancel, ×, Back and Escape on a pop-up form in which something was typed first ask "Discard what you entered?" (shown inside
+   the form, so it works on phones and in the claude.ai copy). The Daily Progress Report is also saved as a draft in this
+   browser every few seconds and when a field changes — works without a connection — and offered back ("Restore the draft")
+   the next time the same project and date are opened. A submitted DPR removes its draft. */
+const UX_SNAP = new WeakMap();
+const uxFormVals = f => { const o = {}; f.querySelectorAll('input[name],select[name],textarea[name]').forEach(el => { if (el.type === 'file' || el.type === 'button' || el.type === 'submit') return; const k = el.name; if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked) o[k] = (o[k] ? o[k] + '\u0001' : '') + el.value; else if (!(k in o)) o[k] = ''; } else o[k] = el.value; }); return o; };
+const uxTopForm = () => { const all = document.querySelectorAll('.scrim form#mform'); return all[all.length - 1] || null; };
+function uxDirty(f) { f = f || uxTopForm(); if (!f || !UX_SNAP.has(f)) return false; const a = UX_SNAP.get(f), b = uxFormVals(f); return Object.keys(b).some(k => (a[k] || '') !== (b[k] || '')) || f.querySelectorAll('input[type=file]').length && [...f.querySelectorAll('input[type=file]')].some(x => x.files && x.files.length); }
+function uxDiscardOk(go) {
+  const f = uxTopForm(); if (!f || !uxDirty(f)) return go();
+  let bar = f.querySelector('.uxdisc'); if (bar) { bar.querySelector('[data-k=keep]').focus(); return; }
+  const foot = f.querySelector('footer') || f;
+  foot.insertAdjacentHTML('beforebegin', `<div class="uxdisc formerr" role="alert"><b>Discard what you entered?</b><span class="sm">${UX_DRAFT.key(f) ? 'A draft of this report is kept in this browser.' : 'It has not been saved.'}</span><button type="button" class="btn sm" data-k="keep">Keep editing</button><button type="button" class="btn sm bad" data-k="go">Discard</button></div>`);
+  bar = f.querySelector('.uxdisc');
+  bar.querySelector('[data-k=keep]').onclick = () => bar.remove(); bar.querySelector('[data-k=go]').onclick = () => { bar.remove(); UX_SNAP.delete(f); go(); };
+  bar.querySelector('[data-k=keep]').focus();
+}
+const UX_DRAFT = {
+  key: f => { const t = (f.getAttribute('aria-label') || ''); if (!/Daily Progress Report/.test(t)) return ''; const b = f.querySelector('.bd b'); return 'pm-draft:' + (S.ent || '') + ':' + t + ':' + (b ? b.textContent.trim() : ''); },
+  mine: new Set(),   // drafts written while this page is open: the form being re-drawn is not offered its own draft
+  save(f) { const k = UX_DRAFT.key(f); if (!k || !uxDirty(f)) return; UX_DRAFT.mine.add(k); try { localStorage.setItem(k, JSON.stringify({ at: TODAY + ' ' + nowHM(), v: uxFormVals(f) })); } catch (x) { /* storage full or blocked */ } },
+  get(f) { const k = UX_DRAFT.key(f); if (!k) return null; try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (x) { return null; } },
+  drop(f) { const k = UX_DRAFT.key(f); if (k) try { localStorage.removeItem(k); } catch (x) { /* blocked */ } },
+  fill(f, v) { Object.entries(v || {}).forEach(([k, val]) => { const els = f.querySelectorAll(`[name="${CSS.escape(k)}"]`); els.forEach(el => { if (el.type === 'file') return; if (el.type === 'checkbox' || el.type === 'radio') el.checked = String(val).split('\u0001').includes(el.value); else el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }); }); }
+};
+modal = (orig => function (title, body, onSubmit, ok) {
+  const sub = typeof onSubmit === 'function' ? function (fd_, form) { const r = onSubmit.apply(this, arguments); if (r !== false) { const f = form || uxTopForm(); if (f) UX_DRAFT.drop(f); } return r; } : onSubmit;
+  const r = orig.call(this, title, body, sub, ok); const f = uxTopForm();
+  if (f) { UX_SNAP.set(f, uxFormVals(f));
+    /* forms that fill themselves in just after opening are not "changed": take the snapshot again until the person types */
+    let touched = false; f.addEventListener('input', ev => { if (ev.isTrusted) touched = true; }, true); f.addEventListener('change', ev => { if (ev.isTrusted) touched = true; }, true);
+    [0, 400].forEach(ms => setTimeout(() => { if (!touched && document.body.contains(f)) UX_SNAP.set(f, uxFormVals(f)); }, ms));
+    const d = UX_DRAFT.mine.has(UX_DRAFT.key(f)) ? null : UX_DRAFT.get(f);
+    if (d && d.v) { const bd = f.querySelector('.bd'); if (bd) bd.insertAdjacentHTML('afterbegin', `<div class="uxdraft rule"><b>A draft of this report was saved ${e(fdt(d.at))}.</b> <button type="button" class="btn sm" data-k="rs">Restore the draft</button> <button type="button" class="btn sm" data-k="rm">Delete the draft</button></div>`);
+      const bar = f.querySelector('.uxdraft'); if (bar) { bar.querySelector('[data-k=rs]').onclick = () => { UX_DRAFT.fill(f, d.v); bar.remove(); toast('Draft restored — check it and submit'); }; bar.querySelector('[data-k=rm]').onclick = () => { UX_DRAFT.drop(f); bar.remove(); }; } }
+    if (UX_DRAFT.key(f)) { const save = () => UX_DRAFT.save(f); f.addEventListener('input', save); f.addEventListener('change', save); const t = setInterval(() => { if (!document.body.contains(f)) { clearInterval(t); return; } save(); }, 5000); }
+  }
+  return r;
+})(modal);
+ACT15.close = () => uxDiscardOk(() => closeOv());
+ACT15.ovBack = () => uxDiscardOk(() => ovBack());
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && uxTopForm() && uxDirty()) { ev.stopImmediatePropagation(); ev.preventDefault(); uxDiscardOk(() => closeOv()); } }, true);
+
+/* ---- Sales & CRM sections have their own address (report: "Sales dashboard, Pre sales and Post sales all sit on #sales") ----
+   #sales/<section> (e.g. #sales/pipe, #sales/book, #sales/dash) opens that section and can be bookmarked or shared; the
+   address follows the section shown. Plain #sales keeps opening the person's first section. */
+parseRoute = (orig => function () { const m = /^#sales\/(\w+)$/.exec(location.hash || ''); orig(); if (m && typeof SALES_TABN !== 'undefined' && SALES_TABN[m[1]]) { S.salesTab = m[1]; route = 'sales'; } })(parseRoute);
+render = (orig => function () { const r = orig.apply(this, arguments);
+  try { if (route === 'sales' && S.ent === 'INH' && S.salesTab && typeof SALES_TABN !== 'undefined' && SALES_TABN[S.salesTab] && /^#sales(\/\w+)?$/.test(location.hash || '#sales') && location.hash !== '#sales/' + S.salesTab) history.replaceState(null, '', '#sales/' + S.salesTab); } catch (x) { /* address bar not writable (sandbox) */ }
+  return r; })(render);
+
+/* ---- each role's own short menu (report: "show each role its own 5–8 items and put everything else under More") ----
+   The side menu starts with "Your work" — the pages that role uses every day — open; every other group stays in the menu,
+   folded, without repeating those pages. "Show full menu" (bottom of the menu) brings back the full grouped menu for this
+   browser (screen-only S.navAllMode). Roles without a list keep the full menu. */
+const ROLE_MENU = {
+  'MD': ['dashboard', 'approvals', 'alerts', 'projects', 'sales', 'cost', 'billing', 'reports'],
+  'Project Planning Head': ['dashboard', 'approvals', 'projects', 'precon', 'wbs', 'schedule', 'tasks', 'reports'],
+  'PM – Commercial': ['dashboard', 'approvals', 'procurement', 'cost', 'billing', 'changes', 'reports'],
+  'PM – Civil': ['dashboard', 'approvals', 'projects', 'schedule', 'diary', 'mb', 'tasks', 'quality'],
+  'PMC': ['dashboard', 'approvals', 'projects', 'diary', 'quality', 'safety', 'reports'],
+  'Site Engineer': ['dashboard', 'diary', 'labour', 'procurement', 'tasks', 'attendance'],
+  'Quality Engineer': ['dashboard', 'quality', 'diary', 'tasks', 'approvals'],
+  'Safety Officer': ['dashboard', 'safety', 'diary', 'tasks', 'approvals'],
+  'Billing Engineer': ['dashboard', 'mb', 'billing', 'diary', 'approvals', 'reports'],
+  'Accounts': ['dashboard', 'billing', 'ledger', 'cost', 'sales', 'approvals', 'reports'],
+  'Sales Manager': ['sales', 'dashboard', 'approvals', 'tasks', 'reports'],
+  'Sales Executive': ['sales', 'tasks', 'attendance']
+};
+const uxRoleList = () => S.navAllMode === 'all' ? null : (ROLE_MENU[S.role] || null);
+const uxNavHome = () => uxRoleList() ? 'Your work' : 'Overview';
+function uxNav() {
+  const L = uxRoleList(); if (!L) return NAV;
+  const all = Object.fromEntries(NAV.flatMap(g => g[2].map(it => [it[0], it])));
+  const mine = L.filter(k => all[k] && canSee(k)); if (mine.length < 3) return NAV;
+  return [['Your work', 'var(--accent)', mine.map(k => all[k])]].concat(NAV.map(([g, c, it]) => [g, c, it.filter(x => !mine.includes(x[0]))]));
+}
+ACT15.uxNavAll = () => { S.navAllMode = S.navAllMode === 'all' ? '' : 'all'; S.navG = {}; save(); render(); };
+ACT15.uxNavOpenAll = () => { S.navG = S.navG || {}; const gs = [...document.querySelectorAll('#nav .ng')]; const on = gs.some(g => !g.classList.contains('open')); gs.forEach(g => { g.classList.toggle('open', on); const h = g.querySelector('h6'); if (h) { h.setAttribute('aria-expanded', on); S.navG[h.dataset.g] = on; } }); save(); const b = document.querySelector('[data-act="uxNavOpenAll"]'); if (b) b.textContent = on ? 'Fold all groups' : 'Open all groups'; };
+function uxNavPost() {
+  const nav = document.getElementById('nav'); if (!nav || nav.querySelector('.uxnavft')) return;
+  const last = [...nav.querySelectorAll('.ng')].pop(); if (!last) return;
+  const allOpen = [...nav.querySelectorAll('.ng')].every(g => g.classList.contains('open'));
+  last.insertAdjacentHTML('afterend', `<div class="uxnavft"><button type="button" class="btn sm" data-act="uxNavOpenAll">${allOpen ? 'Fold all groups' : 'Open all groups'}</button>${ROLE_MENU[S.role] ? `<button type="button" class="btn sm" data-act="uxNavAll">${S.navAllMode === 'all' ? 'Short menu for my role' : 'Show full menu'}</button>` : ''}</div>`);
+}
+render = (orig => function () { const r = orig.apply(this, arguments); try { uxNavPost(); } catch (x) { /* never stop the page */ } return r; })(render);
+
+/* ---- Daily site diary: days without a DPR are listed in red (report: "the list does not show the 29 days without a DPR") ----
+   For every project on site (stages 6–8) in the project filter, each day of the last 30 (from the project start) without a
+   DPR is listed, newest first, with "+ Enter DPR" while the day can still be entered (the DPR form allows the last 7 days). */
+(() => { const vd = V.diary; V.diary = (...a) => { const h = vd(...a); if (typeof h !== 'string') return h;
+  const ps = projs().filter(p => p.stage >= 6 && p.stage <= 8 && (S.pf === 'ALL' || S.pf === p.id));
+  const miss = []; ps.forEach(p => { const got = new Set(S.dprs.filter(d => d.pid === p.id).map(d => d.date)); for (let k = 1; k <= 30; k++) { const d = addDays(TODAY, -k); if (p.start && d < p.start) break; if (!got.has(d)) miss.push({ p, d, k }); } });
+  if (!miss.length) return h;
+  miss.sort((x, y) => y.d.localeCompare(x.d) || x.p.short.localeCompare(y.p.short));
+  const rows = miss.slice(0, 60).map(m => `<tr class="uxmiss"><td><b>${fds(m.d)}</b><div class="sm">${WDAY[dow(m.d)]}</div></td><td>${e(m.p.short)}</td><td><b>No DPR</b></td><td>${m.k <= 6 && canSee('diary') ? `<button type="button" class="btn sm" data-act="uxDprDay" data-pid="${m.p.id}" data-date="${m.d}">+ Enter DPR</button>` : '<span class="sm muted">older than 7 days — record the reason in the hindrance register</span>'}</td></tr>`).join('');
+  const box = card(`Days without a DPR — last 30 days ${pill(String(miss.length), 'bad')}`, `<div class="tbl"><table><thead><tr><th>Date</th><th>Project</th><th>DPR</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${miss.length > 60 ? `<p class="sm muted">Showing the latest 60 of ${miss.length}.</p>` : ''}`, '', true);
+  const i = h.indexOf('<div class="card'); return i >= 0 ? h.slice(0, i) + box + h.slice(i) : h + box; }; })();
+ACT15.uxDprDay = d => dprForm(d.pid, { ddate: d.date });
+
+/* ---- Billing for Vardan: customer dues live in Sales & CRM (report: "₹5.59 Cr in customer dues but the ageing table here is empty") ---- */
+(() => { const vb = V.billing; V.billing = (...a) => { const h = vb(...a); if (typeof h !== 'string' || S.ent !== 'INH') return h;
+  let dues = 0; try { dues = dashRec().tot; } catch (x) { /* sales data not loaded */ }
+  const box = `<div class="rule" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:14px"><span><b>Customer dues ${dues ? inr(dues) : ''} are kept in Sales & CRM → Post sales</b> — demands, receipts and ageing per booking. This page holds contractor bills and client RA bills, which Vardan's own projects mostly do not have.</span>${canSee('sales') ? '<a class="btn sm" href="#sales/coll">Open Post sales → Collections</a>' : ''}</div>`;
+  return uxAfterHead(h, box); }; })();
+/* puts html right after the page heading (before the first tiles, tabs, grid or card) */
+function uxAfterHead(h, html) { const m = /<div class="(?:kpis|tabs|grid|card|rule|billbar)[^"]*"/.exec(h); return m ? h.slice(0, m.index) + html + h.slice(m.index) : h + html; }
+
+/* ---------- phone notifications (first-call reminders) — needs the company server; server/push.js sends them ----------
+   A person switches them on for each phone ("Turn on notifications on this phone"); on an iPhone the app must first be
+   added to the Home Screen (iOS 16.4 or later). A tap on a notification opens the lead (#sales/lead/<id>). */
+const PUSH = { st: null, busy: false, synced: false };
+const pushCan = () => typeof SYNC !== 'undefined' && SYNC.mode === 'server' && 'serviceWorker' in navigator && 'Notification' in window;
+const pushIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+const pushU8 = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushReg() { const r = await Promise.race([navigator.serviceWorker.ready, new Promise(ok => setTimeout(() => ok(null), 4000))]); if (!r || !r.pushManager) throw new Error('nosupport'); return r; }
+async function pushCheck() {
+  let st = 'nosupport';
+  try { if (pushCan()) { if (!('PushManager' in window)) st = pushIos() ? 'ios' : 'nosupport'; else if (Notification.permission === 'denied') st = 'blocked'; else { const r = await pushReg(); st = (await r.pushManager.getSubscription()) ? 'on' : 'off'; } } } catch (x) { st = pushIos() ? 'ios' : 'nosupport'; }
+  if (st !== PUSH.st) { PUSH.st = st; if (typeof rerender === 'function') rerender(); }
+  return st;
+}
+async function pushSubscribe() { const r = await pushReg(); const k = await api('/push/key'); let s = await r.pushManager.getSubscription(); if (!s) s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushU8(k.key) }); await api('/push/sub', { sub: s.toJSON() }); try { localStorage.setItem('pm-push-want', '1'); } catch (x) { /* private mode */ } }
+/* after signing in on a phone that had them on: the subscription is tied to whoever is signed in now */
+async function pushResync() { if (PUSH.synced || !pushCan() || !SYNC.me) return; PUSH.synced = true; try { if (localStorage.getItem('pm-push-want') === '1' && Notification.permission === 'granted' && 'PushManager' in window) await pushSubscribe(); } catch (x) { /* tried again at the next sign-in */ } pushCheck(); }
+const pushForSales = () => ['Sales Executive', 'Sales Manager'].includes(S.role) && S.ent === 'INH';
+function pushCard(nudge) {
+  if (!pushCan()) return ''; if (PUSH.st === null) { pushCheck(); return ''; }
+  const st = PUSH.st; if (nudge && st !== 'off' && st !== 'ios') return '';
+  const what = pushForSales() ? 'A lead not called within ' + (+CSET().slaHrs || 2) + ' hours of being added reaches your phone, even when the app is closed' + (S.role === 'Sales Manager' ? ' (your team\'s late leads too)' : '') + '. Nothing is sent between ' + (+CSET().pushTo || 21) + ':00 and ' + (+CSET().pushFrom || 8) + ':00.' : 'Reminders for your work reach this phone even when the app is closed.';
+  const body = st === 'on' ? `<span class="pill good">On for this phone</span> <button type="button" class="btn sm" data-act="pushTest">Send a test</button> <button type="button" class="btn sm" data-act="pushOff">Turn off</button>`
+    : st === 'off' ? `<button type="button" class="btn ${nudge ? '' : 'pri'}" data-act="pushOn">Turn on notifications on this phone</button>`
+    : st === 'blocked' ? '<span class="pill warn">Blocked</span> <span class="sm muted">Notifications for this app are blocked in the browser. Allow them in the phone\'s settings for this site, then reopen the app.</span>'
+    : st === 'ios' ? '<span class="sm muted">On an iPhone: tap Share → <b>Add to Home Screen</b>, open the app from the Home Screen and sign in, then switch them on here (iOS 16.4 or later).</span>'
+    : '<span class="sm muted">This browser cannot receive notifications. Use Chrome on Android, or the app added to the Home Screen on an iPhone.</span>';
+  return `<div class="rule uxpush" style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:14px"><span><b>Phone notifications.</b> <span class="sm">${what}</span></span><span class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${body}</span></div>`;
+}
+Object.assign(ACT15, {
+  pushOn: async () => { if (PUSH.busy) return; PUSH.busy = true; try { const p = await Notification.requestPermission(); if (p !== 'granted') { toast(p === 'denied' ? 'Notifications were blocked. Allow them in the phone\'s settings for this site.' : 'Notifications were not allowed.'); } else { await pushSubscribe(); toast('Notifications are on for this phone'); log('Phone notifications switched on', null, 'Sign-in'); } } catch (x) { toast(x.message === 'nosupport' ? 'This browser cannot receive notifications. Use Chrome on Android, or the app added to the Home Screen on an iPhone.' : 'Could not switch them on. Check the phone is online and try again. (' + x.message + ')'); } PUSH.busy = false; pushCheck(); },
+  pushOff: async () => { try { const r = await pushReg(); const s = await r.pushManager.getSubscription(); if (s) { await api('/push/unsub', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe(); } localStorage.removeItem('pm-push-want'); toast('Notifications are off for this phone'); } catch (x) { toast('Could not switch them off: ' + x.message); } pushCheck(); },
+  pushTest: async () => { try { const r = await api('/push/test', {}); toast(r.sent ? 'Test sent — it should appear in a few seconds' : 'No phone answered. Turn notifications off and on again.'); } catch (x) { toast(x.message); } },
+});
+(() => { const vs = V.settings; V.settings = (...a) => { const h = vs(...a); return typeof h === 'string' && pushCan() ? uxAfterHead(h, pushCard()) : h; }; })();
+if (typeof w9Work === 'function') w9Work = (orig => function () { const h = orig.apply(this, arguments); if (pushForSales() && h && typeof h.html === 'string') h.html = pushCard(true) + h.html; return h; })(w9Work);
+/* a tapped notification: #sales/lead/<id> opens that lead's file in Sales & CRM */
+parseRoute = (orig => function () { const m = /^#sales\/lead\/([A-Za-z0-9_-]{1,40})$/.exec(location.hash || ''); orig(); if (m) { S.salesTab = 'pipe'; route = 'sales'; PUSH.lead = decodeURIComponent(m[1]); try { history.replaceState(null, '', '#sales/pipe'); } catch (x) { /* old browser */ } } })(parseRoute);
+render = (orig => function () { const r = orig.apply(this, arguments); if (PUSH.lead && S.ent === 'INH' && S.leads) { const id = PUSH.lead; PUSH.lead = null; setTimeout(() => { const l = LEADOF(id); if (!l) toast('That lead is no longer in the list'); else if (typeof leadSeen === 'function' && !leadSeen(l)) toast('That lead belongs to ' + l.owner); else ACT.leadView({ id }); }, 50); } if (typeof SYNC !== 'undefined' && SYNC.me && !PUSH.synced) pushResync(); return r; })(render);
+try { if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => { const u = ev.data && ev.data.pmOpen; if (u && typeof u === 'string' && new URL(u).origin === location.origin) { location.hash = new URL(u).hash || '#sales'; } }); } catch (x) { /* no service worker */ }
 
 const PMM = (() => {
 
@@ -14538,7 +14702,7 @@ const NAV = [
   ['Overview', '#3B82F6', [['dashboard', 'Dashboard'], ['attendance', 'Attendance & punch-in', 'GPS'], ['status', 'Status board'], ['approvals', 'Approvals'], ['alerts', 'Alerts & escalations'], ['activity', 'Activity log']]],
   ['Sales', '#E11D48', [['sales', 'Sales & CRM', 'Vardan']]],
   ['Planning', '#8B5CF6', [['projects', 'Projects'], ['precon', 'Pre-construction', 'D-01·02'], ['ratelib', 'Rate analysis library'], ['wbstemplates', 'WBS templates'], ['wbs', 'Project WBS'], ['tasks', 'Task manager'], ['raci', 'RACI matrix'], ['schedule', 'Schedule & look-ahead', 'D-05·06']]],
-  ['Site execution', '#F97316', [['diary', 'Daily site diary', 'D-08'], ['mb', 'Verification & MB', 'D-29'], ['labour', 'Labour', 'D-09'], ['quality', 'Quality', 'D-25–28'], ['safety', 'Safety', 'S-01–09'], ['changes', 'Changes, RFIs & submittals', 'D-15–38'], ['equipment', 'Equipment & machinery', 'Plant']]],
+  ['Site execution', '#F97316', [['diary', 'Daily site diary', 'D-08'], ['mb', 'Work verification (MB)', 'D-29'], ['labour', 'Labour', 'D-09'], ['quality', 'Quality', 'D-25–28'], ['safety', 'Safety', 'S-01–09'], ['changes', 'Changes, RFIs & submittals', 'D-15–38'], ['equipment', 'Equipment & machinery', 'Plant']]],
   ['Procurement', '#10B981', [['procurement', 'Procurement & stores', 'D-19–24 · RFQ']]],
   ['Commercial', '#EC4899', [['cost', 'Cost control', 'D-03·04'], ['billing', 'Billing & collections', 'D-30–35'], ['ledger', 'Accounts & Tally', 'Vouchers']]],
   ['Close-out', '#06B6D4', [['handover', 'Handover & DLP', 'D-45·46']]],
@@ -14556,7 +14720,7 @@ function render() {
   const lp = document.getElementById('acct'); if (!ACCT[S.ent]) { lp.hidden = false; lp.innerHTML = landing(); document.getElementById('app').hidden = true; return; } lp.hidden = true; document.getElementById('app').hidden = false; syncUser();
   if (S.pf !== 'ALL' && !entOk(P(S.pf))) S.pf = 'ALL'; if (route.startsWith('project-') && !entOk(P(route.slice(8).toUpperCase()))) { route = 'projects'; }
   const al = alerts(); const myq = pendingFor(S.role).length;
-  document.getElementById('nav').innerHTML = `<div class="brand"><div class="mark" style="background:${ACCT[S.ent].c}">${ACCT[S.ent].m}</div><div><b>Project Management</b><small>${ACCT[S.ent].n}</small></div></div><button class="acctsw" data-act="switchAcct">⇄ Switch account</button>` + NAV.map(([g, col, items]) => [g, col, items.filter(([k]) => canSee(k))]).filter(x => x[2].length).map(([g, col, items]) => { const isOn = k => route === k || (k === 'projects' && route.startsWith('project-')) || (k === 'precon' && route.startsWith('enq-')) || (k === 'sops' && route.startsWith('sop-')); const here = items.some(([k]) => isOn(k)); const ov = (S.navG || {})[g]; const open = ov !== undefined ? ov : (here || g === 'Overview'); const cnt = items.reduce((n, [k]) => n + (k === 'approvals' ? myq : k === 'alerts' ? al.filter(a => a.sev === 'critical').length : 0), 0); return `<div class="ng ${open ? 'open' : ''}"><h6 style="--g:${col}" data-act="navg" data-g="${g}" role="button" tabindex="0" aria-expanded="${open}">${g}${!open && cnt ? `<span class="cnt">${cnt}</span>` : ''}<i class="chev" aria-hidden="true">›</i></h6><div class="ngi">` + items.map(([k, t, c]) => `<a href="#${k}" style="--g:${col}" class="${isOn(k) ? 'on' : ''}"><span>${t}</span>${k === 'approvals' && myq ? `<span class="cnt">${myq}</span>` : k === 'alerts' ? `<span class="cnt">${al.filter(a => a.sev === 'critical').length}</span>` : k === 'mb' && mbPendN() ? `<span class="cnt">${mbPendN()}</span>` : ''}</a>${k === 'sales' && window.salesSubNav ? salesSubNav() : ''}`).join('') + '</div></div>'; }).join('') + (demoCopy() ? `<a href="#" data-act="reset" class="navreset"><span>Reset demo data</span></a>` : '');
+  document.getElementById('nav').innerHTML = `<div class="brand"><div class="mark" style="background:${ACCT[S.ent].c}">${ACCT[S.ent].m}</div><div><b>Project Management</b><small>${ACCT[S.ent].n}</small></div></div><button class="acctsw" data-act="switchAcct">⇄ Switch account</button>` + uxNav().map(([g, col, items]) => [g, col, items.filter(([k]) => canSee(k))]).filter(x => x[2].length).map(([g, col, items]) => { const isOn = k => route === k || (k === 'projects' && route.startsWith('project-')) || (k === 'precon' && route.startsWith('enq-')) || (k === 'sops' && route.startsWith('sop-')); const here = items.some(([k]) => isOn(k)); const ov = (S.navG || {})[g]; const open = ov !== undefined ? ov : (here || g === uxNavHome()); const cnt = items.reduce((n, [k]) => n + (k === 'approvals' ? myq : k === 'alerts' ? al.filter(a => a.sev === 'critical').length : 0), 0); return `<div class="ng ${open ? 'open' : ''}"><h6 style="--g:${col}" data-act="navg" data-g="${g}" role="button" tabindex="0" aria-expanded="${open}">${g}${!open && cnt ? `<span class="cnt">${cnt}</span>` : ''}<i class="chev" aria-hidden="true">›</i></h6><div class="ngi">` + items.map(([k, t, c]) => `<a href="#${k}" style="--g:${col}" class="${isOn(k) ? 'on' : ''}"><span>${t}</span>${k === 'approvals' && myq ? `<span class="cnt">${myq}</span>` : k === 'alerts' ? `<span class="cnt">${al.filter(a => a.sev === 'critical').length}</span>` : k === 'mb' && mbPendN() ? `<span class="cnt">${mbPendN()}</span>` : ''}</a>${k === 'sales' && window.salesSubNav ? salesSubNav() : ''}`).join('') + '</div></div>'; }).join('') + (demoCopy() ? `<a href="#" data-act="reset" class="navreset"><span>Reset demo data</span></a>` : '');
   const title = route.startsWith('project-') ? 'Project' : route.startsWith('enq-') ? 'Enquiry workspace' : route.startsWith('sop-') ? 'SOP' : TITLES[route];
   const sec_ = SECOF[route.startsWith('project-') ? 'projects' : route.startsWith('enq-') ? 'precon' : route.startsWith('sop-') ? 'sops' : route] || ['Overview', '#3B82F6']; window.SECNAME = sec_[0]; document.getElementById('app').style.setProperty('--sec', sec_[1]);
   document.getElementById('top').innerHTML = `<div class="crumb"><button class="btn sm menu" data-act="menu" aria-label="Menu">☰</button>${e(title)}</div><div class="ctx"><span class="acctchip" style="--ac:${ACCT[S.ent].c}"><b>${ACCT[S.ent].m}</b>${ACCT[S.ent].n}</span><label for="userSel">User</label><select id="userSel" data-user="1" title="Signed-in user · role">${userOpts()}</select><span class="today">${WDAY[dow(TODAY)]} ${fd(TODAY)} · ${nowHM()}</span>${demoCopy() ? '<span class="demo" title="Demo copy: sample data, kept in this browser only, dated ' + fd(DEMO_DAY) + '">Demo data</span>' : ''}</div>`;
@@ -14676,7 +14840,7 @@ function decide(id, ok) {
 
 /* ---------- events ---------- */
 function landing() {
-  const tile = k => { const ps = S.projects.filter(p => p.ent === k); const ex = ps.filter(p => p.stage >= 6 && p.stage <= 8); return `<button class="acct" data-act="pickAcct" data-v="${k}" style="--ac:${ACCT[k].c}"><span class="am">${ACCT[k].m}</span><b>${ACCT[k].n}</b><span class="as">${ACCT[k].s}</span><span class="astats"><span><b>${ps.length}</b> projects</span><span><b>${ex.length}</b> on site</span><span><b>${inr(ps.reduce((s, p) => s + p.value + p.vars, 0))}</b> value</span></span><span class="ago">Open account →</span></button>`; };
+  const tile = k => { const ps = S.projects.filter(p => p.ent === k); const ex = ps.filter(p => p.stage >= 6 && p.stage <= 8); return `<button type="button" class="acct" data-act="pickAcct" data-v="${k}" aria-label="Open ${e(ACCT[k].n)} — ${e(ACCT[k].s)}" style="--ac:${ACCT[k].c}"><span class="am" aria-hidden="true">${ACCT[k].m}</span><b>${ACCT[k].n}</b><span class="as">${ACCT[k].s}</span><span class="astats"><span><b>${ps.length}</b> projects</span><span><b>${ex.length}</b> on site</span><span><b>${inr(ps.reduce((s, p) => s + p.value + p.vars, 0))}</b> value</span></span><span class="ago">Open account →</span></button>`; };
   return `<div class="landing"><div class="lhead"><div class="code">CONSTRUCTION PROJECT MANAGEMENT</div><h1>Project Management</h1><p>Choose an account. Each account holds only its own projects, approvals, reports and SOP workflows.</p></div><div class="accts">${tile('EPC')}${tile('INH')}</div><div class="lfoot"><label for="roleSel0">Sign in as</label><select id="roleSel0" data-bind="role">${ROLES.map(r => `<option ${S.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>${demoCopy() ? '<span class="demo">Demo data</span>' : ''}</div></div>`;
 }
 const ACT = window.ACT = {

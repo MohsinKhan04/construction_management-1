@@ -4,7 +4,7 @@
    Run: DATABASE_URL=postgres://… ADMIN_INITIAL_PASSWORD=… node server/server.js */
 const http = require('http'); const fs = require('fs'); const path = require('path'); const crypto = require('crypto'); const zlib = require('zlib'); const { promisify } = require('util');
 const { createDb, migrate } = require('./db'); const { applyPatch, kindOf } = require('./merge');
-const datefix = require('./datefix'); const backup = require('./backup');
+const datefix = require('./datefix'); const backup = require('./backup'); const push = require('./push');
 
 const PORT = +(process.env.PORT || 3000);
 const ROOT = path.resolve(process.env.STATIC_DIR || path.join(__dirname, '..'));
@@ -127,6 +127,17 @@ R['POST /api/login'] = async (req, res) => {
 };
 R['POST /api/logout'] = async (req, res, u) => { const tok = cookieOf(req, 'pm_sid'); if (tok) await db.query('DELETE FROM sessions WHERE token_hash = $1 RETURNING user_id', [sha256(tok)]); if (u) await authLog(req, u.login, u.id, 'logout', true); send(res, 200, { ok: true }, { 'Set-Cookie': sessCookie(req, '', 0) }); };
 R['GET /api/me'] = async (req, res, u) => { if (!u) return fail(res, 401, 'Not signed in'); send(res, 200, { user: pubUser(u), mustChange: !!u.must_change, admin: await isAdmin(u) }); };
+/* phone notifications: the public key, switch on / off for this phone, a test message */
+R['GET /api/push/key'] = async (req, res, u) => { if (!u) return fail(res, 401, 'Not signed in'); push.setContact(req.headers['x-forwarded-host'] && TRUST_PROXY ? req.headers['x-forwarded-host'] : req.headers.host); const k = await push.keys(db); const n = (await db.query('SELECT count(*)::int AS n FROM push_subs WHERE user_id = $1', [u.id]))[0].n; send(res, 200, { key: k.pub, phones: n }); };
+R['POST /api/push/sub'] = async (req, res, u) => {
+  if (!u) return fail(res, 401, 'Not signed in'); const b = await readBody(req, MAX_AUTH_BODY); const s = b && b.sub, k = s && s.keys;
+  if (!s || !push.endpointOk(s.endpoint) || !k || !/^[A-Za-z0-9_-]{80,100}$/.test(String(k.p256dh)) || !/^[A-Za-z0-9_-]{16,40}$/.test(String(k.auth))) return fail(res, 400, 'This browser gave a subscription the server cannot use.');
+  push.setContact(req.headers['x-forwarded-host'] && TRUST_PROXY ? req.headers['x-forwarded-host'] : req.headers.host);
+  await db.query('INSERT INTO push_subs (endpoint, user_id, p256dh, auth, ua) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (endpoint) DO UPDATE SET user_id = $2, p256dh = $3, auth = $4, ua = $5, fails = 0 RETURNING endpoint', [String(s.endpoint), u.id, String(k.p256dh), String(k.auth), str(req.headers['user-agent'], 200)]);
+  await authLog(req, u.login, u.id, 'phone notifications on', true); send(res, 200, { ok: true });
+};
+R['POST /api/push/unsub'] = async (req, res, u) => { if (!u) return fail(res, 401, 'Not signed in'); const b = await readBody(req, MAX_AUTH_BODY); await db.query('DELETE FROM push_subs WHERE endpoint = $1 AND user_id = $2 RETURNING endpoint', [String(b && b.endpoint || ''), u.id]); send(res, 200, { ok: true }); };
+R['POST /api/push/test'] = async (req, res, u) => { if (!u) return fail(res, 401, 'Not signed in'); const r = await push.sendTo(db, u.id, { title: 'Notifications are on', body: 'First-call reminders will reach this phone.', url: '/#sales', tag: 'pm-test' }, push.contact()); send(res, 200, r); };
 R['POST /api/password'] = async (req, res, u) => {
   if (!u) return fail(res, 401, 'Not signed in'); const b = await readBody(req, MAX_AUTH_BODY);
   const r = await db.query('SELECT pw_hash FROM users WHERE id = $1', [u.id]); if (!(await checkPw(str(b.current, 200), r[0].pw_hash))) { await authLog(req, u.login, u.id, 'password-change-failed', false); return fail(res, 400, 'The current password is not correct.'); }
@@ -291,7 +302,7 @@ R['PUT /api/users/:id'] = async (req, res, u, id) => {
   const b = await readBody(req, MAX_AUTH_BODY); const f = userFields(Object.assign(pubUser(cur), b)); if (!f.name || !f.role) return fail(res, 400, 'Name and role are needed.');
   if ((f.role === 'MD' || cur.role === 'MD') && u.role !== 'MD' && f.role !== cur.role) return fail(res, 403, 'Only the MD can change the MD role.'); if (id === u.id && (!f.active || f.role !== cur.role)) return fail(res, 400, 'You cannot change your own role or deactivate yourself.');
   await db.query('UPDATE users SET name=$2, email=$3, phone=$4, role=$5, ents=$6::jsonb, scope=$7, locs=$8::jsonb, pids=$9::jsonb, mods=$10::jsonb, active=$11, updated_at=now() WHERE id=$1 RETURNING id', [id, f.name, f.email, f.phone, f.role, JSON.stringify(f.ents), f.scope, JSON.stringify(f.locs), JSON.stringify(f.pids), f.mods ? JSON.stringify(f.mods) : null, f.active ? 'true' : 'false']);
-  if (!f.active) await db.query('DELETE FROM sessions WHERE user_id = $1 RETURNING user_id', [id]); await authLog(req, u.login, u.id, 'user-updated ' + cur.login, true);
+  if (!f.active) { await db.query('DELETE FROM sessions WHERE user_id = $1 RETURNING user_id', [id]); await db.query('DELETE FROM push_subs WHERE user_id = $1 RETURNING endpoint', [id]); } await authLog(req, u.login, u.id, 'user-updated ' + cur.login, true);
   send(res, 200, { user: pubUser((await db.query(`SELECT ${USER_COLS} FROM users WHERE id = $1`, [id]))[0]) });
 };
 R['POST /api/users/:id/reset'] = async (req, res, u, id) => {
@@ -383,6 +394,7 @@ async function start() {
     await db.query("INSERT INTO users (id, login, pw_hash, must_change, name, role, ents, scope) VALUES ('U1', 'admin', $1, true, 'Director', 'MD', '[\"EPC\",\"INH\"]'::jsonb, 'all') RETURNING id", [await hashPw(pw)]);
     console.log(shown ? `First administrator created. User ID: admin  Temporary password: ${pw}  (shown once — change it at first sign-in)` : 'First administrator created with ADMIN_INITIAL_PASSWORD. User ID: admin (change the password at first sign-in).'); }
   await db.query("DELETE FROM sessions WHERE expires_at < now() RETURNING user_id");
+  if (process.env.PUSH_OFF !== '1') push.start(db);
   server.listen(PORT, () => console.log(`Project Management server on port ${PORT}`));
 }
 if (require.main === module) start().catch(e => { console.error('Start failed:', e.message); process.exit(1); });

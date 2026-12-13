@@ -36,3 +36,10 @@ CREATE TABLE IF NOT EXISTS datefix_runs (
 -- The existing Sales / CRM user becomes the Sales Manager; both new roles start with the old role's module access.
 UPDATE users SET role = 'Sales Manager', updated_at = now() WHERE role = 'Sales / CRM';
 UPDATE collections SET data = (data - 'Sales / CRM') || jsonb_build_object('Sales Manager', COALESCE(data -> 'Sales Manager', data -> 'Sales / CRM'), 'Sales Executive', COALESCE(data -> 'Sales Executive', data -> 'Sales / CRM')), version = version + 1, updated_at = now() WHERE name = 'roleAcc' AND jsonb_typeof(data) = 'object' AND data ? 'Sales / CRM';
+-- phone notifications (Web Push): one row per phone/browser that switched them on; the key pair when not set on the server
+CREATE TABLE IF NOT EXISTS push_subs (
+  endpoint text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE, p256dh text NOT NULL, auth text NOT NULL,
+  ua text, created_at timestamptz NOT NULL DEFAULT now(), last_ok timestamptz, fails int NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS push_subs_user ON push_subs (user_id);
+CREATE TABLE IF NOT EXISTS push_sent (key text PRIMARY KEY, user_id text, at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS push_keys (id int PRIMARY KEY, pub text NOT NULL, priv text NOT NULL);

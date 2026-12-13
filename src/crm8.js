@@ -15,7 +15,7 @@ SET_LBL.push(['nurtureAuto', 'Nurture: mark Lost automatically after (days in Nu
   ['staleDays', 'Cheque older than (days) is refused as stale'], ['bounceChg', 'Cheque bounce charges (₹)'], ['bounceDays', 'Bounce charges due within (days)'], ['chqAlert', 'Alert when a cheque is not cleared after (days)'], ['reraAcct', 'Share of each instalment for the RERA account (%)'],
   ['agDue', 'Ageing: "due soon" — days before the due date'], ['ag1', 'Ageing bucket 1 ends at (days overdue)'], ['ag2', 'Ageing bucket 2 ends at (days overdue)'], ['ag3', 'Ageing bucket 3 ends at (days overdue)'], ['ag4', 'Ageing bucket 4 ends at (days overdue) — later is the last bucket'], ['apHrs', 'Alert when an approval waits more than (hours)']);
 const SET_GRP = [
-  ['Leads and follow-ups', ['slaHrs', 'cnrN', 'cnrDays', 'nurtureLost', 'nurtureAuto', 'reschMax', 'dupDays', 'fuAlert', 'visAlert']],
+  ['Leads and follow-ups', ['slaHrs', 'pushFrom', 'pushTo', 'cnrN', 'cnrDays', 'nurtureLost', 'nurtureAuto', 'reschMax', 'dupDays', 'fuAlert', 'visAlert']],
   ['Units, discount and booking', ['holdHrs', 'holdsPerLead', 'discLimit', 'discMax', 'reraPct', 'agrDays', 'docD1', 'docD3', 'docD4', 'docD5', 'appsMax']],
   ['Demands and collections', ['credit', 'interest', 'cashLimit', 'staleDays', 'bounceChg', 'bounceDays', 'chqAlert', 'reraAcct', '#gst', '#bank']],
   ['Ageing buckets', ['agDue', 'ag1', 'ag2', 'ag3', 'ag4']],

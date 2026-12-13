@@ -243,7 +243,7 @@ function slaNtf() {
   const late = S.leads.filter(l => l.at && String(l.at).slice(0, 10) >= lim && (sm || l.owner === me) && entOk(P(l.pid)) && slaLate(l)); if (!late.length) return out;
   const due = l => tsAdd(l.at, h * 60), hrs = `${h} hour${h === 1 ? '' : 's'}`;
   const push = (key, at, t, pid, from, act) => out.push({ key, at, mine: 0, a: { id: key, pseudo: 1, kind: 'sla', pid, status: 'Pending', t, from, at, ntfAct: act } });
-  const one = l => push('SLA|' + l.id, due(l), `First call overdue — ${l.name} · ${l.phone || ''}${l.owner !== me ? ' (' + (l.owner || 'unassigned') + ')' : ''}`, l.pid, `${lSrc(l.src)}, logged ${String(l.at).slice(0, 10) === TODAY ? 'today ' + String(l.at).slice(11, 16) : fdt(String(l.at).slice(0, 16))} — not called within ${hrs}`,
+  const one = l => push('SLA|' + l.id, due(l), `First call overdue — ${l.name} · ${phoneTxt(l.phone)}${l.owner !== me ? ' (' + (l.owner || 'unassigned') + ')' : ''}`, l.pid, `${lSrc(l.src)}, logged ${String(l.at).slice(0, 10) === TODAY ? 'today ' + String(l.at).slice(11, 16) : fdt(String(l.at).slice(0, 16))} — not called within ${hrs}`,
     `${w9Tel(l.phone)}<button type="button" class="btn sm" data-act="leadLog" data-id="${e(l.id)}">Log the call</button><button type="button" class="btn sm" data-act="leadView" data-id="${e(l.id)}">Open lead</button>`);
   const many = (key, L, t) => { const last = L.reduce((a, l) => due(l) > a ? due(l) : a, '');
     push(key, last, t, L[0].pid, `${L.length} lead${L.length === 1 ? '' : 's'} not called within ${hrs} — ${L.slice(0, 3).map(l => l.name).join(', ')}${L.length > 3 ? '…' : ''}`, `<button type="button" class="btn sm" data-act="slaList" data-pid="${e(L[0].pid)}">Open the list</button>`); };

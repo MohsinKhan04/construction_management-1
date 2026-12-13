@@ -57,7 +57,7 @@ window.erpPost = () => {
     ctx.insertAdjacentHTML('beforeend', `<a class="tbi" href="#" data-act="ntfOpen" title="Notifications" aria-label="Notifications">${erpIc('bell', 18)}${ntfUnread() ? `<span class="tbc">${ntfUnread()}</span>` : ''}</a><button class="tbi" data-act="chatOpen" title="Help & assistant" aria-label="Help">${erpIc('help', 18)}</button>`);
     const lab = ctx.querySelector('label[for=userSel]'); if (lab) lab.remove(); }
   const ph = document.querySelector('#work .ph'); if (ph && !ph.querySelector('.phi')) { const p = ph.querySelector('p'); const h = ph.querySelector('h1'); const ey = ph.querySelector('.eyebrow');
-    if (ey) ey.innerHTML = `<a href="#dashboard">${erpIc('home', 13)}</a><span>/</span>${e(ey.textContent)}<span>/</span><b>${e(h ? h.textContent : '')}</b>`;
+    if (ey) ey.innerHTML = `<a href="#dashboard" aria-label="Dashboard" title="Dashboard">${erpIc('home', 13)}</a><span>/</span>${e(ey.textContent)}<span>/</span><b>${e(h ? h.textContent : '')}</b>`;
     if (p && h && p.textContent.length > 70) { p.classList.add('phd'); h.insertAdjacentHTML('beforeend', ` <button class="phi" data-act="phInfo" title="About this page" aria-label="About this page" aria-expanded="false">${erpIc('info', 16)}</button>`); } }
 };
 document.addEventListener('input', ev => { if (ev.target.id !== 'gsq') return; const r = ev.target.parentNode.querySelector('.gsr'); const L = gsearch(ev.target.value); r.hidden = !ev.target.value.trim(); r.innerHTML = L.length ? L.map((x, i) => `<a href="${x.href}" class="${i ? '' : 'on'}"><b>${e(x.t)}</b><small>${e(x.sub)}</small></a>`).join('') : '<div class="gsn">No matches</div>'; });

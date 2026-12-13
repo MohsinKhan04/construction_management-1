@@ -30,7 +30,7 @@ const CRM_DEF = {
   chg: [['Stamp duty', '% of value', '7', '0', 'Agreement registration', 'Customer direct'], ['Registration fee', '% of value', '1', '30000', 'Agreement registration', 'Customer direct'], ['DHC', 'Fixed', '1500', '0', 'Agreement registration', 'Customer direct'], ['Legal documentation', 'Fixed', '10000', '0', 'Agreement stage', 'Company'], ['Water + electric meter', 'Fixed', '50000', '0', 'Before possession', 'Company'], ['Maintenance', 'Fixed', '15000', '0', 'Before possession', 'Company'], ['Transformer', 'Fixed', '20000', '0', 'Before possession', 'Company']],
   holidays: [],
   planFor: { P2: 'CLP' },
-  set: { slaHrs: 2, holdHrs: 72, cnrN: 5, cnrDays: 10, nurtureLost: 30, discLimit: 3, credit: 15, agrDays: 30, docD1: 7, docD3: 15, docD4: 30, docD5: 30, interest: 0, cashLimit: 199999, brokerage: 1, cplTarget: 250, weeklyOff: 2, wkndWeight: 2, rLeadQual: 40, rQualVisit: 40, rVisitNeg: 40, rNegBkg: 25 },
+  set: { slaHrs: 2, pushFrom: 8, pushTo: 21, holdHrs: 72, cnrN: 5, cnrDays: 10, nurtureLost: 30, discLimit: 3, credit: 15, agrDays: 30, docD1: 7, docD3: 15, docD4: 30, docD5: 30, interest: 0, cashLimit: 199999, brokerage: 1, cplTarget: 250, weeklyOff: 2, wkndWeight: 2, rLeadQual: 40, rQualVisit: 40, rVisitNeg: 40, rNegBkg: 25 },
 };
 const CM = k => { const o = S.crmCfg && S.crmCfg[k]; return o !== undefined && o !== null ? o : CRM_DEF[k]; };
 const CSET = () => Object.assign({}, CRM_DEF.set, (S.crmCfg && S.crmCfg.set) || {});

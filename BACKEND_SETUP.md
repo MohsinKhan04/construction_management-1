@@ -100,6 +100,15 @@ The assistant (the ✦ Ask button), AI reading of messy BOQ files and the AI WBS
 
 Only signed-in users can use it, each within the daily limit. Test it with `npm run test:ai` (uses a fake AI service, no key needed).
 
+## Phone notifications (first-call reminders)
+
+Nothing to set up: the server makes its own key pair the first time someone switches notifications on and keeps it in the database (table `push_keys`). To use your own keys instead, set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` on Railway (base64url, the usual Web Push format); never share the private key. `PUSH_OFF=1` stops the reminders.
+
+- Each person switches them on per phone: **Sales & CRM → My work** (Sales Executive, Sales Manager) or **Settings → Phone notifications** → "Turn on notifications on this phone", then allow notifications.
+- Android: Chrome works as is (installing the app is better). iPhone: iOS 16.4 or later, and only from the app **added to the Home Screen** (Share → Add to Home Screen), opened from there.
+- Every minute the server looks for leads not called within the first-call time (Sales & CRM settings, default 2 hours) and sends each lead once to its owner and to the Sales Manager. Nothing is sent outside the hours in the settings (default 8:00–21:00, India time); those go out next morning. Only leads of the last 3 days are sent.
+- Tapping a notification opens the lead in Sales & CRM.
+
 ## Backups
 
 Two kinds of backup, used together:

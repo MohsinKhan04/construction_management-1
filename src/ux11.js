@@ -215,3 +215,44 @@ ACT15.uxDprDay = d => dprForm(d.pid, { ddate: d.date });
   return uxAfterHead(h, box); }; })();
 /* puts html right after the page heading (before the first tiles, tabs, grid or card) */
 function uxAfterHead(h, html) { const m = /<div class="(?:kpis|tabs|grid|card|rule|billbar)[^"]*"/.exec(h); return m ? h.slice(0, m.index) + html + h.slice(m.index) : h + html; }
+
+/* ---------- phone notifications (first-call reminders) — needs the company server; server/push.js sends them ----------
+   A person switches them on for each phone ("Turn on notifications on this phone"); on an iPhone the app must first be
+   added to the Home Screen (iOS 16.4 or later). A tap on a notification opens the lead (#sales/lead/<id>). */
+const PUSH = { st: null, busy: false, synced: false };
+const pushCan = () => typeof SYNC !== 'undefined' && SYNC.mode === 'server' && 'serviceWorker' in navigator && 'Notification' in window;
+const pushIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+const pushU8 = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushReg() { const r = await Promise.race([navigator.serviceWorker.ready, new Promise(ok => setTimeout(() => ok(null), 4000))]); if (!r || !r.pushManager) throw new Error('nosupport'); return r; }
+async function pushCheck() {
+  let st = 'nosupport';
+  try { if (pushCan()) { if (!('PushManager' in window)) st = pushIos() ? 'ios' : 'nosupport'; else if (Notification.permission === 'denied') st = 'blocked'; else { const r = await pushReg(); st = (await r.pushManager.getSubscription()) ? 'on' : 'off'; } } } catch (x) { st = pushIos() ? 'ios' : 'nosupport'; }
+  if (st !== PUSH.st) { PUSH.st = st; if (typeof rerender === 'function') rerender(); }
+  return st;
+}
+async function pushSubscribe() { const r = await pushReg(); const k = await api('/push/key'); let s = await r.pushManager.getSubscription(); if (!s) s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushU8(k.key) }); await api('/push/sub', { sub: s.toJSON() }); try { localStorage.setItem('pm-push-want', '1'); } catch (x) { /* private mode */ } }
+/* after signing in on a phone that had them on: the subscription is tied to whoever is signed in now */
+async function pushResync() { if (PUSH.synced || !pushCan() || !SYNC.me) return; PUSH.synced = true; try { if (localStorage.getItem('pm-push-want') === '1' && Notification.permission === 'granted' && 'PushManager' in window) await pushSubscribe(); } catch (x) { /* tried again at the next sign-in */ } pushCheck(); }
+const pushForSales = () => ['Sales Executive', 'Sales Manager'].includes(S.role) && S.ent === 'INH';
+function pushCard(nudge) {
+  if (!pushCan()) return ''; if (PUSH.st === null) { pushCheck(); return ''; }
+  const st = PUSH.st; if (nudge && st !== 'off' && st !== 'ios') return '';
+  const what = pushForSales() ? 'A lead not called within ' + (+CSET().slaHrs || 2) + ' hours of being added reaches your phone, even when the app is closed' + (S.role === 'Sales Manager' ? ' (your team\'s late leads too)' : '') + '. Nothing is sent between ' + (+CSET().pushTo || 21) + ':00 and ' + (+CSET().pushFrom || 8) + ':00.' : 'Reminders for your work reach this phone even when the app is closed.';
+  const body = st === 'on' ? `<span class="pill good">On for this phone</span> <button type="button" class="btn sm" data-act="pushTest">Send a test</button> <button type="button" class="btn sm" data-act="pushOff">Turn off</button>`
+    : st === 'off' ? `<button type="button" class="btn ${nudge ? '' : 'pri'}" data-act="pushOn">Turn on notifications on this phone</button>`
+    : st === 'blocked' ? '<span class="pill warn">Blocked</span> <span class="sm muted">Notifications for this app are blocked in the browser. Allow them in the phone\'s settings for this site, then reopen the app.</span>'
+    : st === 'ios' ? '<span class="sm muted">On an iPhone: tap Share → <b>Add to Home Screen</b>, open the app from the Home Screen and sign in, then switch them on here (iOS 16.4 or later).</span>'
+    : '<span class="sm muted">This browser cannot receive notifications. Use Chrome on Android, or the app added to the Home Screen on an iPhone.</span>';
+  return `<div class="rule uxpush" style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:14px"><span><b>Phone notifications.</b> <span class="sm">${what}</span></span><span class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${body}</span></div>`;
+}
+Object.assign(ACT15, {
+  pushOn: async () => { if (PUSH.busy) return; PUSH.busy = true; try { const p = await Notification.requestPermission(); if (p !== 'granted') { toast(p === 'denied' ? 'Notifications were blocked. Allow them in the phone\'s settings for this site.' : 'Notifications were not allowed.'); } else { await pushSubscribe(); toast('Notifications are on for this phone'); log('Phone notifications switched on', null, 'Sign-in'); } } catch (x) { toast(x.message === 'nosupport' ? 'This browser cannot receive notifications. Use Chrome on Android, or the app added to the Home Screen on an iPhone.' : 'Could not switch them on. Check the phone is online and try again. (' + x.message + ')'); } PUSH.busy = false; pushCheck(); },
+  pushOff: async () => { try { const r = await pushReg(); const s = await r.pushManager.getSubscription(); if (s) { await api('/push/unsub', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe(); } localStorage.removeItem('pm-push-want'); toast('Notifications are off for this phone'); } catch (x) { toast('Could not switch them off: ' + x.message); } pushCheck(); },
+  pushTest: async () => { try { const r = await api('/push/test', {}); toast(r.sent ? 'Test sent — it should appear in a few seconds' : 'No phone answered. Turn notifications off and on again.'); } catch (x) { toast(x.message); } },
+});
+(() => { const vs = V.settings; V.settings = (...a) => { const h = vs(...a); return typeof h === 'string' && pushCan() ? uxAfterHead(h, pushCard()) : h; }; })();
+if (typeof w9Work === 'function') w9Work = (orig => function () { const h = orig.apply(this, arguments); if (pushForSales() && h && typeof h.html === 'string') h.html = pushCard(true) + h.html; return h; })(w9Work);
+/* a tapped notification: #sales/lead/<id> opens that lead's file in Sales & CRM */
+parseRoute = (orig => function () { const m = /^#sales\/lead\/([A-Za-z0-9_-]{1,40})$/.exec(location.hash || ''); orig(); if (m) { S.salesTab = 'pipe'; route = 'sales'; PUSH.lead = decodeURIComponent(m[1]); try { history.replaceState(null, '', '#sales/pipe'); } catch (x) { /* old browser */ } } })(parseRoute);
+render = (orig => function () { const r = orig.apply(this, arguments); if (PUSH.lead && S.ent === 'INH' && S.leads) { const id = PUSH.lead; PUSH.lead = null; setTimeout(() => { const l = LEADOF(id); if (!l) toast('That lead is no longer in the list'); else if (typeof leadSeen === 'function' && !leadSeen(l)) toast('That lead belongs to ' + l.owner); else ACT.leadView({ id }); }, 50); } if (typeof SYNC !== 'undefined' && SYNC.me && !PUSH.synced) pushResync(); return r; })(render);
+try { if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => { const u = ev.data && ev.data.pmOpen; if (u && typeof u === 'string' && new URL(u).origin === location.origin) { location.hash = new URL(u).hash || '#sales'; } }); } catch (x) { /* no service worker */ }
