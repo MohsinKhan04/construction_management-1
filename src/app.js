@@ -10,6 +10,9 @@ const P = id => S.projects.find(p => p.id === id);
 const pname = id => { const p = P(id); return p ? p.short : '—'; };
 const entOk = p => p ? p.ent === S.ent && scopeOk(p) : S.ent === 'EPC';
 const firstP = (f = () => true) => (S.projects.filter(entOk).find(f) || {}).id;
+/* the SOP code printed on reports, per account (usability review: the Vardan DPR carried Matri's MIPL/OPS/SOP-04); set in Settings */
+const DOC_CODE_DEF = { EPC: 'MIPL/OPS/SOP-04', INH: '' };
+const docCodeOf = ent => { const c = S.docCodes && S.docCodes[ent]; return c != null ? String(c).trim() : DOC_CODE_DEF[ent] || ''; };
 const ACCT = { EPC: { n: 'Matri Globe Turnkey', s: 'EPC contracting', m: 'MG', c: '#E9A23B' }, INH: { n: 'Vardan Buildcon', s: 'In-house developments', m: 'VB', c: '#10B981' } };
 const projs = () => S.projects.filter(entOk);
 const byP = arr => arr.filter(x => entOk(x.pid ? P(x.pid) : null));
@@ -170,7 +173,7 @@ V.approvals = () => {
       { t: 'Approver', f: a => pill(approvalRole(a), approvalRole(a) === 'MD' ? 'warn' : 'info') },
       { t: '', f: a => a.status === 'Pending' ? (approvalRole(a) === S.role ? `<div class="row" style="flex-wrap:nowrap"><button class="btn sm good" data-act="approve" data-id="${a.id}">Approve</button><button class="btn sm bad" data-act="reject" data-id="${a.id}">Return</button></div>` : `<span class="sm muted">Switch role to ${e(approvalRole(a))}</span>`) : pill(a.status + (a.by ? ' · ' + a.by : ''), a.status === 'Approved' ? 'good' : 'bad') + (a.decAt ? `<div class="code" style="margin-top:3px">${fdt(a.decAt)}</div>` : '') },
     ], list, { empty: tab === 'mine' ? 'Nothing waiting for ' + e(S.role) + '. Try switching role to MD or PM – Civil.' : 'Nothing here.' }), '', true) +
-    card('Audit trail', table([{ t: 'When', k: 't' }, { t: 'Who', k: 'who' }, { t: 'Action', k: 'what' }], S.audit.filter(x => entOk(x.pid ? P(x.pid) : null)).slice(0, 12)), '', true);
+    card('Audit trail', table([{ t: 'When', k: 't' }, { t: 'Who', k: 'who' }, { t: 'Action', k: 'what' }], S.audit.filter(uxAudOk).slice(0, 12)), '', true);
 };
 
 V.projects = () => head('Projects', 'Every project from enquiry to handover. Click a project for its lifecycle, baseline schedule and S-curve.', (S.ent === 'EPC' && canSee('precon') ? `<button class="btn" data-act="newEnq">+ New enquiry</button>` : '')) +
@@ -318,7 +321,7 @@ V.handover = () => {
 
 /* ---------- reports ---------- */
 function sheet(code_, title, meta, body, sign) {
-  return `<div class="sheet" id="sheet"><div class="sh"><div><div class="co">${ACCT[S.ent].n}</div><h2>${title}</h2></div><div class="docno">${code_}<br>MIPL/OPS/SOP-04<br>Rev R0</div></div><div class="meta">${meta.map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join('')}</div>${body}<div class="sign">${sign.map(s => `<div>${s}</div>`).join('')}</div></div>`;
+  return `<div class="sheet" id="sheet"><div class="sh"><div><div class="co">${ACCT[S.ent].n}</div><h2>${title}</h2></div><div class="docno">${code_}${docCodeOf(S.ent) ? '<br>' + e(docCodeOf(S.ent)) : ''}<br>Rev R0</div></div><div class="meta">${meta.map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join('')}</div>${body}<div class="sign">${sign.map(s => `<div>${s}</div>`).join('')}</div></div>`;
 }
 const sec = (h, b) => `<section><h4>${h}</h4>${b}</section>`;
 function weekDprs(pid, we) { const ws = addDays(we, -5); return S.dprs.filter(d => d.pid === pid && d.date >= ws && d.date <= we); }
@@ -439,8 +442,8 @@ V.sops = () => {
     (ent === 'DOA' ? doaView() : wfs.map(w => card(`<span class="code">WF ${w.n}</span> ${e(w.title)}`, `<p class="muted" style="margin:0 0 10px">${e(w.purpose)}</p><div class="flow">${w.flow.map(f => `<span>${e(f)}</span>`).join('')}</div><dl class="kv" style="margin-top:12px"><dt>Responsibility</dt><dd>${e(w.resp)}</dd><dt>Approval</dt><dd>${e(w.approval)}</dd><dt>Key documents</dt><dd>${e(w.docs)}</dd></dl><div class="row" style="margin-top:12px">${w.sops.map(s => `<button class="btn sm" data-act="sop" data-ent="${w.ent}" data-n="${w.n}" data-s="${e(s.name)}">${e(s.name)} →</button>`).join('')}</div>`)).join(''));
 };
 function doaView() {
-  const f = [['minMargin', 'Minimum net margin on costing (%)', 'Below this → MD approval (Costing & Margin Approval SOP)'], ['contractMD', 'Contract / work order value needing MD (₹)', 'Contract award above threshold → MD'], ['raBillMD', 'Contractor RA bill payment needing MD (₹)', 'Accounts up to threshold, MD above'], ['variationMD', 'Variation value needing MD (₹)', 'Project Planning Head up to threshold'], ['compStmt', 'Order value needing comparative statement (₹)', 'D-20: 3 quotes for every order above'], ['indentTol', 'Indent over BOQ balance tolerance (%)', 'Above → Project Planning Head'], ['scheduleSlipMD', 'Schedule slippage needing MD (%)', 'Execution Schedule (WBS) SOP'], ['stockTol', 'Stock difference tolerance (%)', 'D-23: over → PM – Civil investigates'], ['retention', 'Retention on contractor bills (%)', 'Released after DLP'], ['advRecovery', 'Mobilization advance recovery (%)', 'Per running bill'], ['tds', 'TDS on contractor bills (%)', 'As applicable']];
-  return card('Delegation of Authority – approval thresholds', `${rule('<b>Placeholder values.</b> The manual marks every threshold as a placeholder to be replaced with the company\'s actual DOA before go-live. Change a value here and every rule, alert and approval route in the demo updates.')}<div class="form" style="margin-top:14px">${f.map(([k, l, h]) => `<div class="f"><label for="doa-${k}">${l}</label><input id="doa-${k}" type="number" value="${S.doa[k]}" data-bind="doa.${k}"><span class="hint">${h}</span></div>`).join('')}</div>`);
+  const f = [['minMargin', 'Minimum net margin on costing (%)', 'Below this → MD approval (Costing & Margin Approval SOP)'], ['contractMD', 'Contract / work order value needing MD (₹)', 'Contract award above threshold → MD'], ['raBillMD', 'Contractor RA bill payment needing MD (₹)', 'Accounts up to threshold, MD above'], ['apReason', 'Approval needing a written reason (₹)', 'Approving anything of this value or more asks the approver to write why (usability review)'], ['variationMD', 'Variation value needing MD (₹)', 'Project Planning Head up to threshold'], ['compStmt', 'Order value needing comparative statement (₹)', 'D-20: 3 quotes for every order above'], ['indentTol', 'Indent over BOQ balance tolerance (%)', 'Above → Project Planning Head'], ['scheduleSlipMD', 'Schedule slippage needing MD (%)', 'Execution Schedule (WBS) SOP'], ['stockTol', 'Stock difference tolerance (%)', 'D-23: over → PM – Civil investigates'], ['retention', 'Retention on contractor bills (%)', 'Released after DLP'], ['advRecovery', 'Mobilization advance recovery (%)', 'Per running bill'], ['tds', 'TDS on contractor bills (%)', 'As applicable']];
+  return card('Delegation of Authority – approval thresholds', `${rule('<b>Placeholder values.</b> The manual marks every threshold as a placeholder to be replaced with the company\'s actual DOA before go-live. Change a value here and every rule, alert and approval route in the demo updates.')}<div class="form" style="margin-top:14px">${f.map(([k, l, h]) => `<div class="f"><label for="doa-${k}">${l}</label><input id="doa-${k}" type="number" value="${S.doa[k] ?? DOA_DEFAULT[k]}" data-bind="doa.${k}"><span class="hint">${h}</span></div>`).join('')}</div>`);
 }
 V.documents = () => {
   const q = (S.docQ || '').toLowerCase(); const groups = {}; SOP.docs.filter(d => !q || (d.code + d.name + d.owner).toLowerCase().includes(q)).forEach(d => (groups[d.owner] = groups[d.owner] || []).push(d));

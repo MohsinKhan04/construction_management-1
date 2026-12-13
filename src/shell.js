@@ -9,7 +9,7 @@ const NAV = [
   ['Close-out', '#06B6D4', [['handover', 'Handover & DLP', 'D-45·46']]],
   ['Reporting', '#F59E0B', [['reports', 'Reports', 'Daily · Weekly · MIS'], ['builder', 'Report builder', 'Custom']]],
   ['Knowledge', '#6366F1', [['sops', 'SOP library'], ['documents', 'Document register', '56'], ['files', 'File library', 'Versions'], ['support', 'Support & issues', 'Help desk']]],
-  ['Admin', '#64748B', [['masters', 'Masters', 'Users · Roles'], ['settings', 'Settings', 'Logo · Format']]],
+  ['Admin', '#64748B', [['masters', 'Users & setup', 'Users · Roles'], ['settings', 'Settings', 'Logo · Format']]],
 ];
 const SECOF = Object.fromEntries(NAV.flatMap(g => g[2].map(([k]) => [k, [g[0], g[1]]])));
 const TITLES = Object.fromEntries(NAV.flatMap(g => g[2]).map(([k, t]) => [k, t]));
@@ -136,7 +136,7 @@ function decide(id, ok) {
   if (a.kind === 'margin') S.boq.approved = ok;
   DECIDE_HOOKS.forEach(h => h(a, ok));
   if (a.kind === 'rebase' && ok) { const p = P(a.pid); p.end = p.fend; S.acts[a.pid].forEach(x => { x.bf = x.af > x.bf ? x.af : x.bf; }); }
-  log((ok ? 'Approved ' : 'Returned ') + a.ref + ' – ' + a.t); toast((ok ? 'Approved: ' : 'Returned: ') + a.ref);
+  log((ok ? 'Approved ' : 'Returned ') + a.ref + ' – ' + a.t + (a.why ? ' · reason: ' + a.why : ''), a.pid); toast((ok ? 'Approved: ' : 'Returned: ') + a.ref);
 }
 
 /* ---------- events ---------- */
@@ -145,7 +145,8 @@ function landing() {
   return `<div class="landing"><div class="lhead"><div class="code">CONSTRUCTION PROJECT MANAGEMENT</div><h1>Project Management</h1><p>Choose an account. Each account holds only its own projects, approvals, reports and SOP workflows.</p></div><div class="accts">${tile('EPC')}${tile('INH')}</div><div class="lfoot"><label for="roleSel0">Sign in as</label><select id="roleSel0" data-bind="role">${ROLES.map(r => `<option ${S.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>${demoCopy() ? '<span class="demo">Demo data</span>' : ''}</div></div>`;
 }
 const ACT = window.ACT = {
-  pickAcct: d => { S.ent = d.v; S.pf = 'ALL'; save(); location.hash = '#dashboard'; render(); },
+  /* usability review: a switch offered from a page (e.g. Sales from Matri) lands on that page; the assistant starts afresh for the other account */
+  pickAcct: d => { const was = S.ent; S.ent = d.v; S.pf = 'ALL'; if (was !== d.v && typeof CHAT !== 'undefined') { CHAT.msgs = []; try { chatSave(); } catch (x) { /* storage blocked */ } } save(); location.hash = d.to || '#dashboard'; render(); },
   switchAcct: () => { S.ent = null; save(); render(); },
   close: () => closeOv(), ovBack: () => ovBack(), menu: () => document.getElementById('app').classList.toggle('navopen'),
   /* demo copy only (Claude artifact / file on a computer): on the company server this would overwrite everyone's shared data */
@@ -173,7 +174,7 @@ document.addEventListener('click', ev => {
   const r = ev.target.closest('[data-href]'); if (r) location.hash = r.dataset.href;
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeOv(); if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.life .st')) { ev.preventDefault(); ev.target.click(); } });
-function bindVal(el) { const path = el.dataset.bind.split('.'); let o = S; for (let i = 0; i < path.length - 1; i++) o = o[path[i]]; const v = el.type === 'number' ? (+el.value || 0) : el.value; o[path[path.length - 1]] = v; }
+function bindVal(el) { const path = el.dataset.bind.split('.'); let o = S; for (let i = 0; i < path.length - 1; i++) o = o[path[i]] = o[path[i]] || {}; const v = el.type === 'number' ? (+el.value || 0) : el.value; o[path[path.length - 1]] = v; }
 document.addEventListener('change', ev => { const el = ev.target; if (el.dataset && el.dataset.bind && el.type !== 'text') { bindVal(el); rerender(); } });
 document.addEventListener('input', ev => { const el = ev.target; if (el.dataset && el.dataset.bind && el.type === 'text') { bindVal(el); const id = el.id, pos = el.selectionStart; rerender(); const n = document.getElementById(id); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } });
 window.addEventListener('hashchange', () => { parseRoute(); closeOv(); render(); });

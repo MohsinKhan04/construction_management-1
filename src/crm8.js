@@ -368,7 +368,7 @@ function unitPicker(k, pid, need) { const inp = document.getElementById('f-' + k
     if (r !== false && CL('crmVisits').length > n0 && f.pickup === 'Yes') { const v = CL('crmVisits').filter(x => x.lead === l.id).slice(-1)[0]; if (v) { v.pick = f.pick.trim(); v.pickT = f.pickT; } } return r; }; }; })();
 (() => { const o = ACT15.visRep; ACT15.visRep = d => { const v = CL('crmVisits').find(x => x.id === d.id); o(d); const l = v && LEADOF(v.lead); if (l) unitPicker('units', v.pid || l.pid, l.need); }; })();
 
-/* ---------- 22. lead file: "Next step" at the top; "Won — allot flat" only after the first contact ---------- */
+/* ---------- 22. lead file: "Next step" at the top; "Won — allot flat" only from the Negotiation stage (usability review 13 Dec 2026) ---------- */
 function leadNext(l) { const st = lStage(l), v = visOpen(l), b = l.bid && BK(l.bid), launched = P(l.pid) && P(l.pid).stage >= 6;
   const N = { New: ['Call the customer', `First call within ${CSET().slaHrs} hours of the enquiry. Log what they said and fix the next follow-up.`, 'leadLog', l.id, 'Log the first call'],
     Contacted: ['Capture the requirement', 'Unit type, budget, city, occupation and purpose — choose "Qualified" in Log call / activity.', 'leadLog', l.id, 'Log call / qualify'],
@@ -380,8 +380,8 @@ function leadNext(l) { const st = lStage(l), v = visOpen(l), b = l.bid && BK(l.b
     Won: ['Booked', b ? `Booking ${b.id} — documents, cost sheet and collections are in the booking file.` : 'Everything after the sale is in the booking file.', b ? 'bkView' : '', b ? b.id : '', 'Open booking'],
     Lost: ['Lost', (l.lostReason ? 'Reason: ' + l.lostReason + '. ' : '') + 'Reactivate only if the customer comes back.', '', '', ''] }[st];
   if (!N) return ''; return `<div class="card bknext" style="margin:0 0 12px"><div class="spread" style="gap:8px;flex-wrap:wrap"><div><div class="sm muted">Next step · ${e(lsl(st))}</div><b>${e(N[0])}</b></div>${N[2] ? `<button type="button" class="btn pri sm" data-act="${N[2]}" data-id="${e(N[3])}">${e(N[4])}</button>` : ''}</div>${N[1] ? `<p class="sm muted" style="margin:6px 0 0">${e(N[1])}</p>` : ''}</div>`; }
-leadFile = (o => l => { let h = o(l); if (lStage(l) === 'New') h = h.replace(/<button class="btn good" data-act="leadWon"[^>]*>[^<]*<\/button>/, ''); return leadNext(l) + h; })(leadFile);
-(() => { const o = ACT15.leadWon; ACT15.leadWon = d => { const l = LEADOF(d.id); if (l && lStage(l) === 'New') { toast(`Call ${l.name} first — a lead is booked after the first contact`); return; } return o(d); }; })();
+leadFile = (o => l => { let h = o(l); if (lStage(l) !== 'Negotiation') h = h.replace(/<button class="btn good" data-act="leadWon"[^>]*>[^<]*<\/button>/, ''); return leadNext(l) + h; })(leadFile);
+(() => { const o = ACT15.leadWon; ACT15.leadWon = d => { const l = LEADOF(d.id); if (l && lStage(l) !== 'Negotiation') { toast(lStage(l) === 'New' ? `Call ${l.name} first — a lead is booked after the first contact` : `Move ${l.name} to Negotiation first (Log call / activity) — a lead is marked Won only from the Negotiation stage`); return; } return o(d); }; })();
 
 /* ---------- 22b. Sales team list ↔ sign-ins: a person who signs in with a sales role must be on the team list (exact spelling),
    or no lead is assigned to them and a Sales Executive sees no leads. Drop-down lists shows who is missing; one click adds them. ---------- */

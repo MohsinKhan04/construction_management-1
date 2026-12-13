@@ -34,7 +34,7 @@ const pct = (n, d = 0) => (n == null || isNaN(n)) ? '—' : n.toFixed(d) + '%';
 function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 /* ---------- Delegation of Authority (placeholders per manual — replace with actual DOA) ---------- */
-const DOA_DEFAULT = { minMargin: 12, contractMD: 2500000, raBillMD: 1000000, variationMD: 500000, compStmt: 25000, indentTol: 10, scheduleSlipMD: 10, stockTol: 1, retention: 5, tds: 1, advRecovery: 10 };
+const DOA_DEFAULT = { minMargin: 12, contractMD: 2500000, raBillMD: 1000000, variationMD: 500000, compStmt: 25000, indentTol: 10, scheduleSlipMD: 10, stockTol: 1, retention: 5, tds: 1, advRecovery: 10, apReason: 1000000 };
 
 const ROLES = ['MD', 'Project Planning Head', 'PM – Commercial', 'PM – Civil', 'PMC', 'Site Engineer', 'Quality Engineer', 'Safety Officer', 'Billing Engineer', 'Accounts', 'Sales Manager', 'Sales Executive'];
 const PEOPLE = { 'MD': 'Director', 'Project Planning Head': 'S. Bhoyar', 'PM – Commercial': 'N. Agrawal', 'PM – Civil': 'R. Deshmukh', 'PMC': 'P. Wankhede', 'Site Engineer': 'A. Kulkarni', 'Quality Engineer': 'V. Thakre', 'Safety Officer': 'M. Shaikh', 'Billing Engineer': 'R. Kale', 'Accounts': 'K. Joshi', 'Sales Manager': 'Yogesh Chaudhari', 'Sales Executive': 'Sandesh Kamble' };

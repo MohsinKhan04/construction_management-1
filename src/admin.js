@@ -76,7 +76,7 @@ document.addEventListener('change', ev => {
 const MTABS = [['users', 'Users'], ['roles', 'Roles & access'], ['templates', 'Templates'], ['checklists', 'Checklists']];
 V.masters = () => {
   seedAdmin(); const tab = S.mTab || 'users';
-  return head('Masters', 'Users and their access, role permissions, templates and checklists — maintained by the administrator.', tab === 'users' ? '<button class="btn pri" data-act="userEdit">+ Add user</button>' : tab === 'checklists' ? '<button class="btn pri" data-act="clEdit">+ New checklist</button>' : '') +
+  return head('Users & setup', 'Users and their access, role permissions, templates and checklists — maintained by the administrator. (Formerly "Masters".)', tab === 'users' ? '<button class="btn pri" data-act="userEdit">+ Add user</button>' : tab === 'checklists' ? '<button class="btn pri" data-act="clEdit">+ New checklist</button>' : '') +
     `<div class="tabs">${MTABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-act="mTab" data-v="${k}">${t}</button>`).join('')}</div>` + (tab === 'users' ? mUsers() : tab === 'roles' ? mRoles() : tab === 'templates' ? mTemplates() : mChecklists());
 };
 function mUsers() {
@@ -166,4 +166,4 @@ const _vQualityA = V.quality; V.quality = () => _vQualityA().replace('<button cl
 const _vSafetyA = V.safety; V.safety = () => { const s = _vSafetyA(); const i = s.indexOf('<div class="acts">'); return i > 0 ? s.slice(0, i + 18) + '<button class="btn" data-act="clUse" data-cat="Safety">+ Safety checklist</button>' + s.slice(i + 18) : s; };
 
 /* Sales & CRM lives in the Vardan account: explain instead of 'no access' when opened from Matri Globe */
-noAccess = (orig => k => k === 'sales' && S.ent !== 'INH' ? head('Sales & CRM', '') + card('Sales & CRM is in the Vardan Buildcon account', `<div class="stack" style="padding:6px 0">${rule('Bookings, unit inventory and customer demand letters are kept for Vardan\'s own projects. Switch account to Vardan Buildcon to open it.')}<div><button class="btn pri" data-act="pickAcct" data-v="INH">Switch to Vardan Buildcon</button></div></div>`) : orig(k))(noAccess);
+noAccess = (orig => k => k === 'sales' && S.ent !== 'INH' ? head('Sales & CRM', '') + card('Sales & CRM is in the Vardan Buildcon account', `<div class="stack" style="padding:6px 0">${rule('Bookings, unit inventory and customer demand letters are kept for Vardan\'s own projects. Switch account to Vardan Buildcon to open it.')}<div><button class="btn pri" data-act="pickAcct" data-v="INH" data-to="#sales">Switch to Vardan Buildcon</button></div></div>`) : orig(k))(noAccess);

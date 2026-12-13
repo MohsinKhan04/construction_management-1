@@ -210,12 +210,12 @@ function planAlerts(add) {
 /* ---------- activity log ---------- */
 V.activity = () => {
   const f = S.actF || 'all';
-  let rows = S.audit.map(a => ({ at: a.t, pid: a.pid, type: a.type || 'Update', what: a.what, by: a.who, flag: '' }))
+  let rows = S.audit.map(a => ({ at: a.t, pid: a.pid, ent: a.ent, type: a.type || 'Update', what: a.what, by: a.who, flag: '' }))
     .concat((S.wbsLog || []).map(r => ({ at: r.at, pid: r.pid, type: 'WBS · ' + r.type, what: r.what + (r.reason ? ' — ' + r.reason : ''), by: r.by, flag: r.type === 'Added later' ? 'Added later' : '' })))
     .concat((S.tasks || []).flatMap(t => t.log.map(l => ({ at: l.at, pid: t.pid, type: 'Task', what: `${t.id} ${t.t}: ${l.what}`, by: l.who, flag: '' }))))
     .concat(S.dprs.filter(d => d.late).map(d => ({ at: d.late.at, pid: d.pid, type: 'DPR', what: `DPR for ${fd(d.date)} entered on ${fdt(d.late.at)}`, by: d.late.by, flag: 'Late entry' })))
-    .concat(S.approvals.filter(a => a.decAt).map(a => ({ at: a.decAt, pid: a.pid, type: 'Approval', what: `${a.id} ${a.status.toLowerCase()} – ${a.t} (requested ${fdt(apAt(a))}, target ${fds(apDue(a))})`, by: a.by, flag: a.decAt.slice(0, 10) > apDue(a) ? 'Decided late' : '' })));
-  rows = rows.filter(r => entOk(r.pid ? P(r.pid) : null) && (S.pf === 'ALL' || r.pid === S.pf || !r.pid));
+    .concat(S.approvals.filter(a => a.decAt).map(a => ({ at: a.decAt, pid: a.pid, ent: a.ent || (/^crm/.test(a.kind || '') ? 'INH' : ''), type: 'Approval', what: `${a.id} ${a.status.toLowerCase()} – ${a.t} (requested ${fdt(apAt(a))}, target ${fds(apDue(a))})`, by: a.by, flag: a.decAt.slice(0, 10) > apDue(a) ? 'Decided late' : '' })));
+  rows = rows.filter(r => uxAudOk(r) && (S.pf === 'ALL' || r.pid === S.pf || !r.pid));
   if (f === 'later') rows = rows.filter(r => r.flag); else if (f !== 'all') rows = rows.filter(r => r.type.startsWith(f));
   rows.sort((a, b) => a.at < b.at ? 1 : -1);
   return head('Activity log', 'Every entry and change with date, time and person — including activities added after the baseline, DPRs entered late and approvals decided after their target date.', pfSelect()) +

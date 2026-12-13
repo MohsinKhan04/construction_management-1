@@ -1319,6 +1319,13 @@ details.w9more[open]>summary{background:var(--sunk)}
 .impv.bad{border-color:var(--bad);background:var(--bad-soft)}
 .impd{margin:8px 0 0}.impd summary{cursor:pointer;padding:4px 0;font-weight:600}.impd ul{margin:4px 0 6px;padding-left:18px}.impd li{margin:2px 0}
 #mform textarea#f-paste{min-height:96px;font-family:inherit}
+
+/* usability review 13 Dec 2026: viewing-as banner and the signed-in name in place of the user drop-down */
+.uxasbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 12px;padding:10px 14px;border-radius:10px;background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn);font-size:14px}
+.uxasbar .btn{margin-left:auto}
+.uxwho{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.navuser + .uxwho{display:none}
+.lhead h1{color:var(--ink)}.lhead p,.lfoot label{color:var(--muted)}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -1360,7 +1367,7 @@ const pct = (n, d = 0) => (n == null || isNaN(n)) ? '—' : n.toFixed(d) + '%';
 function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 /* ---------- Delegation of Authority (placeholders per manual — replace with actual DOA) ---------- */
-const DOA_DEFAULT = { minMargin: 12, contractMD: 2500000, raBillMD: 1000000, variationMD: 500000, compStmt: 25000, indentTol: 10, scheduleSlipMD: 10, stockTol: 1, retention: 5, tds: 1, advRecovery: 10 };
+const DOA_DEFAULT = { minMargin: 12, contractMD: 2500000, raBillMD: 1000000, variationMD: 500000, compStmt: 25000, indentTol: 10, scheduleSlipMD: 10, stockTol: 1, retention: 5, tds: 1, advRecovery: 10, apReason: 1000000 };
 
 const ROLES = ['MD', 'Project Planning Head', 'PM – Commercial', 'PM – Civil', 'PMC', 'Site Engineer', 'Quality Engineer', 'Safety Officer', 'Billing Engineer', 'Accounts', 'Sales Manager', 'Sales Executive'];
 const PEOPLE = { 'MD': 'Director', 'Project Planning Head': 'S. Bhoyar', 'PM – Commercial': 'N. Agrawal', 'PM – Civil': 'R. Deshmukh', 'PMC': 'P. Wankhede', 'Site Engineer': 'A. Kulkarni', 'Quality Engineer': 'V. Thakre', 'Safety Officer': 'M. Shaikh', 'Billing Engineer': 'R. Kale', 'Accounts': 'K. Joshi', 'Sales Manager': 'Yogesh Chaudhari', 'Sales Executive': 'Sandesh Kamble' };
@@ -1973,6 +1980,9 @@ const P = id => S.projects.find(p => p.id === id);
 const pname = id => { const p = P(id); return p ? p.short : '—'; };
 const entOk = p => p ? p.ent === S.ent && scopeOk(p) : S.ent === 'EPC';
 const firstP = (f = () => true) => (S.projects.filter(entOk).find(f) || {}).id;
+/* the SOP code printed on reports, per account (usability review: the Vardan DPR carried Matri's MIPL/OPS/SOP-04); set in Settings */
+const DOC_CODE_DEF = { EPC: 'MIPL/OPS/SOP-04', INH: '' };
+const docCodeOf = ent => { const c = S.docCodes && S.docCodes[ent]; return c != null ? String(c).trim() : DOC_CODE_DEF[ent] || ''; };
 const ACCT = { EPC: { n: 'Matri Globe Turnkey', s: 'EPC contracting', m: 'MG', c: '#E9A23B' }, INH: { n: 'Vardan Buildcon', s: 'In-house developments', m: 'VB', c: '#10B981' } };
 const projs = () => S.projects.filter(entOk);
 const byP = arr => arr.filter(x => entOk(x.pid ? P(x.pid) : null));
@@ -2133,7 +2143,7 @@ V.approvals = () => {
       { t: 'Approver', f: a => pill(approvalRole(a), approvalRole(a) === 'MD' ? 'warn' : 'info') },
       { t: '', f: a => a.status === 'Pending' ? (approvalRole(a) === S.role ? `<div class="row" style="flex-wrap:nowrap"><button class="btn sm good" data-act="approve" data-id="${a.id}">Approve</button><button class="btn sm bad" data-act="reject" data-id="${a.id}">Return</button></div>` : `<span class="sm muted">Switch role to ${e(approvalRole(a))}</span>`) : pill(a.status + (a.by ? ' · ' + a.by : ''), a.status === 'Approved' ? 'good' : 'bad') + (a.decAt ? `<div class="code" style="margin-top:3px">${fdt(a.decAt)}</div>` : '') },
     ], list, { empty: tab === 'mine' ? 'Nothing waiting for ' + e(S.role) + '. Try switching role to MD or PM – Civil.' : 'Nothing here.' }), '', true) +
-    card('Audit trail', table([{ t: 'When', k: 't' }, { t: 'Who', k: 'who' }, { t: 'Action', k: 'what' }], S.audit.filter(x => entOk(x.pid ? P(x.pid) : null)).slice(0, 12)), '', true);
+    card('Audit trail', table([{ t: 'When', k: 't' }, { t: 'Who', k: 'who' }, { t: 'Action', k: 'what' }], S.audit.filter(uxAudOk).slice(0, 12)), '', true);
 };
 
 V.projects = () => head('Projects', 'Every project from enquiry to handover. Click a project for its lifecycle, baseline schedule and S-curve.', (S.ent === 'EPC' && canSee('precon') ? `<button class="btn" data-act="newEnq">+ New enquiry</button>` : '')) +
@@ -2281,7 +2291,7 @@ V.handover = () => {
 
 /* ---------- reports ---------- */
 function sheet(code_, title, meta, body, sign) {
-  return `<div class="sheet" id="sheet"><div class="sh"><div><div class="co">${ACCT[S.ent].n}</div><h2>${title}</h2></div><div class="docno">${code_}<br>MIPL/OPS/SOP-04<br>Rev R0</div></div><div class="meta">${meta.map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join('')}</div>${body}<div class="sign">${sign.map(s => `<div>${s}</div>`).join('')}</div></div>`;
+  return `<div class="sheet" id="sheet"><div class="sh"><div><div class="co">${ACCT[S.ent].n}</div><h2>${title}</h2></div><div class="docno">${code_}${docCodeOf(S.ent) ? '<br>' + e(docCodeOf(S.ent)) : ''}<br>Rev R0</div></div><div class="meta">${meta.map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join('')}</div>${body}<div class="sign">${sign.map(s => `<div>${s}</div>`).join('')}</div></div>`;
 }
 const sec = (h, b) => `<section><h4>${h}</h4>${b}</section>`;
 function weekDprs(pid, we) { const ws = addDays(we, -5); return S.dprs.filter(d => d.pid === pid && d.date >= ws && d.date <= we); }
@@ -2402,8 +2412,8 @@ V.sops = () => {
     (ent === 'DOA' ? doaView() : wfs.map(w => card(`<span class="code">WF ${w.n}</span> ${e(w.title)}`, `<p class="muted" style="margin:0 0 10px">${e(w.purpose)}</p><div class="flow">${w.flow.map(f => `<span>${e(f)}</span>`).join('')}</div><dl class="kv" style="margin-top:12px"><dt>Responsibility</dt><dd>${e(w.resp)}</dd><dt>Approval</dt><dd>${e(w.approval)}</dd><dt>Key documents</dt><dd>${e(w.docs)}</dd></dl><div class="row" style="margin-top:12px">${w.sops.map(s => `<button class="btn sm" data-act="sop" data-ent="${w.ent}" data-n="${w.n}" data-s="${e(s.name)}">${e(s.name)} →</button>`).join('')}</div>`)).join(''));
 };
 function doaView() {
-  const f = [['minMargin', 'Minimum net margin on costing (%)', 'Below this → MD approval (Costing & Margin Approval SOP)'], ['contractMD', 'Contract / work order value needing MD (₹)', 'Contract award above threshold → MD'], ['raBillMD', 'Contractor RA bill payment needing MD (₹)', 'Accounts up to threshold, MD above'], ['variationMD', 'Variation value needing MD (₹)', 'Project Planning Head up to threshold'], ['compStmt', 'Order value needing comparative statement (₹)', 'D-20: 3 quotes for every order above'], ['indentTol', 'Indent over BOQ balance tolerance (%)', 'Above → Project Planning Head'], ['scheduleSlipMD', 'Schedule slippage needing MD (%)', 'Execution Schedule (WBS) SOP'], ['stockTol', 'Stock difference tolerance (%)', 'D-23: over → PM – Civil investigates'], ['retention', 'Retention on contractor bills (%)', 'Released after DLP'], ['advRecovery', 'Mobilization advance recovery (%)', 'Per running bill'], ['tds', 'TDS on contractor bills (%)', 'As applicable']];
-  return card('Delegation of Authority – approval thresholds', `${rule('<b>Placeholder values.</b> The manual marks every threshold as a placeholder to be replaced with the company\'s actual DOA before go-live. Change a value here and every rule, alert and approval route in the demo updates.')}<div class="form" style="margin-top:14px">${f.map(([k, l, h]) => `<div class="f"><label for="doa-${k}">${l}</label><input id="doa-${k}" type="number" value="${S.doa[k]}" data-bind="doa.${k}"><span class="hint">${h}</span></div>`).join('')}</div>`);
+  const f = [['minMargin', 'Minimum net margin on costing (%)', 'Below this → MD approval (Costing & Margin Approval SOP)'], ['contractMD', 'Contract / work order value needing MD (₹)', 'Contract award above threshold → MD'], ['raBillMD', 'Contractor RA bill payment needing MD (₹)', 'Accounts up to threshold, MD above'], ['apReason', 'Approval needing a written reason (₹)', 'Approving anything of this value or more asks the approver to write why (usability review)'], ['variationMD', 'Variation value needing MD (₹)', 'Project Planning Head up to threshold'], ['compStmt', 'Order value needing comparative statement (₹)', 'D-20: 3 quotes for every order above'], ['indentTol', 'Indent over BOQ balance tolerance (%)', 'Above → Project Planning Head'], ['scheduleSlipMD', 'Schedule slippage needing MD (%)', 'Execution Schedule (WBS) SOP'], ['stockTol', 'Stock difference tolerance (%)', 'D-23: over → PM – Civil investigates'], ['retention', 'Retention on contractor bills (%)', 'Released after DLP'], ['advRecovery', 'Mobilization advance recovery (%)', 'Per running bill'], ['tds', 'TDS on contractor bills (%)', 'As applicable']];
+  return card('Delegation of Authority – approval thresholds', `${rule('<b>Placeholder values.</b> The manual marks every threshold as a placeholder to be replaced with the company\'s actual DOA before go-live. Change a value here and every rule, alert and approval route in the demo updates.')}<div class="form" style="margin-top:14px">${f.map(([k, l, h]) => `<div class="f"><label for="doa-${k}">${l}</label><input id="doa-${k}" type="number" value="${S.doa[k] ?? DOA_DEFAULT[k]}" data-bind="doa.${k}"><span class="hint">${h}</span></div>`).join('')}</div>`);
 }
 V.documents = () => {
   const q = (S.docQ || '').toLowerCase(); const groups = {}; SOP.docs.filter(d => !q || (d.code + d.name + d.owner).toLowerCase().includes(q)).forEach(d => (groups[d.owner] = groups[d.owner] || []).push(d));
@@ -2844,12 +2854,12 @@ function planAlerts(add) {
 /* ---------- activity log ---------- */
 V.activity = () => {
   const f = S.actF || 'all';
-  let rows = S.audit.map(a => ({ at: a.t, pid: a.pid, type: a.type || 'Update', what: a.what, by: a.who, flag: '' }))
+  let rows = S.audit.map(a => ({ at: a.t, pid: a.pid, ent: a.ent, type: a.type || 'Update', what: a.what, by: a.who, flag: '' }))
     .concat((S.wbsLog || []).map(r => ({ at: r.at, pid: r.pid, type: 'WBS · ' + r.type, what: r.what + (r.reason ? ' — ' + r.reason : ''), by: r.by, flag: r.type === 'Added later' ? 'Added later' : '' })))
     .concat((S.tasks || []).flatMap(t => t.log.map(l => ({ at: l.at, pid: t.pid, type: 'Task', what: `${t.id} ${t.t}: ${l.what}`, by: l.who, flag: '' }))))
     .concat(S.dprs.filter(d => d.late).map(d => ({ at: d.late.at, pid: d.pid, type: 'DPR', what: `DPR for ${fd(d.date)} entered on ${fdt(d.late.at)}`, by: d.late.by, flag: 'Late entry' })))
-    .concat(S.approvals.filter(a => a.decAt).map(a => ({ at: a.decAt, pid: a.pid, type: 'Approval', what: `${a.id} ${a.status.toLowerCase()} – ${a.t} (requested ${fdt(apAt(a))}, target ${fds(apDue(a))})`, by: a.by, flag: a.decAt.slice(0, 10) > apDue(a) ? 'Decided late' : '' })));
-  rows = rows.filter(r => entOk(r.pid ? P(r.pid) : null) && (S.pf === 'ALL' || r.pid === S.pf || !r.pid));
+    .concat(S.approvals.filter(a => a.decAt).map(a => ({ at: a.decAt, pid: a.pid, ent: a.ent || (/^crm/.test(a.kind || '') ? 'INH' : ''), type: 'Approval', what: `${a.id} ${a.status.toLowerCase()} – ${a.t} (requested ${fdt(apAt(a))}, target ${fds(apDue(a))})`, by: a.by, flag: a.decAt.slice(0, 10) > apDue(a) ? 'Decided late' : '' })));
+  rows = rows.filter(r => uxAudOk(r) && (S.pf === 'ALL' || r.pid === S.pf || !r.pid));
   if (f === 'later') rows = rows.filter(r => r.flag); else if (f !== 'all') rows = rows.filter(r => r.type.startsWith(f));
   rows.sort((a, b) => a.at < b.at ? 1 : -1);
   return head('Activity log', 'Every entry and change with date, time and person — including activities added after the baseline, DPRs entered late and approvals decided after their target date.', pfSelect()) +
@@ -4599,7 +4609,7 @@ document.addEventListener('change', ev => {
 const MTABS = [['users', 'Users'], ['roles', 'Roles & access'], ['templates', 'Templates'], ['checklists', 'Checklists']];
 V.masters = () => {
   seedAdmin(); const tab = S.mTab || 'users';
-  return head('Masters', 'Users and their access, role permissions, templates and checklists — maintained by the administrator.', tab === 'users' ? '<button class="btn pri" data-act="userEdit">+ Add user</button>' : tab === 'checklists' ? '<button class="btn pri" data-act="clEdit">+ New checklist</button>' : '') +
+  return head('Users & setup', 'Users and their access, role permissions, templates and checklists — maintained by the administrator. (Formerly "Masters".)', tab === 'users' ? '<button class="btn pri" data-act="userEdit">+ Add user</button>' : tab === 'checklists' ? '<button class="btn pri" data-act="clEdit">+ New checklist</button>' : '') +
     `<div class="tabs">${MTABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-act="mTab" data-v="${k}">${t}</button>`).join('')}</div>` + (tab === 'users' ? mUsers() : tab === 'roles' ? mRoles() : tab === 'templates' ? mTemplates() : mChecklists());
 };
 function mUsers() {
@@ -4689,7 +4699,7 @@ const _vQualityA = V.quality; V.quality = () => _vQualityA().replace('<button cl
 const _vSafetyA = V.safety; V.safety = () => { const s = _vSafetyA(); const i = s.indexOf('<div class="acts">'); return i > 0 ? s.slice(0, i + 18) + '<button class="btn" data-act="clUse" data-cat="Safety">+ Safety checklist</button>' + s.slice(i + 18) : s; };
 
 /* Sales & CRM lives in the Vardan account: explain instead of 'no access' when opened from Matri Globe */
-noAccess = (orig => k => k === 'sales' && S.ent !== 'INH' ? head('Sales & CRM', '') + card('Sales & CRM is in the Vardan Buildcon account', `<div class="stack" style="padding:6px 0">${rule('Bookings, unit inventory and customer demand letters are kept for Vardan\'s own projects. Switch account to Vardan Buildcon to open it.')}<div><button class="btn pri" data-act="pickAcct" data-v="INH">Switch to Vardan Buildcon</button></div></div>`) : orig(k))(noAccess);
+noAccess = (orig => k => k === 'sales' && S.ent !== 'INH' ? head('Sales & CRM', '') + card('Sales & CRM is in the Vardan Buildcon account', `<div class="stack" style="padding:6px 0">${rule('Bookings, unit inventory and customer demand letters are kept for Vardan\'s own projects. Switch account to Vardan Buildcon to open it.')}<div><button class="btn pri" data-act="pickAcct" data-v="INH" data-to="#sales">Switch to Vardan Buildcon</button></div></div>`) : orig(k))(noAccess);
 
 /* ================= trade-wise quantity take-off from drawings (BOQ vs drawing check) ================= */
 // measurement modes: nos = count · len = nos × L · area = nos × L × B · wall = nos × 2(L+B) × H − deductions · ceil = nos × L × B · vol = nos × L × B × H
@@ -6545,7 +6555,7 @@ document.addEventListener('submit', async ev => {
 function signedIn(u) { u.lastLogin = TODAY + ' ' + nowHM(); S.uid = u.id; S.role = u.role; PEOPLE[u.role] = u.name; sessSet({ uid: u.id, at: Date.now() }); if (!(u.ents || []).includes(S.ent)) S.ent = (u.ents || []).length === 1 ? u.ents[0] : null; S.audit.unshift({ t: TODAY + ' ' + nowHM(), who: u.name + ' (' + u.role + ')', what: 'Signed in', pid: null, type: 'Sign-in' }); save(); location.hash = canSee('dashboard') ? '#dashboard' : '#' + modsOf(u)[0]; render(); }
 
 /* ---------- lock: a signed-in user (other than the MD) cannot act as another role ---------- */
-function guarded(fn, name) { return function (...a) { if (AUTH.inAct) return fn.apply(this, a); if (!roleLocked()) { if (!sessUser() || ['asRole', 'userAs'].includes(name)) return fn.apply(this, a); const r0 = S.role, u0 = S.uid; AUTH.inAct = true; let r; try { r = fn.apply(this, a); } finally { AUTH.inAct = false; } if (S.role !== r0 || S.uid !== u0) { S.role = r0; S.uid = u0; const cu = curUser(); if (cu) PEOPLE[cu.role] = cu.name; save(); setTimeout(() => render(), 0); } return r; } const u = sessUser(); const snap = structuredClone(S); let r; AUTH.inAct = true; AUTH.tamper = false; try { r = fn.apply(this, a); } catch (x) { if (!x || x.message !== 'role') { AUTH.inAct = false; throw x; } } finally { AUTH.inAct = false; }
+function guarded(fn, name) { return function (...a) { if (AUTH.inAct) return fn.apply(this, a); if (!roleLocked()) { if (!sessUser() || ['asRole', 'userAs', 'uxBackToMe'].includes(name)) return fn.apply(this, a); const r0 = S.role, u0 = S.uid; AUTH.inAct = true; let r; try { r = fn.apply(this, a); } finally { AUTH.inAct = false; } if (S.role !== r0 || S.uid !== u0) { S.role = r0; S.uid = u0; const cu = curUser(); if (cu) PEOPLE[cu.role] = cu.name; save(); setTimeout(() => render(), 0); } return r; } const u = sessUser(); const snap = structuredClone(S); let r; AUTH.inAct = true; AUTH.tamper = false; try { r = fn.apply(this, a); } catch (x) { if (!x || x.message !== 'role') { AUTH.inAct = false; throw x; } } finally { AUTH.inAct = false; }
   if (AUTH.tamper || S.role !== u.role || S.uid !== u.id) { AUTH.tamper = false; S = snap; S.role = u.role; S.uid = u.id; save(); closeOv(); toast(`This needs a different role. You are signed in as ${u.name} (${u.role}).`); render(); return false; } return r; }; }
 function wrapActs() { Object.keys(ACT).forEach(k => { if (!ACT[k].__g && !['signOut', 'pwShow', 'menu', 'close', 'navg', 'chatOpen', 'chatClose'].includes(k)) { ACT[k] = guarded(ACT[k], k); ACT[k].__g = 1; } }); }
 modal = (orig => (title, body, onSubmit, ok) => orig(title, body, typeof onSubmit === 'function' ? guarded(onSubmit, 'modal') : onSubmit, ok))(modal);
@@ -8046,11 +8056,11 @@ Object.assign(ACT15, {
   crmBoard: d => { S.crmBoardMode = d.v; rerender(); },
   crmFuList: d => { S.crmFuView = d.v; rerender(); },
   crmVisList: d => { S.crmVisView = d.v; rerender(); },
-  leadNew: d => { crmInit(); modal('New lead (T1)', leadForm(null, d.pid || salesPid()) + `<p class="sm muted">The mobile numbers and the email are checked against every project. A mobile number or email already in the system is added to that lead as a re-enquiry.</p>`, f => {
-    const er = leadReq(f); if (er) { toast(er); return false; } const dup = leadDup(f);
+  leadNew: d => { crmInit(); modal('New lead (T1)', leadForm(null, d.pid || salesPid()) + fields([{ k: 'nfu', l: 'First call / next follow-up on*', type: 'date', min: TODAY, v: TODAY, req: 1, h: 'Every open lead needs a next follow-up (usability review)' }]) + `<p class="sm muted">The mobile numbers and the email are checked against every project. A mobile number or email already in the system is added to that lead as a re-enquiry.</p>`, f => {
+    const er = leadReq(f); if (er) { toast(er); return false; } if (!f.nfu || f.nfu < TODAY) { toast('Set the first call / next follow-up date (today or later)'); return false; } const dup = leadDup(f);
     if (dup) { (dup.reenq = dup.reenq || []).push({ date: TODAY, at: tsNow(), src: f.src, pid: f.pid, by: meName(), camp: f.camp }); crmAct(dup, { type: 'System', rem: `Re-enquiry via ${f.src}${f.pid !== dup.pid ? ' for ' + P(f.pid).short : ''} — owner ${dup.owner || '—'} alerted` }); log(`Re-enquiry from ${dup.name} (${f.src}) added to ${dup.id}`, dup.pid, 'Sales'); dup.reAt = tsNow(); toast(`Duplicate (${leadDupWhy(f, dup)}): already a lead — ${dup.name} (${dup.id}), ${dup.owner || 'unassigned'}. Added as a re-enquiry and the owner is alerted`); setTimeout(() => ACT.leadView({ id: dup.id }), 50); return; }
-    const l = { id: 'LD-' + nextNo(S.leads.map(x => x.id), 'LD-', 301), date: TODAY, at: tsNow(), name: f.name.trim(), phone: f.phone.trim(), alt: f.alt, email: f.email, src: f.src, pid: f.pid, need: f.need, brange: f.brange, budget: brVal(f.brange), stage: 'New', next: TODAY, nextT: 'Call', owner: f.owner, notes: f.notes, camp: f.camp, broker: brokerFrom(f), refBy: lSrc(f.src) === 'Reference' ? f.refBy.trim() : f.refBy, city: f.city, occ: f.occ, purpose: f.purpose, qual: 'No', by: meName() };
-    S.leads.unshift(l); fuNew(l, { date: TODAY, type: 'Call', purpose: 'First call (within ' + CSET().slaHrs + ' hours)', src: 'Self-scheduled' }); S.salesTab = 'pipe'; log(`Lead ${l.name} (${l.need || '—'}, ${l.src}) → ${l.owner}`, l.pid, 'Sales'); toast(`Lead ${l.id} added — assigned to ${l.owner}`); setTimeout(() => ACT.leadView({ id: l.id }), 60); }, 'Add lead'); },
+    const l = { id: 'LD-' + nextNo(S.leads.map(x => x.id), 'LD-', 301), date: TODAY, at: tsNow(), name: f.name.trim(), phone: f.phone.trim(), alt: f.alt, email: f.email, src: f.src, pid: f.pid, need: f.need, brange: f.brange, budget: brVal(f.brange), stage: 'New', next: f.nfu || TODAY, nextT: 'Call', owner: f.owner, notes: f.notes, camp: f.camp, broker: brokerFrom(f), refBy: lSrc(f.src) === 'Reference' ? f.refBy.trim() : f.refBy, city: f.city, occ: f.occ, purpose: f.purpose, qual: 'No', by: meName() };
+    S.leads.unshift(l); fuNew(l, { date: f.nfu || TODAY, type: 'Call', purpose: 'First call (within ' + CSET().slaHrs + ' hours)', src: 'Self-scheduled' }); S.salesTab = 'pipe'; log(`Lead ${l.name} (${l.need || '—'}, ${l.src}) → ${l.owner}`, l.pid, 'Sales'); toast(`Lead ${l.id} added — assigned to ${l.owner}`); setTimeout(() => ACT.leadView({ id: l.id }), 60); }, 'Add lead'); },
   leadView: d => { crmInit(); const l = LEADOF(d.id); if (!l) return; drawer(`${e(l.name)} · ${e(l.id)}`, leadFile(l)); },
   leadEdit: d => { const l = LEADOF(d.id); if (lStage(l) === 'Won') { toast('Won leads are read-only for Sales'); return; } modal(`Edit lead · ${e(l.name)}`, leadForm(l), f => {
     const er = leadReq(f); if (er) { toast(er); return false; } const dp = leadDup(f, l); if (dp) { toast(`Another lead has the ${leadDupWhy(f, dp).replace(/^same /, '')} — ${dp.name} (${dp.id})`); return false; }
@@ -10409,7 +10419,7 @@ function unitPicker(k, pid, need) { const inp = document.getElementById('f-' + k
     if (r !== false && CL('crmVisits').length > n0 && f.pickup === 'Yes') { const v = CL('crmVisits').filter(x => x.lead === l.id).slice(-1)[0]; if (v) { v.pick = f.pick.trim(); v.pickT = f.pickT; } } return r; }; }; })();
 (() => { const o = ACT15.visRep; ACT15.visRep = d => { const v = CL('crmVisits').find(x => x.id === d.id); o(d); const l = v && LEADOF(v.lead); if (l) unitPicker('units', v.pid || l.pid, l.need); }; })();
 
-/* ---------- 22. lead file: "Next step" at the top; "Won — allot flat" only after the first contact ---------- */
+/* ---------- 22. lead file: "Next step" at the top; "Won — allot flat" only from the Negotiation stage (usability review 13 Dec 2026) ---------- */
 function leadNext(l) { const st = lStage(l), v = visOpen(l), b = l.bid && BK(l.bid), launched = P(l.pid) && P(l.pid).stage >= 6;
   const N = { New: ['Call the customer', `First call within ${CSET().slaHrs} hours of the enquiry. Log what they said and fix the next follow-up.`, 'leadLog', l.id, 'Log the first call'],
     Contacted: ['Capture the requirement', 'Unit type, budget, city, occupation and purpose — choose "Qualified" in Log call / activity.', 'leadLog', l.id, 'Log call / qualify'],
@@ -10421,8 +10431,8 @@ function leadNext(l) { const st = lStage(l), v = visOpen(l), b = l.bid && BK(l.b
     Won: ['Booked', b ? `Booking ${b.id} — documents, cost sheet and collections are in the booking file.` : 'Everything after the sale is in the booking file.', b ? 'bkView' : '', b ? b.id : '', 'Open booking'],
     Lost: ['Lost', (l.lostReason ? 'Reason: ' + l.lostReason + '. ' : '') + 'Reactivate only if the customer comes back.', '', '', ''] }[st];
   if (!N) return ''; return `<div class="card bknext" style="margin:0 0 12px"><div class="spread" style="gap:8px;flex-wrap:wrap"><div><div class="sm muted">Next step · ${e(lsl(st))}</div><b>${e(N[0])}</b></div>${N[2] ? `<button type="button" class="btn pri sm" data-act="${N[2]}" data-id="${e(N[3])}">${e(N[4])}</button>` : ''}</div>${N[1] ? `<p class="sm muted" style="margin:6px 0 0">${e(N[1])}</p>` : ''}</div>`; }
-leadFile = (o => l => { let h = o(l); if (lStage(l) === 'New') h = h.replace(/<button class="btn good" data-act="leadWon"[^>]*>[^<]*<\/button>/, ''); return leadNext(l) + h; })(leadFile);
-(() => { const o = ACT15.leadWon; ACT15.leadWon = d => { const l = LEADOF(d.id); if (l && lStage(l) === 'New') { toast(`Call ${l.name} first — a lead is booked after the first contact`); return; } return o(d); }; })();
+leadFile = (o => l => { let h = o(l); if (lStage(l) !== 'Negotiation') h = h.replace(/<button class="btn good" data-act="leadWon"[^>]*>[^<]*<\/button>/, ''); return leadNext(l) + h; })(leadFile);
+(() => { const o = ACT15.leadWon; ACT15.leadWon = d => { const l = LEADOF(d.id); if (l && lStage(l) !== 'Negotiation') { toast(lStage(l) === 'New' ? `Call ${l.name} first — a lead is booked after the first contact` : `Move ${l.name} to Negotiation first (Log call / activity) — a lead is marked Won only from the Negotiation stage`); return; } return o(d); }; })();
 
 /* ---------- 22b. Sales team list ↔ sign-ins: a person who signs in with a sales role must be on the team list (exact spelling),
    or no lead is assigned to them and a Sales Executive sees no leads. Drop-down lists shows who is missing; one click adds them. ---------- */
@@ -13925,6 +13935,82 @@ if (typeof bkNeeds === 'function') bkNeeds = (o => b => { const N = o(b); const 
   if (!cs.fin && N && Array.isArray(N.items) && !N.items.some(x => /^Cost sheet approved/.test(x.t))) N.items.unshift({ t: 'Cost sheet approved (prepared → checked → finalised)', ok: false, how: cs.chk ? 'checked — waiting for the final approval' : cs.prep ? 'prepared — waiting for the check' : 'not prepared yet — open Cost sheet & plan', btn: '<button type="button" class="btn sm" data-act="bkFileTab" data-v="cost">Cost sheet</button>' });
   return N; })(bkNeeds);
 
+/* ---- each account sees only its own history (report: Matri Globe's audit trail listed Vardan bookings) ----
+   Every new entry carries its account (ent). Older entries without one are placed by their project, or else by what they
+   say (a Vardan booking, unit or project code → Vardan); entries with neither (sign-ins, passwords) are shown in both. */
+const UX_INH_TXT = /BK\/VB|\bVB-?\d|Vardan|\bB-\d{2,4}\b|booking|lead|demand|receipt|cost sheet|brokerage/i;
+function uxAudOk(x) {
+  if (!x) return false;
+  const p = x.pid ? P(x.pid) : null;
+  if (p) return entOk(p);
+  if (x.pid) return false;   // a project that is gone (deleted) — not shown in either account
+  if (x.ent) return x.ent === S.ent;
+  if (/^(Sign-in|Access)$/.test(x.type || '')) return true;
+  return UX_INH_TXT.test(x.what || '') ? S.ent === 'INH' : S.ent === 'EPC';
+}
+/* ---- "Sign in as": the real person is recorded (report: impersonation easy and easy to miss) ---- */
+log = (orig => function (what, pid, type) {
+  const r = orig.apply(this, arguments); const x = S.audit && S.audit[0];
+  if (x && x.what === what) {
+    const p = pid ? P(pid) : null; x.ent = (p && p.ent) || S.ent || null;
+    const su = typeof sessUser === 'function' ? sessUser() : null;
+    if (su && su.id !== S.uid) { x.real = su.name; x.who += ' — done by ' + su.name + ' using "Sign in as"'; }
+  }
+  return r;
+})(log);
+const uxActingAs = () => { const su = typeof sessUser === 'function' ? sessUser() : null, cu = curUser(); return su && cu && su.id !== cu.id ? { su, cu } : null; };
+
+/* ---- approving asks for confirmation (report: "Approve sits inline on every row, with no confirmation and no reason") ----
+   Approve opens a short window with what is approved, the amount and the rule it falls under. A written reason is required
+   when the amount is at or above Settings → Delegation of Authority → "Approval needing a written reason" (default ₹10 L)
+   or when a discount is above the discount the Sales Manager may give (Lead & collection settings). The reason is kept on
+   the approval (a.why) and written into the audit trail. */
+function uxApNeedsWhy(a) {
+  const lim = +((S.doa || {}).apReason ?? DOA_DEFAULT.apReason ?? 1000000), amt = +apAmt(a) || 0;
+  if (lim > 0 && amt >= lim) return `the amount is ${inr(lim)} or more`;
+  if (a.kind === 'crmdisc' && typeof CSET === 'function' && +a.disc > +CSET().discLimit) return `the discount is above ${CSET().discLimit}%`;
+  return '';
+}
+function uxApConfirm(d, go) {
+  const a = S.approvals.find(x => x.id === d.id); if (!a || a.status !== 'Pending' || d.sure) return go(d);
+  const why = uxApNeedsWhy(a), amt = apAmt(a), p = a.pid ? P(a.pid) : null;
+  const body = `<dl class="kv"><dt>Request</dt><dd><b>${e(a.t)}</b><div class="sm muted">${e(a.id)}${a.ref ? ' · ' + e(a.ref) : ''}</div></dd>` +
+    (p ? `<dt>Project</dt><dd>${e(p.short || p.name)}</dd>` : '') + (amt ? `<dt>Amount</dt><dd><b>${inr(amt)}</b>${a.kind === 'cbill' ? ' <span class="sm muted">net payable on the bill</span>' : ''}</dd>` : '') +
+    (a.rule ? `<dt>Rule</dt><dd class="sm">${e(a.rule)}</dd>` : '') + `<dt>Requested by</dt><dd>${e(a.from || '—')}${a.on ? ' · ' + fd(a.on) : ''}</dd><dt>Approver</dt><dd>${e(approvalRole(a))}</dd></dl>` +
+    fields([{ k: 'why', l: why ? `Reason for approving (needed: ${why})` : 'Remarks (optional)', type: 'textarea', req: why ? 1 : 0, w: 1 }]);
+  modal('Approve ' + e(a.id) + '?', body, f => { const w = (f.why || '').trim(); if (why && w.length < 5) { toast('Write the reason for approving (at least a few words)'); return false; } if (w) a.why = w; closeOv(); setTimeout(() => { go(Object.assign({}, d, { sure: 1 })); rerender(); }, 0); return false; }, '✓ Approve');
+}
+ACT15.enqApprove = d => uxApConfirm(d, ACT7.enqApprove);
+ACT15.approve = d => uxApConfirm(d, x => { decide(x.id, true); rerender(); });
+
+/* ---- who am I: no person switcher in the header; a banner while viewing as someone else ----
+   Once someone is signed in, the user drop-downs in the top bar and the side menu are replaced by their name; the MD views the
+   app as another user from Users & setup → Users → "Sign in as" (the report: the header drop-down looked like a profile
+   label and switched the whole app). While doing so a banner says so on every page, with a button back to their own view. */
+ACT15.uxBackToMe = () => { const su = sessUser(); if (su) ACT.userAs({ id: su.id }); };
+function uxWhoPost() {
+  const su = typeof sessUser === 'function' ? sessUser() : null; if (!su) return;
+  const cu = curUser() || su;
+  /* the account picker: no role drop-down once someone is signed in (report) */
+  const l0 = document.getElementById('roleSel0'); if (l0) { const lb = document.querySelector('label[for="roleSel0"]'); if (lb) lb.remove(); l0.remove(); }
+  document.querySelectorAll('select[data-user]').forEach(sel => {
+    const lab = sel.id && document.querySelector(`label[for="${sel.id}"]`); if (lab) lab.remove();
+    const span = document.createElement('span'); span.className = 'uxwho'; span.textContent = cu.name + ' · ' + S.role; span.title = 'Signed in as ' + su.name;
+    sel.replaceWith(span);
+  });
+  const nu = document.querySelector('.navuser'); if (nu) nu.parentNode.querySelectorAll('.uxwho').forEach(x => { if (x.previousElementSibling === nu) x.remove(); });
+  const A = uxActingAs(), w = document.getElementById('work');
+  if (A && w && !w.querySelector('.uxasbar')) w.insertAdjacentHTML('afterbegin', `<div class="uxasbar" role="status"><b>You are viewing the app as ${e(A.cu.name)} (${e(A.cu.role)}).</b> <span>Anything you do here is recorded as done by you, ${e(A.su.name)}.</span><button type="button" class="btn sm" data-act="uxBackToMe">Back to my own view</button></div>`);
+}
+render = (orig => function () { const r = orig.apply(this, arguments); try { uxWhoPost(); } catch (x) { /* never stop the page */ } return r; })(render);
+
+/* ---- document code on reports, per account (Settings) ---- */
+(() => { const vs = V.settings; V.settings = (...a) => { const h = vs(...a); if (typeof h !== 'string' || (S.role !== 'MD' && !canSee('masters'))) return h;
+  const inp = k => `<div class="f"><label for="dc-${k}">${e(ACCT[k].n)}</label><input id="dc-${k}" type="text" value="${e(docCodeOf(k))}" data-bind="docCodes.${k}" placeholder="none"><span class="hint">${k === 'EPC' ? 'Printed under the report number' : 'Leave empty if Vardan has no SOP code'}</span></div>`;
+  return h + card('Document code on reports', `<p class="sm muted" style="margin:0 0 10px">The SOP code printed at the top right of DPRs and other reports, for each account.</p><div class="form">${inp('EPC')}${inp('INH')}</div>`); }; })();
+ACT15.userAs = d => { const su = sessUser(), u = S.users.find(x => x.id === d.id); ACT12.userAs(d);
+  if (su && u) S.audit.unshift({ t: TODAY + ' ' + nowHM(), who: su.name + ' (' + su.role + ')', what: u.id === su.id ? 'Back to own view' : `Started viewing the app as ${u.name} (${u.role})`, pid: null, type: 'Access', ent: S.ent }); save(); };
+
 const PMM = (() => {
 
 /* Record-level merge shared by the server and the app (the app embeds the same code).
@@ -14458,7 +14544,7 @@ const NAV = [
   ['Close-out', '#06B6D4', [['handover', 'Handover & DLP', 'D-45·46']]],
   ['Reporting', '#F59E0B', [['reports', 'Reports', 'Daily · Weekly · MIS'], ['builder', 'Report builder', 'Custom']]],
   ['Knowledge', '#6366F1', [['sops', 'SOP library'], ['documents', 'Document register', '56'], ['files', 'File library', 'Versions'], ['support', 'Support & issues', 'Help desk']]],
-  ['Admin', '#64748B', [['masters', 'Masters', 'Users · Roles'], ['settings', 'Settings', 'Logo · Format']]],
+  ['Admin', '#64748B', [['masters', 'Users & setup', 'Users · Roles'], ['settings', 'Settings', 'Logo · Format']]],
 ];
 const SECOF = Object.fromEntries(NAV.flatMap(g => g[2].map(([k]) => [k, [g[0], g[1]]])));
 const TITLES = Object.fromEntries(NAV.flatMap(g => g[2]).map(([k, t]) => [k, t]));
@@ -14585,7 +14671,7 @@ function decide(id, ok) {
   if (a.kind === 'margin') S.boq.approved = ok;
   DECIDE_HOOKS.forEach(h => h(a, ok));
   if (a.kind === 'rebase' && ok) { const p = P(a.pid); p.end = p.fend; S.acts[a.pid].forEach(x => { x.bf = x.af > x.bf ? x.af : x.bf; }); }
-  log((ok ? 'Approved ' : 'Returned ') + a.ref + ' – ' + a.t); toast((ok ? 'Approved: ' : 'Returned: ') + a.ref);
+  log((ok ? 'Approved ' : 'Returned ') + a.ref + ' – ' + a.t + (a.why ? ' · reason: ' + a.why : ''), a.pid); toast((ok ? 'Approved: ' : 'Returned: ') + a.ref);
 }
 
 /* ---------- events ---------- */
@@ -14594,7 +14680,8 @@ function landing() {
   return `<div class="landing"><div class="lhead"><div class="code">CONSTRUCTION PROJECT MANAGEMENT</div><h1>Project Management</h1><p>Choose an account. Each account holds only its own projects, approvals, reports and SOP workflows.</p></div><div class="accts">${tile('EPC')}${tile('INH')}</div><div class="lfoot"><label for="roleSel0">Sign in as</label><select id="roleSel0" data-bind="role">${ROLES.map(r => `<option ${S.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>${demoCopy() ? '<span class="demo">Demo data</span>' : ''}</div></div>`;
 }
 const ACT = window.ACT = {
-  pickAcct: d => { S.ent = d.v; S.pf = 'ALL'; save(); location.hash = '#dashboard'; render(); },
+  /* usability review: a switch offered from a page (e.g. Sales from Matri) lands on that page; the assistant starts afresh for the other account */
+  pickAcct: d => { const was = S.ent; S.ent = d.v; S.pf = 'ALL'; if (was !== d.v && typeof CHAT !== 'undefined') { CHAT.msgs = []; try { chatSave(); } catch (x) { /* storage blocked */ } } save(); location.hash = d.to || '#dashboard'; render(); },
   switchAcct: () => { S.ent = null; save(); render(); },
   close: () => closeOv(), ovBack: () => ovBack(), menu: () => document.getElementById('app').classList.toggle('navopen'),
   /* demo copy only (Claude artifact / file on a computer): on the company server this would overwrite everyone's shared data */
@@ -14622,7 +14709,7 @@ document.addEventListener('click', ev => {
   const r = ev.target.closest('[data-href]'); if (r) location.hash = r.dataset.href;
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeOv(); if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.life .st')) { ev.preventDefault(); ev.target.click(); } });
-function bindVal(el) { const path = el.dataset.bind.split('.'); let o = S; for (let i = 0; i < path.length - 1; i++) o = o[path[i]]; const v = el.type === 'number' ? (+el.value || 0) : el.value; o[path[path.length - 1]] = v; }
+function bindVal(el) { const path = el.dataset.bind.split('.'); let o = S; for (let i = 0; i < path.length - 1; i++) o = o[path[i]] = o[path[i]] || {}; const v = el.type === 'number' ? (+el.value || 0) : el.value; o[path[path.length - 1]] = v; }
 document.addEventListener('change', ev => { const el = ev.target; if (el.dataset && el.dataset.bind && el.type !== 'text') { bindVal(el); rerender(); } });
 document.addEventListener('input', ev => { const el = ev.target; if (el.dataset && el.dataset.bind && el.type === 'text') { bindVal(el); const id = el.id, pos = el.selectionStart; rerender(); const n = document.getElementById(id); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } });
 window.addEventListener('hashchange', () => { parseRoute(); closeOv(); render(); });
