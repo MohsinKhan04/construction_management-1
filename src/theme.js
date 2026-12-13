@@ -47,7 +47,7 @@ function gsearch(q) { q = q.trim().toLowerCase(); if (q.length < 2) return []; c
   byP(S.pos).filter(x => (x.id + ' ' + x.vendor + ' ' + x.item).toLowerCase().includes(q)).slice(0, 4).forEach(x => add(x.id + ' ' + x.item, 'Purchase order · ' + x.vendor, '#procurement'));
   if (S.vendors) S.vendors.filter(v => v.name.toLowerCase().includes(q)).slice(0, 3).forEach(v => add(v.name, 'Vendor · ' + v.type, '#procurement'));
   byP(S.ncrs).filter(x => (x.id + ' ' + x.d).toLowerCase().includes(q)).slice(0, 3).forEach(x => add(x.id, 'NCR · ' + x.d, '#quality'));
-  if (S.bookings && S.ent === 'INH') S.bookings.filter(b => (b.cust + ' ' + b.unit).toLowerCase().includes(q)).slice(0, 4).forEach(b => add(b.cust + ' · ' + b.unit, 'Booking ' + b.id, '#sales'));
+  if (S.bookings && S.ent === 'INH') S.bookings.filter(b => bkSeen(b) && (b.cust + ' ' + b.unit).toLowerCase().includes(q)).slice(0, 4).forEach(b => add(b.cust + ' · ' + b.unit, 'Booking ' + b.id, '#sales'));
   return out; }
 window.erpPost = () => {
   if (!document.body.classList.contains('erp')) return;

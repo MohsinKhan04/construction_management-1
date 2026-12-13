@@ -14,7 +14,7 @@ function dashRec() {
   const out = { tot: 0, od: 0, rows: [], items: [] };
   if (S.ent === 'INH') {
     try { crmInit(); } catch (x) { return out; }
-    projs().forEach(p => { const B = (S.bookings || []).filter(b => b.pid === p.id && !b.cancel); if (!B.length) return;
+    projs().forEach(p => { const B = (S.bookings || []).filter(b => b.pid === p.id && !b.cancel && bkSeen(b)); if (!B.length) return;
       let dem = 0, rec = 0, od = 0; B.forEach(b => { const F = bkFig(b); dem += F.dem; rec += F.rec; od += F.od; if (F.od > 0.5) out.items.push({ p, b, od: F.od }); });
       out.rows.push({ p, a: dem, b: rec, bal: Math.max(0, dem - rec), od }); });
   } else {

@@ -8,7 +8,7 @@
 
 const CB_OUT = 'Connected – Call-back requested (date given)';
 const CRM_DEF = {
-  src: [['Facebook', 'Social Media'], ['Instagram', 'Social Media'], ['WhatsApp', 'Social Media'], ['99acres', 'Portals'], ['Housing.com', 'Portals'], ['MagicBricks', 'Portals'], ['Website', 'Portals'], ['Hoarding', 'Hoarding/Banner'], ['Banner', 'Hoarding/Banner'], ['Pamphlet', 'Hoarding/Banner'], ['Exhibition', 'Offline Marketing'], ['Newspaper', 'Offline Marketing'], ['Walk-in', 'Walk-in'], ['Reference', 'References'], ['Broker', 'Brokers'], ['Old Data', 'Offline Marketing']],
+  src: [['Facebook', 'Social Media'], ['Instagram', 'Social Media'], ['WhatsApp', 'Social Media'], ['99acres', 'Portals'], ['Housing.com', 'Portals'], ['MagicBricks', 'Portals'], ['Website', 'Portals'], ['Hoarding', 'Hoarding/Banner'], ['Banner', 'Hoarding/Banner'], ['Pamphlet', 'Hoarding/Banner'], ['Exhibition', 'Offline Marketing'], ['Newspaper', 'Offline Marketing'], ['Walk-in', 'Walk-in'], ['Reference', 'References'], ['Broker', 'Brokers'], ['Old Data', 'Offline Marketing'], ['Society database', 'Offline Marketing']],
   groups: [['Social Media'], ['Portals'], ['Offline Marketing'], ['Hoarding/Banner'], ['Walk-in'], ['References'], ['Brokers']],
   lost: [['Not interested', 'Interest'], ['No response', 'Contact'], ['Budget issue', 'Budget'], ['Clicked by mistake', 'Lead quality'], ['Location issue', 'Location'], ['Booked another flat', 'Competition'], ['Another community', 'Competition'], ['Plan postponed', 'Timing'], ['Wrong/invalid number', 'Lead quality'], ['Looking for row house', 'Product'], ['Looking for plot', 'Product'], ['Wants ready possession', 'Product'], ['Look & feel', 'Product']],
   budget: [15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65].map(a => [a + '–' + (a + 5) + ' L', String(a * 1e5), String((a + 5) * 1e5)]).concat([['Not specified', '0', '0']]),
@@ -85,6 +85,10 @@ const LEADOF = id => S.leads.find(x => x.id === id);
 const leadOwnOnly = () => S.ent === 'INH' && S.role === 'Sales Executive';
 const leadSeen = l => !leadOwnOnly() || !!(l && l.owner === meName());
 const leadSeenIds = () => leadOwnOnly() ? new Set(S.leads.filter(leadSeen).map(l => l.id)) : null;
+/* owner, 13 Dec 2026: … and only the bookings of their own customers — a booking made from their lead (its owner then
+   or now), recorded by them, or naming them as its CRM executive. Filter booking lists with bkSeen(b) / bkSeenIds(). */
+const bkSeen = b => { if (!leadOwnOnly()) return true; if (!b) return false; const me = meName(), l = b.lead && LEADOF(b.lead); return b.owner === me || b.crm === me || b.by === me || !!(l && l.owner === me); };
+const bkSeenIds = () => leadOwnOnly() ? new Set((S.bookings || []).filter(bkSeen).map(b => b.id)) : null;
 
 /* CNR rule (SOP 6.3): 5 unanswered calls spread over at least 10 days → Nurture, revive in 30 days */
 function cnrCheck(l) {
@@ -105,7 +109,10 @@ function leadRows(pid, f = S.crmLView || 'Active', q = String(S.crmQ || '').toLo
   return S.leads.filter(l => l.pid === pid && leadSeen(l)).filter(l => f === 'All' ? true : f === 'Active' ? lOpen(l) : f === 'No next action' ? lOpen(l) && (!l.next || l.next < TODAY) && !visOpen(l) : f === 'First call due' ? slaLate(l) : f === 'Can be marked Lost' ? lStage(l) === 'Nurture' && l.revive && l.revive <= TODAY : f === 'Awaiting approval' ? lAwait(l).length > 0 : f === 'Rescheduled 3+' ? lOpen(l) && lResch(l) >= +CSET().reschMax : lStage(l) === f)
     .filter(l => !who || leadOwnOnly() || l.owner === who).filter(l => !q || (l.name + ' ' + l.phone + ' ' + l.id + ' ' + (l.notes || '')).toLowerCase().includes(q)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id.localeCompare(a.id));
 }
-function slaLate(l) { if (!l.at || lStage(l) !== 'New') return false; if (CL('crmActs').some(a => a.lead === l.id && a.type === 'Call')) return false; return tsNow() > tsAdd(l.at, CSET().slaHrs * 60); }
+/* the leads with a call logged — worked out again only when the activity list changes (owner, 13 Dec 2026: hundreds of imported leads are checked on every screen) */
+let CALLED_C = null;
+function calledIds() { const A = CL('crmActs'), k = A.length ? A[0].id + '|' + A[A.length - 1].id : ''; if (!CALLED_C || CALLED_C.a !== A || CALLED_C.n !== A.length || CALLED_C.k !== k) CALLED_C = { a: A, n: A.length, k, s: new Set(A.filter(a => a.type === 'Call').map(a => a.lead)) }; return CALLED_C.s; }
+function slaLate(l) { if (!l.at || lStage(l) !== 'New') return false; if (calledIds().has(l.id)) return false; return tsNow() > tsAdd(l.at, CSET().slaHrs * 60); }
 /* 'YYYY-MM-DD HH:MM' plus minutes — works from the app's date (TODAY), so the demo copy and the live app agree */
 function tsAdd(ts, mins) { const m = hm(String(ts).slice(11, 16)) + Math.round(mins); const dd = Math.floor(m / 1440), r = m - dd * 1440; return addDays(String(ts).slice(0, 10), dd) + ' ' + String(Math.floor(r / 60)).padStart(2, '0') + ':' + String(r % 60).padStart(2, '0'); }
 function leadsTab(pid) {

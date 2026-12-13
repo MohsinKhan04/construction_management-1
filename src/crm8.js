@@ -169,7 +169,7 @@ const isChq = m => /^(Cheque|DD)$/.test(m || '');
 /* ---------- 8. RERA: no more than the set share of the price before the Agreement to Sell is registered ---------- */
 const reraCap = b => Math.round(b.value * (+CSET().reraPct || 10) / 100);
 function raiseSplit(pid) { const go = [], hold = [];
-  S.bookings.filter(b => b.pid === pid && !b.cancel).forEach(b => { let tot = S.demands.filter(d => d.bid === b.id && d.stage != null && !d.chg).reduce((s, d) => s + (+d.amt || 0), 0);
+  S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b)).forEach(b => { let tot = S.demands.filter(d => d.bid === b.id && d.stage != null && !d.chg).reduce((s, d) => s + (+d.amt || 0), 0);
     bkPlan(b).st.forEach((st, k) => { if (!(st.trig === 'wbs' && planReached(pid, st) && !S.demands.some(d => d.bid === b.id && d.stage === k && !d.chg))) return; const a = stAmt(b, k);
       if (!b.agr && tot + a > reraCap(b) + 1) { hold.push({ b, k }); return; } tot += a; go.push({ b, k }); }); });
   return { go, hold }; }
@@ -287,7 +287,7 @@ ACT15.bkStageClose = d => { const b = BK(d.id); const N = bkNeeds(b); const s = 
   b.pst = s; log(`${b.id} ${b.unit}: post-sales stage ${s} (${PST[s - 1]}) closed`, b.pid, 'Sales'); toast(`Stage ${s} closed${s < 5 ? ' — next: ' + PST[s] : ' — the file is complete'}`); reopen(b.id); };
 
 /* ---------- 15. receipts: cheque date and bank only for cheques, stale and post-dated cheques refused ---------- */
-ACT15.rcptNew = d => { const B = S.bookings.filter(b => b.pid === d.pid && !b.cancel); if (!B.length) { toast('No bookings'); return; } modesSync(); const b0 = d.bid || (B.find(b => bkFig(b).od > 1) || B[0]).id; const bank = d.payer === 'Bank';
+ACT15.rcptNew = d => { const B = S.bookings.filter(b => b.pid === d.pid && !b.cancel && bkSeen(b)); if (!B.length) { toast(leadOwnOnly() ? 'None of your customers has a booking in this project' : 'No bookings'); return; } modesSync(); const b0 = d.bid || (B.find(b => bkFig(b).od > 1) || B[0]).id; const bank = d.payer === 'Bank';
   const m0 = bank ? (RC_MODES.find(m => /loan/i.test(m)) || RC_MODES[0]) : RC_MODES.includes('RTGS') ? 'RTGS' : RC_MODES[0]; const st = CSET();
   modal(bank ? 'Bank disbursement (L8)' : 'Record receipt (T8)', fields([{ k: 'bid', l: 'Customer / unit*', type: 'select', o: B.map(b => [b.id, `${b.cust} · ${b.unit} · balance ${inr(Math.max(0, bkFig(b).balCo))}`]), v: b0 }, { k: 'for', l: 'Against payment stage', type: 'select', o: rcForOpts(BK(b0)), v: d.for || '', h: 'Leave on Automatic to settle the oldest due demand first' }, { k: 'date', l: 'Receipt date*', type: 'date', v: TODAY, max: TODAY }, { k: 'amt', l: 'Amount (₹)*', type: 'number', req: 1, v: '', min: 0 },
     { k: 'mode', l: 'Mode*', type: 'select', o: RC_MODES, v: m0 }, { k: 'ref', l: 'UTR / cheque / challan no.*', v: '', h: (RC_REF[m0] || ['', ''])[1] }, { k: 'idate', l: 'Date on the cheque / DD*', type: 'date', v: '', max: TODAY }, { k: 'drawee', l: 'Drawee bank*', v: '' }, { k: 'rem', l: 'Remark', v: '', h: 'Needed when cash of the same amount is already recorded on this date' }]) +
@@ -421,7 +421,7 @@ unitListCard = (o => pid => { const h = o(pid); if (!(route === 'sales' && S.sal
 /* ---------- 25. brokerage: payable on booking → approved → paid by Accounts ---------- */
 const brkFee = b => { const l = b.lead && LEADOF(b.lead); const br = l && l.broker && CL('crmBrokers').find(x => x.id === l.broker); return br ? { br, fee: Math.round(b.value * (+br.rate || +CSET().brokerage) / 100) } : null; };
 const brkRec = bid => CL('crmBrkPay').find(x => x.bid === bid);
-brkTab = (o => pid => { const B = S.bookings.filter(b => b.pid === pid && !b.cancel).map(b => Object.assign({ b }, brkFee(b))).filter(x => x.br);
+brkTab = (o => pid => { const B = S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b)).map(b => Object.assign({ b }, brkFee(b))).filter(x => x.br);
   const stOf = x => { const r = brkRec(x.b.id); return !r ? 'Payable' : r.st; };
   const act = x => { const r = brkRec(x.b.id), s = stOf(x); return s === 'Payable' || s === 'Returned' ? `<button type="button" class="btn sm" data-act="brkReq" data-id="${x.b.id}">Send for approval</button>` : s === 'Pending approval' ? pill('With the ' + apRoleOf(r.ap), 'warn') : s === 'Approved' ? `<button type="button" class="btn sm pri" data-act="brkPay" data-id="${x.b.id}">Mark paid</button>` : s === 'Paid' ? `<span class="sm">Paid ${fds(r.paid.date)} · ${e(r.paid.mode)}${r.paid.ref ? ' ' + e(r.paid.ref) : ''}</span>` : ''; };
   const tb = table([{ t: 'Booking', f: x => `<b>${e(x.b.unit)}</b> · ${e(x.b.cust)}<div class="sm muted">${code(x.b.id)} · ${fds(x.b.date)}${x.b.agr ? ' · agreement ' + fds(x.b.agr) : ' · no agreement yet'}</div>` }, { t: 'Broker', f: x => e(x.br.name) }, { t: 'Brokerage', num: 1, f: x => `<b>${inr(x.fee)}</b><div class="sm muted">@ ${+x.br.rate || +CSET().brokerage}%</div>` }, { t: 'Status', f: x => { const s = stOf(x); return pill(s, s === 'Paid' ? 'good' : s === 'Approved' ? 'info' : s === 'Returned' ? 'bad' : 'warn'); } }, { t: '', f: act }], B, { empty: 'No booking from a broker yet.' });
@@ -436,10 +436,10 @@ ACT15.brkPay = d => { const b = BK(d.id), r = brkRec(d.id); if (!b || !r || r.st
 DECIDE_HOOKS.push((a, ok) => { if (a.kind !== 'crmbrk') return; const r = CL('crmBrkPay').find(x => x.id === a.ref); if (r) { r.st = ok ? 'Approved' : 'Returned'; r.dec = { by: meName(), at: tsNow() }; } });
 
 /* ---------- 26. alerts: agreement late, cost sheet not finalised, brokerage to pay ---------- */
-ALERT_HOOKS.push(add => { if (!S.bookings || !S.units) return; crmPids().forEach(p => { if (!entOk(p) || p.ent !== 'INH') return; const pid = p.id, st = CSET(), B = S.bookings.filter(b => b.pid === pid && !b.cancel);
+ALERT_HOOKS.push(add => { if (!S.bookings || !S.units) return; crmPids().forEach(p => { if (!entOk(p) || p.ent !== 'INH') return; const pid = p.id, st = CSET(), B = S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b));
   const late = B.filter(b => !b.agr && diff(b.date, TODAY) > +st.agrDays); if (late.length) add('high', pid, `${late.length} booking${late.length > 1 ? 's' : ''} without a registered agreement after ${st.agrDays} days: ${late.slice(0, 3).map(b => b.unit).join(', ')}${late.length > 3 ? '…' : ''}`, `Agreement to Sell within ${st.agrDays} days of booking (Settings)`, 'Sales Manager', 'D-34');
   const cw = B.filter(b => !(b.cs && b.cs.fin) && diff(b.date, TODAY) >= 2); if (cw.length) add('medium', pid, `${cw.length} booking cost sheet${cw.length > 1 ? 's' : ''} not finalised: ${cw.slice(0, 3).map(b => b.unit).join(', ')}${cw.length > 3 ? '…' : ''}`, 'Prepared → checked → finalised soon after booking', 'Sales Manager', 'D-34');
-  const bp = CL('crmBrkPay').filter(r => r.pid === pid && r.st === 'Approved').length; if (bp) add('medium', pid, `${bp} approved brokerage payment${bp > 1 ? 's' : ''} to make`, 'Pay approved brokerage and record the UTR', 'Accounts', 'D-36'); }); });
+  const bp = CL('crmBrkPay').filter(r => r.pid === pid && r.st === 'Approved' && bkSeen(BK(r.bid))).length; if (bp) add('medium', pid, `${bp} approved brokerage payment${bp > 1 ? 's' : ''} to make`, 'Pay approved brokerage and record the UTR', 'Accounts', 'D-36'); }); });
 
 /* ---------- 27. Nurture leads with no response: Lost automatically after the set days (0 = never; leads that visited are left alone) ---------- */
 function nurtureSweep() { const n = +CSET().nurtureAuto; if (!(n > 0) || !crmMgr() || !S.leads) return; const k = 'pm-nurture-' + TODAY; try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (x) { /* runs again next time */ }

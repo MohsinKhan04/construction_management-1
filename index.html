@@ -1314,6 +1314,11 @@ details.w9more[open]>summary{background:var(--sunk)}
   .w9trk li{font-size:11px}
   .w9filt input{max-width:none;flex:1 1 100%}
 }
+/* Sales & CRM: Import leads — the preview of what will be imported (owner, 13 Dec 2026) */
+.impv{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:12px 0 0;background:var(--sunk)}
+.impv.bad{border-color:var(--bad);background:var(--bad-soft)}
+.impd{margin:8px 0 0}.impd summary{cursor:pointer;padding:4px 0;font-weight:600}.impd ul{margin:4px 0 6px;padding-left:18px}.impd li{margin:2px 0}
+#mform textarea#f-paste{min-height:96px;font-family:inherit}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -5834,7 +5839,7 @@ function demLetterPdf(dm) { const b = S.bookings.find(x => x.id === dm.bid); con
   return pdf.output(); }
 DECIDE_HOOKS.push((a, ok) => { if (a.kind === 'unithold' && ok) { const u = S.units[a.pid] && S.units[a.pid].find(x => x.no === a.ref); if (u) u.status = 'Hold'; } });
 /* collections (Vardan): demand letters to raise and long-overdue demands — cancelled bookings left out, stage names from each booking's plan */
-ALERT_HOOKS.push(add => { if (!S.units || typeof crmPids !== 'function') return; crmPids().forEach(p => { if (!entOk(p) || p.ent !== 'INH') return; const pid = p.id; const R = toRaise(pid); if (R.length) add('high', pid, `${R.length} demand letter${R.length > 1 ? 's' : ''} not raised — ${[...new Set(R.map(x => bkPlan(x.b).st[x.k].n))].join(', ')} reached`, 'Demand letters within 3 days of a construction stage', 'Sales Manager', 'D-34'); const od = S.demands.filter(d => S.bookings.some(b => b.id === d.bid && b.pid === pid && !b.cancel)).filter(d => demStatus(d).st === 'Overdue' && diff(d.due, TODAY) > 30); if (od.length) add('high', pid, `${od.length} customer demand${od.length > 1 ? 's' : ''} overdue more than 30 days`, 'Overdue > 30 days → reminder with interest; > 60 days → MD call', 'Accounts', 'D-35'); }); });
+ALERT_HOOKS.push(add => { if (!S.units || typeof crmPids !== 'function') return; crmPids().forEach(p => { if (!entOk(p) || p.ent !== 'INH') return; const pid = p.id; const R = toRaise(pid); if (R.length) add('high', pid, `${R.length} demand letter${R.length > 1 ? 's' : ''} not raised — ${[...new Set(R.map(x => bkPlan(x.b).st[x.k].n))].join(', ')} reached`, 'Demand letters within 3 days of a construction stage', 'Sales Manager', 'D-34'); const od = S.demands.filter(d => S.bookings.some(b => b.id === d.bid && b.pid === pid && !b.cancel && bkSeen(b))).filter(d => demStatus(d).st === 'Overdue' && diff(d.due, TODAY) > 30); if (od.length) add('high', pid, `${od.length} customer demand${od.length > 1 ? 's' : ''} overdue more than 30 days`, 'Overdue > 30 days → reminder with interest; > 60 days → MD call', 'Accounts', 'D-35'); }); });
 Object.assign(ACT15, {
   salesTab: d => { S.salesTab = d.v; rerender(); },
   unitView: d => { const u = S.units[d.pid].find(x => x.no === d.no); const b = u.bid && S.bookings.find(x => x.id === u.bid);
@@ -5923,7 +5928,7 @@ const RB = {
   ts: ['Worker timesheets', [['date', 'Date', 'd'], ['proj', 'Project'], ['name', 'Worker'], ['trade', 'Trade'], ['con', 'Contractor'], ['st', 'Status'], ['ot', 'OT h', 'n']], () => { tsInit(); return S.ts.map(t => { const w = S.workers.find(x => x.id === t.wid); return w && entOk(P(w.pid)) ? { pid: w.pid, date: t.date, proj: pname(w.pid), name: w.name, trade: w.trade, con: w.con, st: { P: 'Present', A: 'Absent', H: 'Half day' }[t.st], ot: t.ot || 0 } : null; }).filter(Boolean); }],
   subm: ['Submittals', [['id', 'No.'], ['date', 'Date', 'd'], ['proj', 'Project'], ['type', 'Type'], ['item', 'Item'], ['make', 'Make'], ['to', 'With'], ['status', 'Status']], () => { subInit(); return byP(S.submittals).map(x => ({ pid: x.pid, id: x.id, date: x.date, proj: pname(x.pid), type: x.type, item: x.item, make: x.make, to: x.to, status: x.status })); }],
   leads: ['Sales leads', [['date', 'Date', 'd'], ['name', 'Name'], ['proj', 'Project'], ['src', 'Source'], ['need', 'Requirement'], ['budget', 'Budget', 'n'], ['stage', 'Stage'], ['next', 'Follow-up', 'd']], () => { salesInit(); return S.leads.filter(l => entOk(P(l.pid)) && leadSeen(l)).map(l => ({ pid: l.pid, date: l.date, name: l.name, proj: pname(l.pid), src: l.src, need: l.need, budget: l.budget, stage: l.stage, next: l.next || '' })); }],
-  bookings: ['Bookings & collections', [['date', 'Booked', 'd'], ['id', 'Booking'], ['proj', 'Project'], ['unit', 'Unit'], ['cust', 'Customer'], ['src', 'Source'], ['value', 'Agreement value', 'n'], ['dem', 'Demanded', 'n'], ['rec', 'Received', 'n'], ['due', 'Balance due', 'n']], () => { salesInit(); return S.bookings.filter(b => entOk(P(b.pid))).map(b => ({ pid: b.pid, date: b.date, id: b.id, proj: pname(b.pid), unit: b.unit, cust: b.cust, src: b.src, value: b.value, dem: bkDem(b.id), rec: bkPaid(b.id), due: bkDem(b.id) - bkPaid(b.id) })); }],
+  bookings: ['Bookings & collections', [['date', 'Booked', 'd'], ['id', 'Booking'], ['proj', 'Project'], ['unit', 'Unit'], ['cust', 'Customer'], ['src', 'Source'], ['value', 'Agreement value', 'n'], ['dem', 'Demanded', 'n'], ['rec', 'Received', 'n'], ['due', 'Balance due', 'n']], () => { salesInit(); return S.bookings.filter(b => entOk(P(b.pid)) && bkSeen(b)).map(b => ({ pid: b.pid, date: b.date, id: b.id, proj: pname(b.pid), unit: b.unit, cust: b.cust, src: b.src, value: b.value, dem: bkDem(b.id), rec: bkPaid(b.id), due: bkDem(b.id) - bkPaid(b.id) })); }],
   vouchers: ['Accounting entries', [['date', 'Date', 'd'], ['no', 'Voucher'], ['type', 'Type'], ['proj', 'Project'], ['led', 'Ledger'], ['dr', 'Debit', 'n'], ['cr', 'Credit', 'n']], () => vouchers('2000-01-01', '2099-12-31').flatMap(v => v.lines.map(l => ({ pid: v.pid, date: v.date, no: v.no, type: v.type, proj: pname(v.pid), led: l.led, dr: l.dr, cr: l.cr })))],
 };
 function rbState() { const r = S.rb = S.rb || { ds: 'pos' }; const D = RB[r.ds] || RB.pos; if (!r.cols || !r.cols.length || r.cols.some(c => !D[1].some(x => x[0] === c))) r.cols = D[1].slice(0, 6).map(x => x[0]); return r; }
@@ -6461,7 +6466,7 @@ function gsearch(q) { q = q.trim().toLowerCase(); if (q.length < 2) return []; c
   byP(S.pos).filter(x => (x.id + ' ' + x.vendor + ' ' + x.item).toLowerCase().includes(q)).slice(0, 4).forEach(x => add(x.id + ' ' + x.item, 'Purchase order · ' + x.vendor, '#procurement'));
   if (S.vendors) S.vendors.filter(v => v.name.toLowerCase().includes(q)).slice(0, 3).forEach(v => add(v.name, 'Vendor · ' + v.type, '#procurement'));
   byP(S.ncrs).filter(x => (x.id + ' ' + x.d).toLowerCase().includes(q)).slice(0, 3).forEach(x => add(x.id, 'NCR · ' + x.d, '#quality'));
-  if (S.bookings && S.ent === 'INH') S.bookings.filter(b => (b.cust + ' ' + b.unit).toLowerCase().includes(q)).slice(0, 4).forEach(b => add(b.cust + ' · ' + b.unit, 'Booking ' + b.id, '#sales'));
+  if (S.bookings && S.ent === 'INH') S.bookings.filter(b => bkSeen(b) && (b.cust + ' ' + b.unit).toLowerCase().includes(q)).slice(0, 4).forEach(b => add(b.cust + ' · ' + b.unit, 'Booking ' + b.id, '#sales'));
   return out; }
 window.erpPost = () => {
   if (!document.body.classList.contains('erp')) return;
@@ -7830,7 +7835,7 @@ V.billing = () => { voInit(); let s = _vBillingVO(); if (S.ent !== 'EPC') return
 
 const CB_OUT = 'Connected – Call-back requested (date given)';
 const CRM_DEF = {
-  src: [['Facebook', 'Social Media'], ['Instagram', 'Social Media'], ['WhatsApp', 'Social Media'], ['99acres', 'Portals'], ['Housing.com', 'Portals'], ['MagicBricks', 'Portals'], ['Website', 'Portals'], ['Hoarding', 'Hoarding/Banner'], ['Banner', 'Hoarding/Banner'], ['Pamphlet', 'Hoarding/Banner'], ['Exhibition', 'Offline Marketing'], ['Newspaper', 'Offline Marketing'], ['Walk-in', 'Walk-in'], ['Reference', 'References'], ['Broker', 'Brokers'], ['Old Data', 'Offline Marketing']],
+  src: [['Facebook', 'Social Media'], ['Instagram', 'Social Media'], ['WhatsApp', 'Social Media'], ['99acres', 'Portals'], ['Housing.com', 'Portals'], ['MagicBricks', 'Portals'], ['Website', 'Portals'], ['Hoarding', 'Hoarding/Banner'], ['Banner', 'Hoarding/Banner'], ['Pamphlet', 'Hoarding/Banner'], ['Exhibition', 'Offline Marketing'], ['Newspaper', 'Offline Marketing'], ['Walk-in', 'Walk-in'], ['Reference', 'References'], ['Broker', 'Brokers'], ['Old Data', 'Offline Marketing'], ['Society database', 'Offline Marketing']],
   groups: [['Social Media'], ['Portals'], ['Offline Marketing'], ['Hoarding/Banner'], ['Walk-in'], ['References'], ['Brokers']],
   lost: [['Not interested', 'Interest'], ['No response', 'Contact'], ['Budget issue', 'Budget'], ['Clicked by mistake', 'Lead quality'], ['Location issue', 'Location'], ['Booked another flat', 'Competition'], ['Another community', 'Competition'], ['Plan postponed', 'Timing'], ['Wrong/invalid number', 'Lead quality'], ['Looking for row house', 'Product'], ['Looking for plot', 'Product'], ['Wants ready possession', 'Product'], ['Look & feel', 'Product']],
   budget: [15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65].map(a => [a + '–' + (a + 5) + ' L', String(a * 1e5), String((a + 5) * 1e5)]).concat([['Not specified', '0', '0']]),
@@ -7907,6 +7912,10 @@ const LEADOF = id => S.leads.find(x => x.id === id);
 const leadOwnOnly = () => S.ent === 'INH' && S.role === 'Sales Executive';
 const leadSeen = l => !leadOwnOnly() || !!(l && l.owner === meName());
 const leadSeenIds = () => leadOwnOnly() ? new Set(S.leads.filter(leadSeen).map(l => l.id)) : null;
+/* owner, 13 Dec 2026: … and only the bookings of their own customers — a booking made from their lead (its owner then
+   or now), recorded by them, or naming them as its CRM executive. Filter booking lists with bkSeen(b) / bkSeenIds(). */
+const bkSeen = b => { if (!leadOwnOnly()) return true; if (!b) return false; const me = meName(), l = b.lead && LEADOF(b.lead); return b.owner === me || b.crm === me || b.by === me || !!(l && l.owner === me); };
+const bkSeenIds = () => leadOwnOnly() ? new Set((S.bookings || []).filter(bkSeen).map(b => b.id)) : null;
 
 /* CNR rule (SOP 6.3): 5 unanswered calls spread over at least 10 days → Nurture, revive in 30 days */
 function cnrCheck(l) {
@@ -7927,7 +7936,10 @@ function leadRows(pid, f = S.crmLView || 'Active', q = String(S.crmQ || '').toLo
   return S.leads.filter(l => l.pid === pid && leadSeen(l)).filter(l => f === 'All' ? true : f === 'Active' ? lOpen(l) : f === 'No next action' ? lOpen(l) && (!l.next || l.next < TODAY) && !visOpen(l) : f === 'First call due' ? slaLate(l) : f === 'Can be marked Lost' ? lStage(l) === 'Nurture' && l.revive && l.revive <= TODAY : f === 'Awaiting approval' ? lAwait(l).length > 0 : f === 'Rescheduled 3+' ? lOpen(l) && lResch(l) >= +CSET().reschMax : lStage(l) === f)
     .filter(l => !who || leadOwnOnly() || l.owner === who).filter(l => !q || (l.name + ' ' + l.phone + ' ' + l.id + ' ' + (l.notes || '')).toLowerCase().includes(q)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id.localeCompare(a.id));
 }
-function slaLate(l) { if (!l.at || lStage(l) !== 'New') return false; if (CL('crmActs').some(a => a.lead === l.id && a.type === 'Call')) return false; return tsNow() > tsAdd(l.at, CSET().slaHrs * 60); }
+/* the leads with a call logged — worked out again only when the activity list changes (owner, 13 Dec 2026: hundreds of imported leads are checked on every screen) */
+let CALLED_C = null;
+function calledIds() { const A = CL('crmActs'), k = A.length ? A[0].id + '|' + A[A.length - 1].id : ''; if (!CALLED_C || CALLED_C.a !== A || CALLED_C.n !== A.length || CALLED_C.k !== k) CALLED_C = { a: A, n: A.length, k, s: new Set(A.filter(a => a.type === 'Call').map(a => a.lead)) }; return CALLED_C.s; }
+function slaLate(l) { if (!l.at || lStage(l) !== 'New') return false; if (calledIds().has(l.id)) return false; return tsNow() > tsAdd(l.at, CSET().slaHrs * 60); }
 /* 'YYYY-MM-DD HH:MM' plus minutes — works from the app's date (TODAY), so the demo copy and the live app agree */
 function tsAdd(ts, mins) { const m = hm(String(ts).slice(11, 16)) + Math.round(mins); const dd = Math.floor(m / 1440), r = m - dd * 1440; return addDays(String(ts).slice(0, 10), dd) + ' ' + String(Math.floor(r / 60)).padStart(2, '0') + ':' + String(r % 60).padStart(2, '0'); }
 function leadsTab(pid) {
@@ -8566,11 +8578,11 @@ function repTab(pid) {
     cols = ['Lost reason', 'Category'].concat(sts.map(lsl)).concat(['Total']); rows = reasons.map(r => [r, (CM('lost').find(x => x[0] === r) || [])[1] || '—'].concat(sts.map(s => LL.filter(l => (l.lostReason || 'Not recorded') === r && stg(l) === s).length)).concat([LL.filter(l => (l.lostReason || 'Not recorded') === r).length])).sort((a, b) => b[b.length - 1] - a[a.length - 1]);
     const bySrc = col0('groups').concat(['Other']).map(g => [g, LL.filter(l => srcGroup(l.src) === g).length, L.filter(l => srcGroup(l.src) === g).length]).filter(r => r[2]);
     out = card('Lost analysis — by reason and the stage it was lost from', table(cols.map((c, i) => ({ t: c, num: i > 1 ? 1 : 0, f: r => i === 0 ? `<b>${e(r[0])}</b>` : e(String(r[i])) })), rows, { empty: 'No lost leads.' }), '', true) + card('Lost by source group', table([{ t: 'Source group', k: 0 }, { t: 'Lost', num: 1, f: r => r[1] }, { t: 'All leads', num: 1, f: r => r[2] }, { t: 'Lost %', num: 1, f: r => pct(r[1] / r[2] * 100) }], bySrc), '', true); }
-  if (k === 'coll') { const asOn = d; const B = S.bookings.filter(b => b.pid === pid && !b.cancel && b.date <= asOn); cols = ['Flat', 'Purchaser', 'Funding', 'Stage', 'Basic value', 'Receivable – basic', 'Receivable – charges', 'Receivable – GST', 'Total receivable', 'Received – basic', 'Received – charges', 'Received – GST', 'Total received', 'Balance – basic', 'Balance – charges', 'Balance – GST', 'Total balance', 'Overdue', 'Ageing', 'Expected payment'];
+  if (k === 'coll') { const asOn = d; const B = S.bookings.filter(b => b.pid === pid && !b.cancel && b.date <= asOn && bkSeen(b)); cols = ['Flat', 'Purchaser', 'Funding', 'Stage', 'Basic value', 'Receivable – basic', 'Receivable – charges', 'Receivable – GST', 'Total receivable', 'Received – basic', 'Received – charges', 'Received – GST', 'Total received', 'Balance – basic', 'Balance – charges', 'Balance – GST', 'Total balance', 'Overdue', 'Ageing', 'Expected payment'];
     rows = B.map(b => { const F = bkFig(b, asOn); let rg = 0, rb = 0, rc = 0; Object.values(F.A.m).forEach(x => { if (x.d.chg) rc += x.paid; else { const g = Math.min(x.paid, x.d.gst || 0); rg += g; rb += x.paid - g; } }); rb += F.adv; rc += F.directPd; F.A.CR.forEach(c => (F.A.ra[c.id] || []).forEach(x => { const dd = S.demands.find(y => y.id === x.d); if (dd && dd.chg) rc -= x.amt; else rb -= x.amt; })); const chg = F.contract - b.value - F.gstT; const worst = BUCKETS.slice(1).filter(k_ => F.bk[k_] > 1).pop() || (F.od ? '' : '—'); const exp = F.bal > 1 ? (b.cfu || []).filter(x => x.exp).slice(-1)[0] : null;
       return [b.unit, b.cust, bkFund(b), PST[Math.min(4, bkPst(b))], b.value, b.value, chg, F.gstT, F.contract, Math.round(rb), Math.round(rc), Math.round(rg), Math.round(F.rec), Math.round(b.value - rb), Math.round(chg - rc), Math.round(F.gstT - rg), Math.round(F.bal), Math.round(F.od), worst, exp ? fds(exp.exp) : '—']; });
     const tot = cols.map((c, i) => i >= 4 && i <= 17 ? rows.reduce((s, r) => s + (+r[i] || 0), 0) : i === 0 ? 'Total' : ''); rows = rows.concat([Object.assign(tot, { __t: 1 })]);
-    out = card(`Project collection status · ${e(P(pid).short)} · as on ${fd(asOn)}`, table(cols.map((c, i) => ({ t: c, num: i >= 4 && i <= 17 ? 1 : 0, f: r => i >= 4 && i <= 17 ? (r.__t ? `<b>${inr(r[i])}</b>` : inr(r[i])) : r.__t && i === 0 ? '<b>Total</b>' : e(String(r[i])) })), rows), `<span class="sm muted">Receivable (A) · Received (B) · Balance (C = A − B)</span>`, true); }
+    out = card(`Project collection status · ${e(P(pid).short)}${leadOwnOnly() ? ' · your customers' : ''} · as on ${fd(asOn)}`, table(cols.map((c, i) => ({ t: c, num: i >= 4 && i <= 17 ? 1 : 0, f: r => i >= 4 && i <= 17 ? (r.__t ? `<b>${inr(r[i])}</b>` : inr(r[i])) : r.__t && i === 0 ? '<b>Total</b>' : e(String(r[i])) })), rows), `<span class="sm muted">Receivable (A) · Received (B) · Balance (C = A − B)</span>`, true); }
   CRM_REP[k] = { name: { calls: 'Daily calling summary', funnel: 'Funnel target vs actual', src: 'Source performance', lost: 'Lost analysis', coll: 'Project collection status' }[k] + ' ' + d, aoa: [cols].concat(rows.map(r => r.map(x => x == null ? '' : typeof x === 'number' ? Math.round(x * 100) / 100 : x))) };
   return tabsHtml(k, [['calls', 'Daily calling summary'], ['funnel', 'Funnel target vs actual'], ['src', 'Source performance'], ['lost', 'Lost analysis'], ['coll', 'Project collection status']], 'crmRepTab') + pick + out;
 }
@@ -8630,8 +8642,8 @@ V.sales = () => {
 /* ---------- actions ---------- */
 Object.assign(ACT15, {
   unitView: d => { crmInit(); const u = S.units[d.pid].find(x => x.no === d.no); const b = u.bid && BK(u.bid); const open = S.leads.filter(l => l.pid === d.pid && lOpen(l));
-    drawer(`Unit ${e(u.no)}`, `<dl class="kv"><dt>Type</dt><dd>${e(u.type)} · ${u.carpet} sq ft carpet · ${e(u.facing)}</dd><dt>Floor</dt><dd>${u.floor || '—'}</dd><dt>Rate</dt><dd>₹${u.rate.toLocaleString('en-IN')} / sq ft${frTxt(u)}${u.park ? ' + parking ' + inr(u.park) : ''}</dd><dt>List price</dt><dd><b>${inr(unitVal(u))}</b></dd><dt>Status</dt><dd>${pill(uSt(u.status), u.status === 'Available' ? 'good' : u.status === 'Hold' ? 'warn' : 'info')}${u.status === 'Hold' ? `<div class="sm muted">${u.holdBy ? 'held by ' + e(u.holdBy) : ''}${u.holdLead && LEADOF(u.holdLead) && leadSeen(LEADOF(u.holdLead)) ? ' for ' + e(LEADOF(u.holdLead).name) : ''}${u.holdUntil ? ' until ' + e(u.holdUntil) + ' · ' + holdLeft(u) : ''}</div>` : ''}</dd>${b ? `<dt>Customer</dt><dd>${e(b.cust)} · ${e(b.phone)} · booked ${fd(b.date)}</dd>` : ''}</dl>
-      <div class="row" style="gap:6px;flex-wrap:wrap">${(u.status === 'Available' || holdMine(u)) && P(d.pid).stage >= 6 ? `<button class="btn pri" data-act="bkNew" data-pid="${d.pid}" data-no="${u.no}"${u.holdLead ? ` data-lead="${u.holdLead}"` : ''}>Book this unit</button>` : ''}${u.status === 'Available' && P(d.pid).stage >= 6 ? `<button class="btn" data-act="unitHoldFor" data-pid="${d.pid}" data-no="${u.no}">Hold for a lead (${CSET().holdHrs} h)</button>` : ''}${u.status === 'Hold' ? `<button class="btn" data-act="unitRel" data-pid="${d.pid}" data-no="${u.no}">Release hold</button>` : ''}${b ? `<button class="btn" data-act="bkView" data-id="${b.id}">Customer file</button>` : ''}${u.status === 'Available' && isAdm() ? `<button class="btn" data-act="unitNfs" data-pid="${d.pid}" data-no="${u.no}">Not for sale (owner share)</button>` : u.status === 'Not for Sale' && isAdm() ? `<button class="btn" data-act="unitNfs" data-pid="${d.pid}" data-no="${u.no}">Back to Available</button>` : ''}</div>${unitProsHtml(d.pid, u)}`); },
+    drawer(`Unit ${e(u.no)}`, `<dl class="kv"><dt>Type</dt><dd>${e(u.type)} · ${u.carpet} sq ft carpet · ${e(u.facing)}</dd><dt>Floor</dt><dd>${u.floor || '—'}</dd><dt>Rate</dt><dd>₹${u.rate.toLocaleString('en-IN')} / sq ft${frTxt(u)}${u.park ? ' + parking ' + inr(u.park) : ''}</dd><dt>List price</dt><dd><b>${inr(unitVal(u))}</b></dd><dt>Status</dt><dd>${pill(uSt(u.status), u.status === 'Available' ? 'good' : u.status === 'Hold' ? 'warn' : 'info')}${u.status === 'Hold' ? `<div class="sm muted">${u.holdBy ? 'held by ' + e(u.holdBy) : ''}${u.holdLead && LEADOF(u.holdLead) && leadSeen(LEADOF(u.holdLead)) ? ' for ' + e(LEADOF(u.holdLead).name) : ''}${u.holdUntil ? ' until ' + e(u.holdUntil) + ' · ' + holdLeft(u) : ''}</div>` : ''}</dd>${b ? (bkSeen(b) ? `<dt>Customer</dt><dd>${e(b.cust)} · ${e(b.phone)} · booked ${fd(b.date)}</dd>` : `<dt>Customer</dt><dd class="muted">Booked ${fd(b.date)} — another sales person's customer</dd>`) : ''}</dl>
+      <div class="row" style="gap:6px;flex-wrap:wrap">${(u.status === 'Available' || holdMine(u)) && P(d.pid).stage >= 6 ? `<button class="btn pri" data-act="bkNew" data-pid="${d.pid}" data-no="${u.no}"${u.holdLead ? ` data-lead="${u.holdLead}"` : ''}>Book this unit</button>` : ''}${u.status === 'Available' && P(d.pid).stage >= 6 ? `<button class="btn" data-act="unitHoldFor" data-pid="${d.pid}" data-no="${u.no}">Hold for a lead (${CSET().holdHrs} h)</button>` : ''}${u.status === 'Hold' ? `<button class="btn" data-act="unitRel" data-pid="${d.pid}" data-no="${u.no}">Release hold</button>` : ''}${b && bkSeen(b) ? `<button class="btn" data-act="bkView" data-id="${b.id}">Customer file</button>` : ''}${u.status === 'Available' && isAdm() ? `<button class="btn" data-act="unitNfs" data-pid="${d.pid}" data-no="${u.no}">Not for sale (owner share)</button>` : u.status === 'Not for Sale' && isAdm() ? `<button class="btn" data-act="unitNfs" data-pid="${d.pid}" data-no="${u.no}">Back to Available</button>` : ''}</div>${unitProsHtml(d.pid, u)}`); },
   unitHoldFor: d => { const L = S.leads.filter(l => l.pid === d.pid && lOpen(l) && leadSeen(l)); if (!L.length) { toast(leadOwnOnly() ? 'You have no open lead in this project to hold it for' : 'No open lead to hold it for'); return; } modal(`Hold ${e(d.no)} for a lead`, fields([{ k: 'lead', l: 'Lead', type: 'select', o: L.map(l => [l.id, l.name + ' · ' + lsl(lStage(l))]), v: (L.find(l => lStage(l) === 'Negotiation') || L[0]).id }]), f => holdUnit(d.pid, d.no, LEADOF(f.lead)), 'Hold'); },
   unitNfs: d => { const u = S.units[d.pid].find(x => x.no === d.no); if (!isAdm()) return; u.status = u.status === 'Not for Sale' ? 'Available' : 'Not for Sale'; log(`Unit ${u.no}: ${uSt(u.status)}`, d.pid, 'Sales'); closeOv(); rerender(); },
   crmRepTab: d => { S.crmRepTab = d.v; rerender(); },
@@ -8686,11 +8698,14 @@ DECIDE_HOOKS.push((a, ok) => {
 
 /* ---------- alerts (Vardan only) ---------- */
 ALERT_HOOKS.push(add => { if (!S.units || !S.leads) return; crmPids().forEach(p => { if (!entOk(p) || p.ent !== 'INH') return; const pid = p.id;
-  const sla = S.leads.filter(l => l.pid === pid && slaLate(l)).length; if (sla) add('medium', pid, `${sla} new lead${sla > 1 ? 's' : ''} not called within ${CSET().slaHrs} hours`, 'First call within 2 working hours of assignment', 'Sales Manager', 'D-01');
+  /* first call not made in time (owner, 13 Dec 2026: raise an alert that names the leads; a Sales Executive's alert has only their own).
+     It stays 'medium', as before, so the Director's escalation figures do not change — the lead's owner and the Sales Manager also get it in the bell (crm10.js). */
+  { const own = leadOwnOnly(), h = +CSET().slaHrs, SL = S.leads.filter(l => l.pid === pid && leadSeen(l) && slaLate(l)).sort((a, b) => String(a.at).localeCompare(String(b.at))), n = SL.length;
+    if (n) add('medium', pid, `${n} ${own ? 'of your ' : ''}new lead${n > 1 ? 's' : ''} not called within ${h} hour${h === 1 ? '' : 's'}: ${SL.slice(0, 3).map(l => l.name + (own || !l.owner ? '' : ' (' + l.owner + ')')).join(', ')}${n > 3 ? '…' : ''}`, `First call within ${h} hour${h === 1 ? '' : 's'} of the enquiry — call, then log the outcome (My work → Calls to make)`, own ? 'Sales Executive' : 'Sales Manager', 'D-01'); }
   const fu = fuAll(pid).filter(f => f.st === 'Open' && !f.virtual); const od2 = fu.filter(f => diff(f.date, TODAY) > +CSET().fuAlert).length; if (od2) add('high', pid, `${od2} follow-up${od2 > 1 ? 's' : ''} overdue more than ${CSET().fuAlert} days`, `Overdue > ${CSET().fuAlert} days → Sales Manager`, 'Sales Manager', 'D-01'); const r3 = fu.filter(f => f.resch.length >= +CSET().reschMax).length; if (r3) add('medium', pid, `${r3} follow-up${r3 > 1 ? 's' : ''} rescheduled ${CSET().reschMax} or more times — review the lead`, `Rescheduled ${CSET().reschMax}+ times → manager review`, 'Sales Manager', 'D-01');
   const mv = CL('crmVisits').filter(v => v.pid === pid && v.st === 'Planned' && v.date < addDays(TODAY, -(+CSET().visAlert || 1))).length; if (mv) add('high', pid, `${mv} site visit${mv > 1 ? 's' : ''} missed — not closed ${+CSET().visAlert > 1 ? 'within ' + CSET().visAlert + ' days' : 'by the next day'}`, 'Close every visit (Done / Rescheduled / No-show) promptly — Settings: alert after ' + (+CSET().visAlert || 1) + ' day(s)', 'Sales Manager', 'D-01');
-  const nb = S.bookings.filter(b => b.pid === pid && !b.cancel && b.pst === 0 && diff(b.date, TODAY) >= 0 && docPend(b, 1).length); if (nb.length) add('medium', pid, `New booking${nb.length > 1 ? 's' : ''} — start documentation: ${nb.slice(0, 3).map(b => b.unit).join(', ')}${nb.length > 3 ? '…' : ''}`, 'Stage 1 documents and booking receipt (CRM and Accounts)', 'Sales Manager', 'D-34');
-  const pc = S.receipts.filter(r => r.st === 'Provisional' && diff(r.date, TODAY) > +CSET().chqAlert && S.bookings.some(b => b.id === r.bid && b.pid === pid)).length; if (pc) add('medium', pid, `${pc} cheque${pc > 1 ? 's' : ''} not cleared after ${CSET().chqAlert} days`, 'Cheque receipts are provisional until cleared', 'Accounts', 'D-35');
+  const nb = S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b) && b.pst === 0 && diff(b.date, TODAY) >= 0 && docPend(b, 1).length); if (nb.length) add('medium', pid, `New booking${nb.length > 1 ? 's' : ''} — start documentation: ${nb.slice(0, 3).map(b => b.unit).join(', ')}${nb.length > 3 ? '…' : ''}`, 'Stage 1 documents and booking receipt (CRM and Accounts)', 'Sales Manager', 'D-34');
+  const pc = S.receipts.filter(r => r.st === 'Provisional' && diff(r.date, TODAY) > +CSET().chqAlert && S.bookings.some(b => b.id === r.bid && b.pid === pid && bkSeen(b))).length; if (pc) add('medium', pid, `${pc} cheque${pc > 1 ? 's' : ''} not cleared after ${CSET().chqAlert} days`, 'Cheque receipts are provisional until cleared', 'Accounts', 'D-35');
   const m = TODAY.slice(0, 7); const red = CM('spendCat').filter(c => { const b = budOf(pid, c[0], m); if (!b) return false; return CL('crmSpend').filter(x => x.pid === pid && x.cat === c[0] && x.date.slice(0, 7) === m && spendOk(x)).reduce((s, x) => s + +x.amt, 0) > +b.amt; }); if (red.length) add('high', pid, `Marketing over budget this month: ${red.map(c => c[0]).join(', ')}`, 'Red → Sales Head & Director; further spend needs approval', 'MD', 'D-01');
 }); });
 
@@ -9898,8 +9913,8 @@ function spjSum(pid) { const p = P(pid), F = spjFig(pid);
   const types = [...new Set(F.U.map(u => u.type))].map(t => { const U = F.U.filter(u => u.type === t); const s = U.filter(uSold); return { t, n: U.length, sold: s.length, hold: U.filter(u => u.status === 'Hold').length, av: U.filter(u => u.status === 'Available').length, oth: U.filter(u => u.status === 'Not released' || u.status === 'Not for Sale').length, val: B.filter(b => U.some(u => u.bid === b.id || u.no === b.unit)).reduce((x, b) => x + b.value, 0) }; });
   const tb = table([{ t: 'Unit type', f: r => `<b>${e(r.t)}</b>` }, { t: 'Units', num: 1, f: r => r.n }, { t: 'Sold', num: 1, f: r => r.sold }, { t: 'On hold', num: 1, f: r => r.hold }, { t: 'Available', num: 1, f: r => r.av }, { t: 'Not released / not for sale', ml: 'Not released', num: 1, f: r => r.oth || '—' },
     { t: '% sold', f: r => `<div class="row" style="gap:8px;align-items:center;flex-wrap:nowrap"><div style="flex:1;min-width:60px">${spjBar({ n: r.n, sold: r.sold, hold: r.hold }, 6)}</div><span class="sm num">${Math.round(r.sold / r.n * 100)}%</span></div>` }, { t: 'Sales booked', num: 1, f: r => r.val ? inr(r.val) : '—' }], types);
-  const last = B.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
-  const lb = last.length ? card('Latest bookings', table([{ t: 'Unit', f: b => `<b>${e(b.unit)}</b>` }, { t: 'Customer', f: b => e(b.cust) }, { t: 'Booked', f: b => fds(b.date) }, { t: 'Value', num: 1, f: b => inr(b.value) }], last, { click: b => `data-act="bkView" data-id="${b.id}"` })) : '';
+  const last = B.filter(bkSeen).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
+  const lb = last.length ? card(leadOwnOnly() ? 'Latest bookings of your customers' : 'Latest bookings', table([{ t: 'Unit', f: b => `<b>${e(b.unit)}</b>` }, { t: 'Customer', f: b => e(b.cust) }, { t: 'Booked', f: b => fds(b.date) }, { t: 'Value', num: 1, f: b => inr(b.value) }], last, { click: b => `data-act="bkView" data-id="${b.id}"` })) : '';
   return k + prog + card('Units by type', tb) + lb + card(`Unit inventory · ${e(p.short)}`, crmInv(pid) + (p.stage < 6 ? rule('<b>Not released.</b> Units can be booked only after RERA registration and launch.') : ''), `<span class="sm muted">click a unit</span>`);
 }
 function spjPm(pid) { const pl = crmPlans(), cur = planIdFor(pid);
@@ -10166,7 +10181,7 @@ const isChq = m => /^(Cheque|DD)$/.test(m || '');
 /* ---------- 8. RERA: no more than the set share of the price before the Agreement to Sell is registered ---------- */
 const reraCap = b => Math.round(b.value * (+CSET().reraPct || 10) / 100);
 function raiseSplit(pid) { const go = [], hold = [];
-  S.bookings.filter(b => b.pid === pid && !b.cancel).forEach(b => { let tot = S.demands.filter(d => d.bid === b.id && d.stage != null && !d.chg).reduce((s, d) => s + (+d.amt || 0), 0);
+  S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b)).forEach(b => { let tot = S.demands.filter(d => d.bid === b.id && d.stage != null && !d.chg).reduce((s, d) => s + (+d.amt || 0), 0);
     bkPlan(b).st.forEach((st, k) => { if (!(st.trig === 'wbs' && planReached(pid, st) && !S.demands.some(d => d.bid === b.id && d.stage === k && !d.chg))) return; const a = stAmt(b, k);
       if (!b.agr && tot + a > reraCap(b) + 1) { hold.push({ b, k }); return; } tot += a; go.push({ b, k }); }); });
   return { go, hold }; }
@@ -10284,7 +10299,7 @@ ACT15.bkStageClose = d => { const b = BK(d.id); const N = bkNeeds(b); const s = 
   b.pst = s; log(`${b.id} ${b.unit}: post-sales stage ${s} (${PST[s - 1]}) closed`, b.pid, 'Sales'); toast(`Stage ${s} closed${s < 5 ? ' — next: ' + PST[s] : ' — the file is complete'}`); reopen(b.id); };
 
 /* ---------- 15. receipts: cheque date and bank only for cheques, stale and post-dated cheques refused ---------- */
-ACT15.rcptNew = d => { const B = S.bookings.filter(b => b.pid === d.pid && !b.cancel); if (!B.length) { toast('No bookings'); return; } modesSync(); const b0 = d.bid || (B.find(b => bkFig(b).od > 1) || B[0]).id; const bank = d.payer === 'Bank';
+ACT15.rcptNew = d => { const B = S.bookings.filter(b => b.pid === d.pid && !b.cancel && bkSeen(b)); if (!B.length) { toast(leadOwnOnly() ? 'None of your customers has a booking in this project' : 'No bookings'); return; } modesSync(); const b0 = d.bid || (B.find(b => bkFig(b).od > 1) || B[0]).id; const bank = d.payer === 'Bank';
   const m0 = bank ? (RC_MODES.find(m => /loan/i.test(m)) || RC_MODES[0]) : RC_MODES.includes('RTGS') ? 'RTGS' : RC_MODES[0]; const st = CSET();
   modal(bank ? 'Bank disbursement (L8)' : 'Record receipt (T8)', fields([{ k: 'bid', l: 'Customer / unit*', type: 'select', o: B.map(b => [b.id, `${b.cust} · ${b.unit} · balance ${inr(Math.max(0, bkFig(b).balCo))}`]), v: b0 }, { k: 'for', l: 'Against payment stage', type: 'select', o: rcForOpts(BK(b0)), v: d.for || '', h: 'Leave on Automatic to settle the oldest due demand first' }, { k: 'date', l: 'Receipt date*', type: 'date', v: TODAY, max: TODAY }, { k: 'amt', l: 'Amount (₹)*', type: 'number', req: 1, v: '', min: 0 },
     { k: 'mode', l: 'Mode*', type: 'select', o: RC_MODES, v: m0 }, { k: 'ref', l: 'UTR / cheque / challan no.*', v: '', h: (RC_REF[m0] || ['', ''])[1] }, { k: 'idate', l: 'Date on the cheque / DD*', type: 'date', v: '', max: TODAY }, { k: 'drawee', l: 'Drawee bank*', v: '' }, { k: 'rem', l: 'Remark', v: '', h: 'Needed when cash of the same amount is already recorded on this date' }]) +
@@ -10418,7 +10433,7 @@ unitListCard = (o => pid => { const h = o(pid); if (!(route === 'sales' && S.sal
 /* ---------- 25. brokerage: payable on booking → approved → paid by Accounts ---------- */
 const brkFee = b => { const l = b.lead && LEADOF(b.lead); const br = l && l.broker && CL('crmBrokers').find(x => x.id === l.broker); return br ? { br, fee: Math.round(b.value * (+br.rate || +CSET().brokerage) / 100) } : null; };
 const brkRec = bid => CL('crmBrkPay').find(x => x.bid === bid);
-brkTab = (o => pid => { const B = S.bookings.filter(b => b.pid === pid && !b.cancel).map(b => Object.assign({ b }, brkFee(b))).filter(x => x.br);
+brkTab = (o => pid => { const B = S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b)).map(b => Object.assign({ b }, brkFee(b))).filter(x => x.br);
   const stOf = x => { const r = brkRec(x.b.id); return !r ? 'Payable' : r.st; };
   const act = x => { const r = brkRec(x.b.id), s = stOf(x); return s === 'Payable' || s === 'Returned' ? `<button type="button" class="btn sm" data-act="brkReq" data-id="${x.b.id}">Send for approval</button>` : s === 'Pending approval' ? pill('With the ' + apRoleOf(r.ap), 'warn') : s === 'Approved' ? `<button type="button" class="btn sm pri" data-act="brkPay" data-id="${x.b.id}">Mark paid</button>` : s === 'Paid' ? `<span class="sm">Paid ${fds(r.paid.date)} · ${e(r.paid.mode)}${r.paid.ref ? ' ' + e(r.paid.ref) : ''}</span>` : ''; };
   const tb = table([{ t: 'Booking', f: x => `<b>${e(x.b.unit)}</b> · ${e(x.b.cust)}<div class="sm muted">${code(x.b.id)} · ${fds(x.b.date)}${x.b.agr ? ' · agreement ' + fds(x.b.agr) : ' · no agreement yet'}</div>` }, { t: 'Broker', f: x => e(x.br.name) }, { t: 'Brokerage', num: 1, f: x => `<b>${inr(x.fee)}</b><div class="sm muted">@ ${+x.br.rate || +CSET().brokerage}%</div>` }, { t: 'Status', f: x => { const s = stOf(x); return pill(s, s === 'Paid' ? 'good' : s === 'Approved' ? 'info' : s === 'Returned' ? 'bad' : 'warn'); } }, { t: '', f: act }], B, { empty: 'No booking from a broker yet.' });
@@ -10433,10 +10448,10 @@ ACT15.brkPay = d => { const b = BK(d.id), r = brkRec(d.id); if (!b || !r || r.st
 DECIDE_HOOKS.push((a, ok) => { if (a.kind !== 'crmbrk') return; const r = CL('crmBrkPay').find(x => x.id === a.ref); if (r) { r.st = ok ? 'Approved' : 'Returned'; r.dec = { by: meName(), at: tsNow() }; } });
 
 /* ---------- 26. alerts: agreement late, cost sheet not finalised, brokerage to pay ---------- */
-ALERT_HOOKS.push(add => { if (!S.bookings || !S.units) return; crmPids().forEach(p => { if (!entOk(p) || p.ent !== 'INH') return; const pid = p.id, st = CSET(), B = S.bookings.filter(b => b.pid === pid && !b.cancel);
+ALERT_HOOKS.push(add => { if (!S.bookings || !S.units) return; crmPids().forEach(p => { if (!entOk(p) || p.ent !== 'INH') return; const pid = p.id, st = CSET(), B = S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b));
   const late = B.filter(b => !b.agr && diff(b.date, TODAY) > +st.agrDays); if (late.length) add('high', pid, `${late.length} booking${late.length > 1 ? 's' : ''} without a registered agreement after ${st.agrDays} days: ${late.slice(0, 3).map(b => b.unit).join(', ')}${late.length > 3 ? '…' : ''}`, `Agreement to Sell within ${st.agrDays} days of booking (Settings)`, 'Sales Manager', 'D-34');
   const cw = B.filter(b => !(b.cs && b.cs.fin) && diff(b.date, TODAY) >= 2); if (cw.length) add('medium', pid, `${cw.length} booking cost sheet${cw.length > 1 ? 's' : ''} not finalised: ${cw.slice(0, 3).map(b => b.unit).join(', ')}${cw.length > 3 ? '…' : ''}`, 'Prepared → checked → finalised soon after booking', 'Sales Manager', 'D-34');
-  const bp = CL('crmBrkPay').filter(r => r.pid === pid && r.st === 'Approved').length; if (bp) add('medium', pid, `${bp} approved brokerage payment${bp > 1 ? 's' : ''} to make`, 'Pay approved brokerage and record the UTR', 'Accounts', 'D-36'); }); });
+  const bp = CL('crmBrkPay').filter(r => r.pid === pid && r.st === 'Approved' && bkSeen(BK(r.bid))).length; if (bp) add('medium', pid, `${bp} approved brokerage payment${bp > 1 ? 's' : ''} to make`, 'Pay approved brokerage and record the UTR', 'Accounts', 'D-36'); }); });
 
 /* ---------- 27. Nurture leads with no response: Lost automatically after the set days (0 = never; leads that visited are left alone) ---------- */
 function nurtureSweep() { const n = +CSET().nurtureAuto; if (!(n > 0) || !crmMgr() || !S.leads) return; const k = 'pm-nurture-' + TODAY; try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (x) { /* runs again next time */ }
@@ -10526,7 +10541,7 @@ V.sales = (prev => () => {
   const bLead = pri => `<button type="button" class="btn${pri ? ' pri' : ''}" data-act="leadNew" data-pid="${pid}">+ Lead</button>`;
   const bBk = pri => launched ? `<button type="button" class="btn${pri ? ' pri' : ''}" data-act="bkNew" data-pid="${pid}">+ Booking</button>` : '';
   const psel = pid ? w9Psel(pid) : '';
-  const acts = tab === 'work' || setT ? '' : tab === 'pipe' ? psel + bLead(1) + bBk(0) : tab === 'fu' || tab === 'vis' || tab === 'dash' ? psel + bLead(0)
+  const acts = tab === 'work' || setT ? '' : tab === 'pipe' ? psel + bLead(1) + impBtn(pid) + bBk(0) : tab === 'fu' || tab === 'vis' || tab === 'dash' ? psel + bLead(0)
     : tab === 'inv' ? psel + bBk(1) + bLead(0) : tab === 'book' ? psel + bBk(1) : tab === 'coll' ? psel + `<button type="button" class="btn pri" data-act="rcptNew" data-pid="${pid}">Record a receipt</button>` : psel;
   let body, desc = sd;
   if (tab === 'work') { const W = w9Work(); body = W.html; desc = W.n ? `${W.n} thing${W.n === 1 ? '' : 's'} waiting for you, across every project — the most urgent first.` : 'Nothing is waiting for you right now.'; }
@@ -10538,7 +10553,7 @@ V.sales = (prev => () => {
 
 /* ---------- C. the process strip: the tab bar of Pre sales and Post sales, with what needs attention ---------- */
 function w9Strip(pid, sk, tab) {
-  const L = S.leads.filter(l => l.pid === pid && leadSeen(l)), own = leadSeenIds(), U = (S.units && S.units[pid]) || [], B = S.bookings.filter(b => b.pid === pid && !b.cancel); let st;
+  const L = S.leads.filter(l => l.pid === pid && leadSeen(l)), own = leadSeenIds(), U = (S.units && S.units[pid]) || [], B = S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b)); let st;
   if (sk === 'pre') {
     const open = L.filter(lOpen).length, late = L.filter(slaLate).length, neg = L.filter(l => lStage(l) === 'Negotiation').length;
     const fu = fuAll(pid).filter(f => f.st === 'Open'), fod = fu.filter(f => f.date < TODAY).length, ftd = fu.filter(f => f.date === TODAY).length;
@@ -10556,7 +10571,7 @@ function w9Strip(pid, sk, tab) {
       ['coll', 'Customers overdue', odN, odN ? [inr(od) + ' overdue' + (prov ? ` · ${prov} cheque${prov > 1 ? 's' : ''} to clear` : ''), 'bad'] : [prov ? `${prov} cheque${prov > 1 ? 's' : ''} to clear` : 'nothing overdue', prov ? 'warn' : '']]];
   }
   let money = ''; if (sk === 'post') { let dem = 0, rec = 0, od = 0, val = 0; B.forEach(b => { const F = bkFig(b); dem += F.dem; rec += F.rec; od += F.od; val += +b.value || 0; });
-    money = `<div class="w9stats"><span>Sales booked <b>${inr(val)}</b></span><span>Collected <b>${inr(rec)}</b> · ${pct(dem ? rec / dem * 100 : 0)} of demanded</span><span${od > 1 ? ' class="bad"' : ''}>Overdue <b>${inr(od)}</b></span><span>RERA account ${e(String(CSET().reraAcct))}% <b>${inr(rec * (+CSET().reraAcct || 0) / 100)}</b></span></div>`; }
+    money = `<div class="w9stats">${leadOwnOnly() ? '<span class="muted">Your customers</span>' : ''}<span>Sales booked <b>${inr(val)}</b></span><span>Collected <b>${inr(rec)}</b> · ${pct(dem ? rec / dem * 100 : 0)} of demanded</span><span${od > 1 ? ' class="bad"' : ''}>Overdue <b>${inr(od)}</b></span><span>RERA account ${e(String(CSET().reraAcct))}% <b>${inr(rec * (+CSET().reraAcct || 0) / 100)}</b></span></div>`; }
   return money + `<div class="w9strip" role="tablist" aria-label="${sk === 'pre' ? 'Pre sales' : 'Post sales'}">${st.map(([k, l, n, [s, tone]]) => `<button type="button" role="tab" aria-selected="${k === tab}" class="w9st${k === tab ? ' on' : ''}" data-act="w9Go" data-t="${k}"><span class="l">${e(l)}</span><b>${n}</b><span class="s${tone ? ' ' + tone : ''}">${e(s)}</span></button>`).join('')}</div>`;
 }
 
@@ -10566,8 +10581,8 @@ function w9Work() {
   const PS = crmPids(), pids = new Set(PS.map(p => p.id)), many = PS.length > 1, CS = CSET();
   const pn = pid => many && P(pid) ? ' · ' + e(P(pid).short) : '';
   const mine = l => !se || l.owner === me;
-  const L = S.leads.filter(l => pids.has(l.pid) && mine(l)), B = S.bookings.filter(b => pids.has(b.pid) && !b.cancel);
-  const bkMine = b => { if (!se) return true; const l = b.lead && LEADOF(b.lead); return b.owner === me || (l && l.owner === me) || b.by === me; };
+  const L = S.leads.filter(l => pids.has(l.pid) && mine(l)), B = S.bookings.filter(b => pids.has(b.pid) && !b.cancel && bkSeen(b));
+  const bkMine = b => !se || bkSeen(b);
   const C = {}; let n = 0; const put = (k, title, rows, more) => { if (!rows.length) return; n += rows.length; C[k] = w9Card(title, rows, more); };
   const goBtn = (t, k, v, txt, pid) => `<button type="button" class="btn sm" data-act="w9Go" data-t="${t}"${k ? ` data-k="${k}" data-v="${e(v)}"` : ''}${pid ? ` data-pid="${e(pid)}"` : ''}>${e(txt)}</button>`;
   /* approvals waiting for this role */
@@ -10684,7 +10699,7 @@ spjSum = (o => pid => o(pid).replace(/background:var\(--good\)(;vertical-align:-
 
 /* ---------- H. Bookings: search, stage chips, one line per booking with its next step ---------- */
 bookTab = function (pid) {
-  const A = S.bookings.filter(b => b.pid === pid && !b.cancel).slice().reverse(), C = S.bookings.filter(b => b.pid === pid && b.cancel);
+  const A = S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b)).slice().reverse(), C = S.bookings.filter(b => b.pid === pid && b.cancel && bkSeen(b));
   const q = String(S.bkQ || '').trim().toLowerCase(); const Q = q ? A.filter(b => (b.cust + ' ' + b.unit + ' ' + b.id + ' ' + (b.phone || '')).toLowerCase().includes(q)) : A;
   const X = Q.map(b => { const s = bkPst(b); return { b, s, F: bkFig(b), pend: s < 5 ? docPend(b, s + 1).length : 0 }; });
   const CH = [['all', 'All', () => true], ['docs', 'Documents pending', x => x.pend > 0], ['pre', 'Before agreement', x => x.s < 2], ['agr', 'Agreement registered', x => x.s >= 2 && x.s < 4], ['deed', 'Sale deed & possession', x => x.s >= 4], ['od', 'Overdue', x => x.F.od > 1]];
@@ -10696,7 +10711,7 @@ bookTab = function (pid) {
     { t: 'Stage', f: x => `${w9Mini(x.s)}<div class="sm">${x.s >= 5 ? 'All five stages closed' : `${x.s + 1} of 5 · ${e(PST[x.s])}`}</div>${x.pend ? `<div class="sm w9warn">${x.pend} document${x.pend > 1 ? 's' : ''} pending</div>` : ''}` },
     { t: 'Balance due', num: 1, f: x => `<b>${inr(Math.max(0, x.F.bal))}</b>${x.F.od > 1 ? `<div class="sm w9bad">${inr(x.F.od)} overdue</div>` : `<div class="sm muted">of ${inr(x.F.contract)}</div>`}` },
     { t: 'Next step', f: x => { if (x.s >= 5) return '<span class="sm muted">—</span>'; const nx = bkNeeds(x.b).items.find(i => !i.ok); return `<span class="sm">${nx ? e(nx.t) : 'Ready to close stage ' + (x.s + 1)}</span>`; } }],
-    R.length > 25 && !S.bkAllOpen ? R.slice(0, 25) : R, { click: x => `data-act="bkView" data-id="${x.b.id}"`, empty: q ? 'No booking matches the search.' : 'No bookings in this view.' });
+    R.length > 25 && !S.bkAllOpen ? R.slice(0, 25) : R, { click: x => `data-act="bkView" data-id="${x.b.id}"`, empty: q ? 'No booking matches the search.' : leadOwnOnly() && !A.length ? 'No bookings of your customers yet — a booking made from one of your leads shows here.' : 'No bookings in this view.' });
   const more = R.length > 25 ? `<div class="w9foot"><span class="sm muted">${S.bkAllOpen ? 'All ' + R.length + ' shown' : 'The latest 25 of ' + R.length + ' — search or pick a view to find one'}</span><button type="button" class="btn sm" data-act="w9BkAll">${S.bkAllOpen ? 'Show the latest 25' : 'Show all ' + R.length}</button></div>` : '';
   return bar_ + card(`Bookings · ${R.length}`, tb + more, `<span class="sm muted">click a booking for the customer file</span>`, true) +
     (C.length ? w9Fold(`Cancelled bookings · ${C.length}`, table([{ t: 'Booking', f: b => code(b.id) }, { t: 'Customer', f: b => e(b.cust) }, { t: 'Unit', f: b => e(b.unit) }, { t: 'Cancelled', f: b => fds(b.cancel.date) }, { t: 'Refund', num: 1, f: b => inr(b.cancel.refund || 0) }], C, { click: b => `data-act="bkView" data-id="${b.id}"` })) : '');
@@ -10704,7 +10719,7 @@ bookTab = function (pid) {
 
 /* ---------- I. Demands: ready to raise → overdue → raised, not yet due; the plan and the register folded ---------- */
 demTab = function (pid) {
-  const { go, hold } = raiseSplit(pid), CS = CSET(); const Bs = new Set(S.bookings.filter(b => b.pid === pid).map(b => b.id)); const D_ = S.demands.filter(d => Bs.has(d.bid));
+  const { go, hold } = raiseSplit(pid), CS = CSET(); const Bs = new Set(S.bookings.filter(b => b.pid === pid && bkSeen(b)).map(b => b.id)); const D_ = S.demands.filter(d => Bs.has(d.bid));
   const pl = crmPlans()[planIdFor(pid)] || PLAN_DEF.CLP, W = S.wbs[pid];
   const grp = {}; go.forEach(({ b, k }) => { const n = (bkPlan(b).st[k] || {}).n || 'Stage ' + (k + 1); const g = grp[n] = grp[n] || { n, c: 0, amt: 0 }; g.c++; g.amt += +stAmt(b, k) || 0; });
   const ready = go.length ? card(`Ready to raise · ${go.length} demand letter${go.length === 1 ? '' : 's'}`, table([{ t: 'Milestone reached', f: g => `<b>${e(g.n)}</b>` }, { t: 'Bookings', num: 1, f: g => g.c }, { t: 'Amount before GST', num: 1, f: g => inr(g.amt) }], Object.values(grp)) + `<p class="sm muted" style="margin:10px 16px 12px">Milestones reached as per the verified WBS progress. Each letter is due ${e(String(CS.credit))} days from its date; the preview lets you untick any letter.</p>`, `<button type="button" class="btn pri" data-act="demRaise" data-pid="${pid}">Raise ${go.length} demand letter${go.length === 1 ? '' : 's'}</button>`, true)
@@ -10727,7 +10742,7 @@ demTab = function (pid) {
 
 /* ---------- J. Collections: ageing in one row, cheques to clear, who to call today ---------- */
 collTab = function (pid) {
-  const B = S.bookings.filter(b => b.pid === pid && !b.cancel), Bs = new Set(B.map(b => b.id)); const F = B.map(b => ({ b, F: bkFig(b) }));
+  const B = S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b)), Bs = new Set(B.map(b => b.id)); const F = B.map(b => ({ b, F: bkFig(b) }));
   agSync(); const act = BUCKETS.map((k, i) => agAct(i)); const T = k => F.reduce((s, x) => s + (x.F.bk[k] || 0), 0);
   const age = `<div class="w9age" role="list" aria-label="Ageing">${BUCKETS.map((k, i) => { const v = T(k); return `<div role="listitem" class="w9ag${v > 1 ? (i >= 4 ? ' bad' : i >= 1 ? ' warn' : '') : ''}"><span class="l">${i ? e(k) + ' days late' : e(k)}</span><b>${inr(v)}</b><span class="s" title="${e(act[i])}">${e(act[i])}</span></div>`; }).join('')}</div>`;
   const prov = S.receipts.filter(r => r.st === 'Provisional' && Bs.has(r.bid)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -10874,7 +10889,7 @@ gsearch = (o => q => {
   const add = (t, sub, href) => { if (out.length < 14 && !out.some(y => y.href === href)) out.push({ t, sub, href }); }; const qd = qq.replace(/\D/g, ''), me = meName(), pids = new Set(crmPids().map(p => p.id));
   S.leads.filter(l => pids.has(l.pid) && leadSeen(l) && ((l.name + ' ' + l.id).toLowerCase().includes(qq) || (qd.length >= 4 && String(l.phone || '').replace(/\D/g, '').includes(qd)))).sort((a, b) => (b.owner === me) - (a.owner === me)).slice(0, 5)
     .forEach(l => add(l.name, `Lead ${l.id} · ${lsl(lStage(l))}${P(l.pid) ? ' · ' + P(l.pid).short : ''}`, '#w9:ld:' + encodeURIComponent(l.id)));
-  S.bookings.filter(b => pids.has(b.pid) && (String(b.id).toLowerCase().includes(qq) || (qd.length >= 4 && String(b.phone || '').replace(/\D/g, '').includes(qd)))).slice(0, 3).forEach(b => add(b.cust + ' · ' + b.unit, 'Booking ' + b.id, '#w9:bk:' + encodeURIComponent(b.id)));
+  S.bookings.filter(b => pids.has(b.pid) && bkSeen(b) && (String(b.id).toLowerCase().includes(qq) || (qd.length >= 4 && String(b.phone || '').replace(/\D/g, '').includes(qd)))).slice(0, 3).forEach(b => add(b.cust + ' · ' + b.unit, 'Booking ' + b.id, '#w9:bk:' + encodeURIComponent(b.id)));
   [['work', 'My work'], ['pipe', 'Leads'], ['fu', 'Follow-ups'], ['vis', 'Site visits'], ['inv', 'Units'], ['book', 'Bookings'], ['dem', 'Demand letters'], ['coll', 'Collections'], ['brk', 'Brokers'], ['mkt', 'Marketing'], ['rep', 'Sales reports'], ['prj', 'Projects & units'], ['setup', 'Setup']]
     .filter(([, n]) => n.toLowerCase().includes(qq)).forEach(([k, n]) => add(n, 'Sales & CRM', '#w9:tab:' + k));
   w9SetIndex().filter(x => x.t.toLowerCase().includes(qq)).slice(0, 4).forEach(x => add(x.t, 'Setup · ' + x.g, '#w9:set:' + encodeURIComponent(x.v) + ':' + encodeURIComponent(x.k) + ':' + encodeURIComponent(x.t)));
@@ -13091,7 +13106,7 @@ function dashRec() {
   const out = { tot: 0, od: 0, rows: [], items: [] };
   if (S.ent === 'INH') {
     try { crmInit(); } catch (x) { return out; }
-    projs().forEach(p => { const B = (S.bookings || []).filter(b => b.pid === p.id && !b.cancel); if (!B.length) return;
+    projs().forEach(p => { const B = (S.bookings || []).filter(b => b.pid === p.id && !b.cancel && bkSeen(b)); if (!B.length) return;
       let dem = 0, rec = 0, od = 0; B.forEach(b => { const F = bkFig(b); dem += F.dem; rec += F.rec; od += F.od; if (F.od > 0.5) out.items.push({ p, b, od: F.od }); });
       out.rows.push({ p, a: dem, b: rec, bal: Math.max(0, dem - rec), od }); });
   } else {
@@ -13557,6 +13572,281 @@ Object.assign(ACT15, {
 const pageFail = (x, what) => { setTimeout(() => { throw x; }); return card('This page could not be shown', `<div class="empty">Something in <b>${e(what)}</b> could not be shown. Please send a screenshot of this message to the administrator through Support & issues.<div class="sm muted" style="margin-top:8px">${e(String(x && x.message || x))}</div><div style="margin-top:12px"><a class="btn" href="#dashboard">Go to the dashboard</a></div></div>`); };
 Object.keys(V).forEach(k => { const f = V[k]; if (typeof f !== 'function' || f.__safe) return; const g = function (...a) { try { return f.apply(this, a); } catch (x) { return pageFail(x, k === 'project' ? 'this project' : k === 'enq' ? 'this enquiry' : (TITLES[k] || k)); } }; g.__safe = 1; V[k] = g; });
 
+/* ================= Sales & CRM: own bookings, leads in bulk, the first call within the set hours (owner, 13 Dec 2026) =================
+   Loaded last of the feature files (after notify5.js, whose notification list it adds to, and after every file that adds booking actions).
+   A. A Sales Executive works only on the bookings of their own customers (the rule is bkSeen in crm.js — lists, counts,
+      search, reports and alerts already leave the others out); this guard stops another person's booking, its demand
+      letters and receipts being opened from a link.
+   B. "Import leads": many leads at once — a Facebook lead download, a housing society list, any Excel / CSV file or rows
+      pasted from a sheet — with only the name and the mobile number; the requirement and budget are asked on the first
+      call. Rows that are already leads get a re-enquiry (as on the New lead form) or are left alone; repeated and invalid
+      rows are left out and listed. Every import is kept in S.crmImports and can be undone while its leads are untouched.
+   C. A lead not called within the first-call time (Settings: slaHrs, default 2 hours) raises a notification for its owner
+      and for the Sales Manager (leads of one import together), the alert names the leads, and the bell is refreshed every
+      minute while the app is open. */
+
+/* ---------- A. bookings of other sales persons' customers stay closed to a Sales Executive ---------- */
+function bkOfRef(d) {
+  if (!d || !S.bookings) return null; if (d.bid) return BK(d.bid) || null; const id = typeof d.id === 'string' ? d.id : ''; if (!id) return null;
+  const b = BK(id); if (b) return b; const dm = (S.demands || []).find(x => x.id === id); if (dm) return BK(dm.bid) || null;
+  const r = (S.receipts || []).find(x => x.id === id); return r ? BK(r.bid) || null : null;
+}
+Object.keys(ACT15).filter(a => /^(bk|doc|loan|dem|rc|soa|annex|sched|csPdf|reqNew|brk)/.test(a) && a !== 'bkNew').forEach(a => {
+  const o = ACT15[a]; if (typeof o !== 'function') return;
+  ACT15[a] = d => { if (!leadOwnOnly()) return o(d); const b = bkOfRef(d); if (!b || bkSeen(b)) return o(d);
+    const l = b.lead && LEADOF(b.lead), who = b.owner || (l && l.owner) || b.crm || '';
+    toast(`Booking ${b.id} is ${who ? 'a customer of ' + who : 'another sales person\u2019s customer'} — it is not in your list. ${who ? 'Only ' + who + ', the' : 'The'} Sales Manager and Accounts can open it.`); };
+});
+
+/* ---------- B. import leads in bulk ---------- */
+CRM_PERM.splice(1, 0, ['import', 'Import leads in bulk (Facebook downloads, society lists, Excel)', ['Sales Executive', 'Sales Manager']]);
+GATE.leadImport = 'import';
+const IMP_MAX = 1000;
+const IMP_MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const IMP_NAME = /^[\p{L}][\p{L} .'’-]*$/u;
+/* headings that name a column (Facebook: full_name, phone_number, email, city, campaign_name …); first match wins */
+const IMP_RE = {
+  name: [/^(full[ _-]?name|name|customer[ _-]?name|client[ _-]?name|lead[ _-]?name|contact[ _-]?name|member[ _-]?name|resident[ _-]?name|owner[ _-]?name|applicant[ _-]?name|naam)$/],
+  first: [/^first[ _-]?name$/], last: [/^(last|sur)[ _-]?name$/],
+  phone: [/^(phone[ _-]?number|mobile[ _-]?number|mobile|phone|mobile[ _-]?no\.?|mob\.?[ _-]?no\.?|mob|phone[ _-]?no\.?|contact[ _-]?number|contact[ _-]?no\.?|contact|cell|cell[ _-]?no\.?|whats[ _-]?app([ _-]?(number|no\.?))?|telephone|tel)$/],
+  alt: [/^(alt(ernate)?[ _-]?(phone|mobile|number|no\.?|contact)([ _-]?(number|no\.?))?|other[ _-]?(phone|mobile)|phone[ _-]?2|mobile[ _-]?2)$/],
+  email: [/^(e-?mail([ _-]?(id|address))?)$/],
+  city: [/^(city|location|area|locality|town|place)$/],
+  camp: [/^campaign[ _-]?name$/, /^campaign$/, /^ad[ _-]?name$/, /^form[ _-]?name$/, /^ad[ _-]?set[ _-]?name$/],
+  notes: [/^(notes?|remarks?|comments?|message)$/],
+  time: [/^(created[ _-]?time|created[ _-]?at|submitted[ _-]?(on|at)|date)$/]
+};
+/* columns of a Facebook download that are only reference numbers — not copied into the notes */
+const IMP_SKIP = /^(id|lead[ _-]?id|ad[ _-]?id|ad[ _-]?set[ _-]?id|adset[ _-]?id|campaign[ _-]?id|form[ _-]?id|is[ _-]?organic|platform|lead[ _-]?status|inbox[ _-]?url|retailer[ _-]?item[ _-]?id|vehicle|home[ _-]?listing|sr\.? ?no\.?|s\.? ?no\.?|serial( no\.?)?)$/;
+/* a mobile number: Indian numbers become "+91 98xxxxxxxx" (from p:+91…, 0…, 91…); other countries are kept as written */
+function impPhone(v) {
+  const raw = String(v == null ? '' : v).replace(/^\s*p:\s*/i, '').trim(); let d = raw.replace(/\D/g, ''); if (!d) return '';
+  if (d.length === 13 && d.startsWith('091')) d = d.slice(3); else if (d.length === 12 && d.startsWith('91')) d = d.slice(2); else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  if (/^[6-9]\d{9}$/.test(d)) return '+91 ' + d;
+  return /^(\+|00)/.test(raw) && !/^(\+|00)\s*91/.test(raw) && raw.replace(/\D/g, '').length >= 10 && raw.replace(/\D/g, '').length <= 15 ? raw.replace(/^00/, '+') : '';
+}
+/* text of a file: UTF-8, or UTF-16 as Facebook writes its lead downloads */
+function impText(buf) {
+  const u = new Uint8Array(buf); let enc = 'utf-8', off = 0;
+  if (u[0] === 0xFF && u[1] === 0xFE) { enc = 'utf-16le'; off = 2; } else if (u[0] === 0xFE && u[1] === 0xFF) { enc = 'utf-16be'; off = 2; } else if (u[0] === 0xEF && u[1] === 0xBB && u[2] === 0xBF) off = 3;
+  else if (u.length > 3 && u[0] && !u[1] && u[2] && !u[3]) enc = 'utf-16le';
+  return new TextDecoder(enc).decode(u.subarray(off));
+}
+/* rows of delimited text — tabs (Excel, Google Sheets, Facebook), commas or semicolons; quoted cells may hold commas and line breaks */
+function impSplit(txt) {
+  txt = String(txt || '').replace(/^\uFEFF/, ''); const first = txt.split(/\r?\n/).find(x => x.trim()) || ''; const cnt = c => first.split(c).length - 1;
+  const dl = cnt('\t') ? '\t' : cnt(';') > cnt(',') ? ';' : ','; const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < txt.length; i++) { const c = txt[i];
+    if (q) { if (c === '"') { if (txt[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; continue; }
+    if (c === '"' && !cur.trim()) { q = true; cur = ''; continue; }
+    if (c === dl) { row.push(cur); cur = ''; continue; }
+    if (c === '\n' || c === '\r') { if (c === '\r' && txt[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; continue; }
+    cur += c; }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows.map(r => r.map(x => String(x).trim())).filter(r => r.some(x => x));
+}
+async function impReadFile(f) {
+  const buf = await f.arrayBuffer(), u = new Uint8Array(buf.slice(0, 4)), nm = String(f.name || '').toLowerCase();
+  if ((u[0] === 0x50 && u[1] === 0x4B) || (u[0] === 0xD0 && u[1] === 0xCF) || /\.xlsx?$/.test(nm)) {
+    let X = null; try { X = await loadXLSX(); } catch (x) { X = null; }
+    if (!X || X.mini || typeof X.read !== 'function') throw new Error('An Excel file can be read only with an internet connection. Save it as CSV (File → Save as → CSV), or copy the rows in Excel and paste them below.');
+    const wb = X.read(buf, { type: 'array' }), ws = wb.Sheets[wb.SheetNames[0]];
+    return X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }).map(r => r.map(v => v == null ? '' : String(v).trim())).filter(r => r.some(x => x));
+  }
+  return impSplit(impText(buf));
+}
+/* existing leads by mobile (or alternate mobile) and by email — the same match as the New lead form (leadDup) */
+function impIndex() {
+  const ph = new Map(), em = new Map();
+  S.leads.forEach(l => { [l.phone, l.alt].forEach(p => { const d = digits(p); if (d.length === 10 && !ph.has(d)) ph.set(d, l); }); const m = String(l.email || '').trim().toLowerCase(); if (m && !em.has(m)) em.set(m, l); });
+  return (p, a, m) => { for (const x of [p, a]) { const d = digits(x); if (d.length === 10 && ph.has(d)) return ph.get(d); } const k = String(m || '').trim().toLowerCase(); return (k && em.get(k)) || null; };
+}
+/* which column is which, then each row: new / already a lead / repeated in the list / left out */
+function impAnalyse(rows) {
+  const A = { err: '', head: false, map: null, extra: [], L: [], n: { new: 0, dup: 0, rep: 0, bad: 0 }, mailBad: 0, total: 0 };
+  if (!rows || !rows.length) return A;
+  const H = rows[0].map(h => String(h || '').trim().toLowerCase().replace(/^["']+|["']+$/g, '').replace(/\s+/g, ' '));
+  const find = k => { for (const re of IMP_RE[k]) { const i = H.findIndex(h => re.test(h)); if (i >= 0) return i; } return -1; };
+  const m = {}; Object.keys(IMP_RE).forEach(k => { m[k] = find(k); });
+  const w = Math.max(...rows.map(r => r.length)), body = rows.slice(1, 41), share = (R, i, f) => R.length ? R.filter(r => f(r[i])).length / R.length : 0;
+  if (m.phone < 0) { for (let i = 0; i < w; i++) if (share(body.length ? body : rows, i, v => impPhone(v)) >= 0.6) { m.phone = i; break; } }
+  if (m.phone < 0) { A.err = 'No column of mobile numbers was found. Give the sheet a heading row (for example Name, Mobile) or check the numbers.'; return A; }
+  /* the first row is headings when it names a known column, or when its cell in the mobile column is not a number */
+  A.head = Object.keys(m).some(k => k !== 'phone' && m[k] >= 0) || find('phone') >= 0 || (!impPhone(rows[0][m.phone]) && share(body, m.phone, v => impPhone(v)) >= 0.6);
+  if (!A.head) Object.keys(m).forEach(k => { if (k !== 'phone') m[k] = -1; });
+  const D = A.head ? rows.slice(1) : rows, D40 = D.slice(0, 40);
+  if (m.name < 0 && m.first < 0) { for (let i = 0; i < w; i++) if (i !== m.phone && share(D40, i, v => IMP_NAME.test(String(v || '').replace(/\s+/g, ' ').trim())) >= 0.6) { m.name = i; break; } }
+  if (m.email < 0) { for (let i = 0; i < w; i++) if (i !== m.phone && share(D40, i, v => IMP_MAIL.test(String(v || '').trim())) >= 0.5) { m.email = i; break; } }
+  if (m.name < 0 && m.first < 0) { A.err = 'No column of names was found. Give the sheet a heading row (for example Name, Mobile).'; return A; }
+  const used = new Set(Object.values(m).filter(i => i >= 0));
+  if (A.head) A.extra = H.map((h, i) => ({ h, i })).filter(x => x.h && !used.has(x.i) && !IMP_SKIP.test(x.h));
+  A.map = m; A.H = H;
+  const find_ = impIndex(), seenP = new Map(), seenM = new Map(), col = i => r => i >= 0 ? String(r[i] == null ? '' : r[i]).trim() : '';
+  const gName = m.name >= 0 ? col(m.name) : r => [col(m.first)(r), col(m.last)(r)].filter(Boolean).join(' ');
+  D.forEach((r, k) => {
+    const row = k + (A.head ? 2 : 1), name = gName(r).replace(/\s+/g, ' ').trim().slice(0, 80), praw = col(m.phone)(r), phone = impPhone(praw), alt0 = m.alt >= 0 ? impPhone(col(m.alt)(r)) : '';
+    let email = col(m.email)(r); if (!name && !praw && !email) return;
+    if (email && !IMP_MAIL.test(email)) { A.mailBad++; email = ''; }
+    const tm = col(m.time)(r), notes = A.extra.map(x => { const v = String(r[x.i] == null ? '' : r[x.i]).trim(); return v ? x.h.replace(/[_?]+/g, ' ').trim() + ': ' + v : ''; }).filter(Boolean);
+    if (tm) notes.unshift('Enquiry ' + tm.replace('T', ' ').slice(0, 16));
+    const x = { row, name, phone, alt: alt0 && alt0 !== phone ? alt0 : '', email, city: col(m.city)(r).slice(0, 40), camp: col(m.camp)(r).slice(0, 80), notes: notes.join(' · ').slice(0, 500) };
+    A.total++;
+    if (!name || !/\p{L}/u.test(name)) { x.st = 'bad'; x.why = 'no name'; }
+    else if (!phone) { x.st = 'bad'; x.why = praw ? `“${praw.slice(0, 24)}” is not a mobile number` : 'no mobile number'; }
+    else { const d = digits(phone), mk = email.toLowerCase(); const of = seenP.get(d) || (mk && seenM.get(mk));
+      if (of) { x.st = 'rep'; x.of = of; } else { seenP.set(d, row); if (mk) seenM.set(mk, row); const dup = find_(phone, x.alt, email); if (dup) { x.st = 'dup'; x.dup = dup; } else x.st = 'new'; } }
+    A.L.push(x); A.n[x.st]++;
+  });
+  return A;
+}
+/* who gets each new lead: the Sales Executive themself; otherwise one person, or shared over the pre-sales team, fewest open leads first (as nextOwner) */
+function impPool() { const pre = CM('team').filter(t => /pre-sales/i.test(t[1])).map(t => t[0]); return pre.length ? pre : col0('team'); }
+function impOwners(who, n) {
+  if (leadOwnOnly()) return Array(n).fill(meName()); if (who && who !== '*') return Array(n).fill(who);
+  const L = impPool(); if (!L.length) return Array(n).fill(meName()); const c = {}; L.forEach(x => { c[x] = 0; }); S.leads.filter(lOpen).forEach(l => { if (l.owner in c) c[l.owner]++; });
+  const out = []; for (let i = 0; i < n; i++) { let best = L[0]; L.forEach(x => { if (c[x] < c[best]) best = x; }); c[best]++; out.push(best); } return out;
+}
+const impCount = arr => { const c = {}; arr.forEach(x => { c[x] = (c[x] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
+function impColTxt(A) {
+  if (!A.map) return ''; const m = A.map, nm = i => A.head ? `“${A.H[i]}”` : 'column ' + (i + 1);
+  const P_ = [['Name', m.name >= 0 ? nm(m.name) : [m.first, m.last].filter(i => i >= 0).map(nm).join(' + ')], ['Mobile', nm(m.phone)], ['Alternate', m.alt >= 0 ? nm(m.alt) : ''], ['Email', m.email >= 0 ? nm(m.email) : ''], ['City', m.city >= 0 ? nm(m.city) : ''], ['Campaign', m.camp >= 0 ? nm(m.camp) : '']].filter(x => x[1]);
+  return `Columns used — ${P_.map(x => `${x[0]}: <b>${e(x[1])}</b>`).join(' · ')}${A.extra.length ? ` · also kept in the notes: ${e(A.extra.slice(0, 6).map(x => x.h).join(', '))}${A.extra.length > 6 ? '…' : ''}` : ''}${A.head ? '' : ' · no heading row'}`;
+}
+function impPrevHtml(A, o) {
+  if (A.err) return `<div class="impv bad"><b>${e(A.err)}</b></div>`;
+  if (!A.total) return `<div class="impv"><span class="sm muted">Choose a file or paste the rows — what will be imported is shown here before anything is saved.</span></div>`;
+  const re = o.dupAct !== 'skip', P2 = [];
+  if (A.total > IMP_MAX) return `<div class="impv bad"><b>${A.total} rows — at most ${IMP_MAX.toLocaleString('en-IN')} can be imported at a time.</b> Split the list into parts and import them one after the other.</div>`;
+  const pills = `<div class="row" style="gap:6px;flex-wrap:wrap;margin:0 0 8px">${pill(A.n.new + ' new lead' + (A.n.new === 1 ? '' : 's'), A.n.new ? 'good' : '')}${A.n.dup ? pill(A.n.dup + ' already lead' + (A.n.dup === 1 ? '' : 's') + (re ? ' — re-enquiry' : ' — left as they are'), 'info') : ''}${A.n.rep ? pill(A.n.rep + ' repeated in the list', 'warn') : ''}${A.n.bad ? pill(A.n.bad + ' left out', 'bad') : ''}</div>`;
+  const NW = A.L.filter(x => x.st === 'new'), own = NW.length ? impOwners(o.who, NW.length) : [];
+  if (NW.length) P2.push(table([{ t: 'Row', f: x => x.row }, { t: 'Name', f: x => `<b>${e(x.name)}</b>` }, { t: 'Mobile', f: x => e(x.phone) + (x.alt ? `<div class="sm muted">${e(x.alt)}</div>` : '') }, { t: 'Email', f: x => e(x.email || '—') }, { t: 'City', f: x => e(x.city || '—') }], NW.slice(0, 5)) + (NW.length > 5 ? `<p class="sm muted" style="margin:6px 0 0">… and ${NW.length - 5} more</p>` : ''));
+  const det = (t, L, f) => L.length ? `<details class="impd"><summary class="sm">${e(t)} · ${L.length}</summary><ul class="sm">${L.slice(0, 50).map(x => `<li>${f(x)}</li>`).join('')}${L.length > 50 ? `<li class="muted">… and ${L.length - 50} more</li>` : ''}</ul></details>` : '';
+  const D = A.L.filter(x => x.st === 'dup'), R = A.L.filter(x => x.st === 'rep'), B = A.L.filter(x => x.st === 'bad');
+  P2.push(det(re ? 'Already leads — a re-enquiry is added and the owner told' : 'Already leads — left as they are', D, x => `Row ${x.row}: ${e(x.name)} — ${leadSeen(x.dup) ? e(x.dup.name) + ' (' + e(x.dup.id) + '), ' : ''}${e(x.dup.owner || 'unassigned')}, ${e(lsl(lStage(x.dup)))}`));
+  P2.push(det('Repeated in the list — only the first row is used', R, x => `Row ${x.row}: ${e(x.name)} — same as row ${x.of}`));
+  P2.push(det('Left out', B, x => `Row ${x.row}${x.name ? ' · ' + e(x.name) : ''}: ${e(x.why)}`));
+  const who = NW.length ? `<p class="sm" style="margin:8px 0 0">${leadOwnOnly() ? 'Assigned to you' : 'Assigned to'}: ${impCount(own).map(([n, c]) => `<b>${e(n)}</b> ${c}`).join(' · ')}</p>` : '';
+  return `<div class="impv">${pills}<p class="sm muted" style="margin:0 0 8px">${impColTxt(A)}${A.mailBad ? ` · ${A.mailBad} email${A.mailBad === 1 ? '' : 's'} not valid, left blank` : ''}</p>${P2.join('')}${who}</div>`;
+}
+function impBtn(pid) { return S.ent === 'INH' && pid ? `<button type="button" class="btn" data-act="leadImport" data-pid="${e(pid)}">Import leads</button>` : ''; }
+function impHist() {
+  const I = CL('crmImports').filter(r => entOk(P(r.pid))).slice(0, 8); if (!I.length) return '';
+  return `<details class="impd" style="margin-top:12px"><summary class="sm">Earlier imports · ${CL('crmImports').length}</summary>${table([{ t: 'Import', f: r => `<b>${e(r.id)}</b><div class="sm muted">${fdt(r.at)} · ${e(r.by || '')}</div>` }, { t: 'List', f: r => `${e(lSrc(r.src))}${r.camp ? ' · ' + e(r.camp) : ''}<div class="sm muted">${e(P(r.pid) ? P(r.pid).short : '')}${r.file ? ' · ' + e(r.file) : ''}</div>` },
+    { t: 'Leads', num: 1, f: r => `${r.n}${r.re ? `<div class="sm muted">${r.re} re-enquir${r.re === 1 ? 'y' : 'ies'}</div>` : ''}` },
+    { t: '', f: r => r.undone ? `<span class="sm muted">Undone ${fds(r.undone.at.slice(0, 10))}: ${r.undone.n} removed</span>` : (crmMgr() || r.by === meName()) ? `<button type="button" class="btn sm" data-act="leadImpUndo" data-id="${e(r.id)}">Undo</button>` : '' }], I)}</details>`;
+}
+ACT15.leadImport = d => {
+  crmInit(); if (!crmCan('import')) { toast(`Only ${crmWho('import')} can import leads (Setup → Who does what)`); return; }
+  const me = meName(), se = leadOwnOnly(); if (se && !col0('team').includes(me)) { toast(`Your name (${me}) is not on the Sales team list, so leads cannot be assigned to you — ask the Sales Manager to add you (Setup → Drop-down lists → Sales team)`); return; }
+  const srcs = col0('src'), team = col0('team'), pid0 = d.pid && crmPids().some(p => p.id === d.pid) ? d.pid : salesPid();
+  const st = { rows: null, from: '', A: impAnalyse(null) };
+  modal('Import leads', `<p class="sm muted" style="margin:0 0 10px">Bring in many leads at once — a Facebook lead download, a housing society list or any Excel sheet. Only the <b>name</b> and <b>mobile number</b> are needed; the requirement and budget are asked on the first call. Nothing is saved until you press Import.</p>` + fields([
+    { k: 'pid', l: 'Project*', type: 'select', o: crmPids().map(p => [p.id, p.short]), v: pid0 },
+    { k: 'src', l: 'Source*', type: 'select', o: srcs, v: srcs.includes('Facebook') ? 'Facebook' : srcs[0] },
+    { k: 'camp', l: 'List or campaign name', v: '', h: 'Kept on every lead — e.g. “FB lead ads – December” or “Shivaji Nagar society”. A campaign column in the file is used where this is blank.' },
+    se ? null : { k: 'who', l: 'Assign to*', type: 'select', o: [['*', 'Share among the pre-sales team — fewest open leads first']].concat(team.map(t => [t, t])), v: '*' },
+    { k: 'dupAct', l: 'Rows that are already leads', type: 'select', o: [['re', 'Add a re-enquiry to that lead and tell its owner'], ['skip', 'Leave the existing lead as it is']], v: 're' },
+    { k: 'file', l: 'Facebook or Excel file (.csv, .xlsx)', type: 'file', w: 1 },
+    { k: 'paste', l: 'Or paste the rows — copy them in Excel or Google Sheets, heading row included', type: 'textarea', w: 1 }].filter(Boolean)) +
+    (se ? `<p class="sm" style="margin:4px 0 0">The new leads are assigned to you (<b>${e(me)}</b>).</p>` : '') + `<div id="impPrev" aria-live="polite">${impPrevHtml(st.A, {})}</div>` + impHist(), f => {
+    if (!crmCan('import')) { toast(`Only ${crmWho('import')} can import leads`); return false; }
+    const A = st.A; if (A.err) { toast(A.err); return false; } if (!A.total) { toast('Choose a file or paste the rows first'); return false; }
+    if (A.total > IMP_MAX) { toast(`At most ${IMP_MAX.toLocaleString('en-IN')} rows at a time — split the list into parts`); return false; }
+    if (!f.pid || !P(f.pid)) { toast('Choose the project'); return false; } if (!f.src) { toast('Choose the source'); return false; }
+    const re = f.dupAct !== 'skip', NW = A.L.filter(x => x.st === 'new'), DU = re ? A.L.filter(x => x.st === 'dup') : [];
+    if (!NW.length && !DU.length) { toast(A.n.dup ? 'Nothing new to import — every row is already a lead, repeated or left out' : 'Nothing to import — every row is repeated or left out'); return false; }
+    /* the lists changed since the preview (another person added a lead): check again before saving */
+    const again = impAnalyse(st.rows); if (again.n.new !== A.n.new || again.n.dup !== A.n.dup) { st.A = again; impShow(st); toast('The leads changed while this window was open — check the preview again, then press Import'); return false; }
+    const camp = String(f.camp || '').trim().slice(0, 80), at = tsNow(), own = impOwners(se ? me : f.who, NW.length), id = 'IM-' + nextNo(CL('crmImports').map(x => x.id), 'IM-');
+    let no = nextNo(S.leads.map(x => x.id), 'LD-', 301), fno = nextNo(CL('crmFu').map(x => x.id), 'FU-'); const sla = +CSET().slaHrs || 2, FU = CW('crmFu');
+    NW.forEach((x, i) => {
+      const l = { id: 'LD-' + (no++), date: TODAY, at, name: x.name, phone: x.phone, alt: x.alt, email: x.email, src: f.src, pid: f.pid, need: '', brange: '', budget: 0, stage: 'New', next: TODAY, nextT: 'Call', owner: own[i], notes: x.notes, camp: camp || x.camp, broker: '', refBy: '', city: x.city, occ: '', purpose: '', qual: 'No', by: me, imp: id };
+      S.leads.unshift(l);
+      FU.unshift({ id: 'FU-' + (fno++), lead: l.id, pid: l.pid, date: TODAY, slot: '', time: '', type: 'Call', purpose: 'First call (within ' + sla + ' hours)', src: 'Self-scheduled', owner: l.owner, st: 'Open', resch: [], made: at, by: me });
+    });
+    DU.forEach(x => { const l = x.dup; (l.reenq = l.reenq || []).push({ date: TODAY, at, src: f.src, pid: f.pid, by: me, camp: camp || x.camp, imp: id }); l.reAt = at;
+      crmAct(l, { type: 'System', rem: `Re-enquiry via ${f.src}${camp ? ' (' + camp + ')' : ''} — import ${id}${f.pid !== l.pid ? ' for ' + P(f.pid).short : ''}; owner ${l.owner || '—'} alerted`, imp: id }); });
+    const oc = impCount(own); CW('crmImports').unshift({ id, at, by: me, pid: f.pid, src: f.src, camp, file: st.from, rows: A.total, n: NW.length, re: DU.length, skip: re ? 0 : A.n.dup, rep: A.n.rep, bad: A.n.bad, own: Object.fromEntries(oc) });
+    log(`Import ${id}: ${NW.length} lead${NW.length === 1 ? '' : 's'} from ${f.src}${camp ? ' (' + camp + ')' : ''}${oc.length ? ' → ' + oc.map(([n, c]) => n + ' ' + c).join(', ') : ''}${DU.length ? '; ' + DU.length + ' re-enquir' + (DU.length === 1 ? 'y' : 'ies') : ''}${A.n.rep + A.n.bad ? '; ' + (A.n.rep + A.n.bad) + ' rows left out' : ''}`, f.pid, 'Sales');
+    S.pf = f.pid; S.salesTab = 'pipe';
+    toast(`${NW.length} lead${NW.length === 1 ? '' : 's'} imported${oc.length ? ' — ' + oc.map(([n, c]) => n + ' ' + c).join(', ') : ''}.${DU.length ? ' ' + DU.length + ' already lead' + (DU.length === 1 ? '' : 's') + ' got a re-enquiry.' : ''}${A.n.rep + A.n.bad ? ' ' + (A.n.rep + A.n.bad) + ' row' + (A.n.rep + A.n.bad === 1 ? '' : 's') + ' left out.' : ''} First calls are due within ${sla} hours.`);
+  }, 'Import');
+  const m = document.getElementById('mform'); if (!m) return; const fi = m.querySelector('#f-file'), ta = m.querySelector('#f-paste'), sub = m.querySelector('footer button[type="submit"]');
+  if (fi) fi.setAttribute('accept', '.csv,.tsv,.txt,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel');
+  if (ta) { ta.rows = 5; ta.setAttribute('placeholder', 'Name\tMobile\tEmail\nAmit Deshmukh\t98220 12345\tamit@example.in'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('spellcheck', 'false'); }
+  const opt = () => ({ who: (m.querySelector('#f-who') || {}).value || '*', dupAct: (m.querySelector('#f-dupAct') || {}).value || 're' });
+  st.show = () => { const b = m.querySelector('#impPrev'); if (b) b.innerHTML = impPrevHtml(st.A, opt()); if (sub) { const A = st.A, k = A.n.new + (opt().dupAct !== 'skip' ? A.n.dup : 0); sub.textContent = A.total && !A.err && A.total <= IMP_MAX && k ? (A.n.new ? `Import ${A.n.new} lead${A.n.new === 1 ? '' : 's'}` : 'Add the re-enquiries') : 'Import'; } };
+  if (fi) fi.addEventListener('change', async () => { const fl = fi.files && fi.files[0]; if (!fl) return; const b = m.querySelector('#impPrev');
+    if (fl.size > 8 * 1024 * 1024) { st.rows = null; st.A = Object.assign(impAnalyse(null), { err: 'The file is larger than 8 MB — split the list into parts.' }); st.show(); return; }
+    if (b) b.innerHTML = '<div class="impv"><span class="sm muted">Reading the file…</span></div>';
+    try { st.rows = await impReadFile(fl); st.from = String(fl.name || '').slice(0, 80); if (ta) ta.value = ''; st.A = impAnalyse(st.rows); } catch (x) { st.rows = null; st.A = Object.assign(impAnalyse(null), { err: x && x.message && !/^load$/.test(x.message) ? x.message : 'The file could not be read — save it as CSV, or copy the rows and paste them below.' }); }
+    st.show(); });
+  let tT = 0; if (ta) ta.addEventListener('input', () => { clearTimeout(tT); tT = setTimeout(() => { st.rows = impSplit(ta.value); st.from = ta.value.trim() ? 'pasted rows' : ''; if (fi && ta.value.trim()) fi.value = ''; st.A = impAnalyse(st.rows); st.show(); }, 250); });
+  ['#f-who', '#f-dupAct'].forEach(s => { const el = m.querySelector(s); if (el) el.addEventListener('change', () => st.show()); });
+  st.show();
+};
+function impShow(st) { if (st && st.show) st.show(); }
+/* undo an import: the leads nobody has worked on yet go, with their first-call follow-ups; re-enquiries it added come off */
+ACT15.leadImpUndo = d => {
+  const r = CL('crmImports').find(x => x.id === d.id); if (!r || r.undone) { toast('This import is already undone'); return; }
+  if (!(crmMgr() || r.by === meName())) { toast(`Only ${r.by || 'the person who imported it'} or the Sales Manager can undo import ${r.id}`); return; }
+  const acts = new Set(CL('crmActs').filter(a => a.imp !== r.id).map(a => a.lead)), vis = new Set(CL('crmVisits').map(v => v.lead)), bk = new Set((S.bookings || []).map(b => b.lead).filter(Boolean)), aps = new Set((S.approvals || []).map(a => a.ref)), held = new Set();
+  Object.values(S.units || {}).forEach(U => (U || []).forEach(u => { if (u.holdLead) held.add(u.holdLead); }));
+  const mine = S.leads.filter(l => l.imp === r.id), free = mine.filter(l => lStage(l) === 'New' && !acts.has(l.id) && !vis.has(l.id) && !bk.has(l.id) && !aps.has(l.id) && !held.has(l.id) && !(l.reenq || []).length && !l.need && !l.brange && !CL('crmFu').some(f => f.lead === l.id && f.st !== 'Open'));
+  const keep = mine.length - free.length, reL = S.leads.filter(l => (l.reenq || []).some(x => x.imp === r.id));
+  if (!free.length && !reL.length) { toast(`Nothing to undo — work has started on all ${mine.length} leads of ${r.id}`); return; }
+  modal(`Undo import ${e(r.id)}`, `<p>${free.length ? `<b>${free.length} lead${free.length === 1 ? '' : 's'}</b> that nobody has called or changed yet ${free.length === 1 ? 'is' : 'are'} removed, with ${free.length === 1 ? 'its' : 'their'} first-call follow-up${free.length === 1 ? '' : 's'}.` : 'No lead is removed.'}${keep ? ` <b>${keep}</b> ${keep === 1 ? 'stays because work has started on it' : 'stay because work has started on them'}.` : ''}${reL.length ? ` The re-enquiry this import added to <b>${reL.length}</b> existing lead${reL.length === 1 ? '' : 's'} is taken off.` : ''}</p><p class="sm muted">${e(lSrc(r.src))}${r.camp ? ' · ' + e(r.camp) : ''} · imported ${fdt(r.at)} by ${e(r.by || '—')}. This cannot be reversed.</p>`, () => {
+    const ids = new Set(free.map(l => l.id));
+    for (let i = S.leads.length - 1; i >= 0; i--) if (ids.has(S.leads[i].id)) S.leads.splice(i, 1);
+    const F = CW('crmFu'); for (let i = F.length - 1; i >= 0; i--) if (ids.has(F[i].lead)) F.splice(i, 1);
+    const AC = CW('crmActs'); for (let i = AC.length - 1; i >= 0; i--) if (AC[i].imp === r.id) AC.splice(i, 1);
+    reL.forEach(l => { l.reenq = l.reenq.filter(x => x.imp !== r.id); if (!l.reenq.length) delete l.reenq; });
+    r.undone = { at: tsNow(), by: meName(), n: free.length, kept: keep };
+    log(`Import ${r.id} undone: ${free.length} lead${free.length === 1 ? '' : 's'} removed${keep ? ', ' + keep + ' kept (work started)' : ''}${reL.length ? ', ' + reL.length + ' re-enquir' + (reL.length === 1 ? 'y' : 'ies') + ' taken off' : ''}`, r.pid, 'Sales');
+    toast(`Import ${r.id} undone — ${free.length} lead${free.length === 1 ? '' : 's'} removed${keep ? `, ${keep} kept` : ''}`);
+  }, 'Undo import');
+};
+/* an imported lead: the first call is also when the requirement is asked */
+leadNext = (o => l => { const h = o(l); if (!l || !l.imp || lStage(l) !== 'New' || (l.need && l.brange)) return h;
+  return h.replace(/<\/div>$/, `<p class="sm" style="margin:6px 0 0">Imported with the name and mobile only — on this call ask for the unit type, budget, city and purpose.</p></div>`); })(leadNext);
+
+/* ---------- C. the first call not made in time: a notification for the lead's owner and the Sales Manager ---------- */
+function slaNtf() {
+  const out = []; if (S.ent !== 'INH' || !S.leads || !S.role || typeof canSee !== 'function' || !canSee('sales')) return out;
+  const me = meName(), sm = S.role === 'Sales Manager', h = +CSET().slaHrs || 2, lim = addDays(TODAY, -7);
+  const late = S.leads.filter(l => l.at && String(l.at).slice(0, 10) >= lim && (sm || l.owner === me) && entOk(P(l.pid)) && slaLate(l)); if (!late.length) return out;
+  const due = l => tsAdd(l.at, h * 60), hrs = `${h} hour${h === 1 ? '' : 's'}`;
+  const push = (key, at, t, pid, from, act) => out.push({ key, at, mine: 0, a: { id: key, pseudo: 1, kind: 'sla', pid, status: 'Pending', t, from, at, ntfAct: act } });
+  const one = l => push('SLA|' + l.id, due(l), `First call overdue — ${l.name} · ${l.phone || ''}${l.owner !== me ? ' (' + (l.owner || 'unassigned') + ')' : ''}`, l.pid, `${lSrc(l.src)}, logged ${String(l.at).slice(0, 10) === TODAY ? 'today ' + String(l.at).slice(11, 16) : fdt(String(l.at).slice(0, 16))} — not called within ${hrs}`,
+    `${w9Tel(l.phone)}<button type="button" class="btn sm" data-act="leadLog" data-id="${e(l.id)}">Log the call</button><button type="button" class="btn sm" data-act="leadView" data-id="${e(l.id)}">Open lead</button>`);
+  const many = (key, L, t) => { const last = L.reduce((a, l) => due(l) > a ? due(l) : a, '');
+    push(key, last, t, L[0].pid, `${L.length} lead${L.length === 1 ? '' : 's'} not called within ${hrs} — ${L.slice(0, 3).map(l => l.name).join(', ')}${L.length > 3 ? '…' : ''}`, `<button type="button" class="btn sm" data-act="slaList" data-pid="${e(L[0].pid)}">Open the list</button>`); };
+  /* the owner: one notification per lead, the leads of one import together */
+  const mine = late.filter(l => l.owner === me), byImp = {};
+  mine.forEach(l => { if (l.imp) (byImp[l.imp] = byImp[l.imp] || []).push(l); else one(l); });
+  Object.entries(byImp).forEach(([k, L]) => { const r = CL('crmImports').find(x => x.id === k); if (L.length === 1) return one(L[0]); many('SLA|I|' + k + '|' + me, L, `First call overdue — ${L.length} imported leads${r ? ' (' + lSrc(r.src) + (r.camp ? ' · ' + r.camp : '') + ')' : ''}`); });
+  /* the Sales Manager: the other people's late leads, one notification per person — unread again when another lead turns late */
+  if (sm) { const by = {}; late.filter(l => l.owner !== me).forEach(l => { (by[l.owner || '—'] = by[l.owner || '—'] || []).push(l); });
+    Object.entries(by).forEach(([o, L]) => { L.sort((a, b) => String(due(a)).localeCompare(String(due(b)))); if (L.length === 1) return one(L[0]); many('SLA|M|' + o + '|' + L[L.length - 1].id, L, `First call overdue — ${L.length} leads of ${o}`); }); }
+  return out;
+}
+NTF_HOOKS.push(out => { slaNtf().forEach(n => out.push(n)); });
+/* drawn as a reminder, not as an approval: what to do, the lead's source and when it was logged, and the buttons to act */
+ntfRow = (o => (n, rd) => { const a = n.a; if (!a || a.kind !== 'sla') return o(n, rd);
+  return `<div class="ntf${rd[n.key] ? '' : ' unread'}" data-key="${e(n.key)}"><div class="spread" style="align-items:flex-start;gap:8px"><div><b>${e(a.t)}</b><div class="sm muted">${a.pid && P(a.pid) ? e(pname(a.pid)) + ' · ' : ''}${e(a.from)}</div></div>${pill('Call now', 'bad')}</div><div class="row ntfacts" style="gap:6px;flex-wrap:wrap;margin-top:6px">${a.ntfAct || ''}</div></div>`; })(ntfRow);
+ACT15.slaList = d => { closeOv(); ACT.w9Go({ t: 'pipe', k: 'crmLView', v: 'First call due', pid: d.pid }); };
+/* while the app is open: the bell is brought up to date every minute, with a short message when a lead has just turned late */
+let SLA_SEEN = null;
+function slaTick() {
+  try { if (S.ent !== 'INH' || !S.leads || !S.role) return; const N = slaNtf(), keys = N.map(n => n.key);
+    if (SLA_SEEN === null) { SLA_SEEN = new Set(keys); return; }
+    const fresh = N.filter(n => !SLA_SEEN.has(n.key)); SLA_SEEN = new Set(keys); if (!fresh.length) return;
+    if (typeof ntfBadge === 'function') ntfBadge();
+    if (document.visibilityState === 'visible' && !document.querySelector('.scrim')) toast(fresh.length === 1 ? fresh[0].a.t.replace(/^First call overdue — /, 'First call overdue: ') + ' — see the bell' : `${fresh.length} first calls overdue — see the bell`);
+  } catch (x) { /* never stop the app for a reminder */ }
+}
+setInterval(slaTick, 60000);
+
 const PMM = (() => {
 
 /* Record-level merge shared by the server and the app (the app embeds the same code).
@@ -13936,7 +14226,7 @@ function dProject(p) {
 
 function dEquip(p) { eqInit(); return inPfOr(S.equip, p).map(q => { const h = eqHire(q, addDays(TODAY, -6), TODAY); return { equipment: q.name, project: pname(q.pid), own: q.own, status: q.status, worked_h_6d: +h.hrs.toFixed(1), idle_h_6d: +h.idle.toFixed(1), utilisation_pct: h.days ? Math.round(h.hrs / (h.days * 8) * 100) : 0, service_due: eqDue(q), open_breakdown: S.eqMaint.filter(m => m.eid === q.id && m.status === 'Open').map(m => m.d)[0] || '' }; }); }
 function inPfOr(arr, p) { return p ? arr.filter(x => x.pid === p.id) : arr.filter(x => entOk(P(x.pid))); }
-function dSales(p) { salesInit(); const ps = (p ? [p] : projs()).filter(x => S.units[x.id]); return ps.map(x => { const U = S.units[x.id]; const B = S.bookings.filter(b => b.pid === x.id && !b.cancel); const dem = B.reduce((s, b) => s + bkDem(b.id), 0), rec = B.reduce((s, b) => s + bkPaid(b.id), 0); const od = S.demands.filter(d => B.some(b => b.id === d.bid)).filter(d => demStatus(d).st === 'Overdue'); return { project: x.short, units: U.length, sold: U.filter(u => /Booked|Agreement|Registered|Sale Deed|Possession/.test(u.status)).length, available: U.filter(u => u.status === 'Available').length, on_hold: U.filter(u => u.status === 'Hold').length, bookings_value: inr(B.reduce((s, b) => s + b.value, 0)), demanded: inr(dem), collected: inr(rec), overdue: inr(od.reduce((s, d) => s + demStatus(d).bal, 0)), overdue_demands: od.length, demands_to_raise: toRaise(x.id).length, open_leads: S.leads.filter(l => l.pid === x.id && leadSeen(l) && !/Booked|Won|Lost/.test(l.stage)).length, followups_overdue: S.leads.filter(l => l.pid === x.id && leadSeen(l) && l.next && l.next < TODAY && !/Booked|Won|Lost/.test(l.stage)).length, link: '#sales' }; }); }
+function dSales(p) { salesInit(); const ps = (p ? [p] : projs()).filter(x => S.units[x.id]); return ps.map(x => { const U = S.units[x.id]; const B = S.bookings.filter(b => b.pid === x.id && !b.cancel && bkSeen(b)); const dem = B.reduce((s, b) => s + bkDem(b.id), 0), rec = B.reduce((s, b) => s + bkPaid(b.id), 0); const od = S.demands.filter(d => B.some(b => b.id === d.bid)).filter(d => demStatus(d).st === 'Overdue'); return { project: x.short, units: U.length, sold: U.filter(u => /Booked|Agreement|Registered|Sale Deed|Possession/.test(u.status)).length, available: U.filter(u => u.status === 'Available').length, on_hold: U.filter(u => u.status === 'Hold').length, bookings_value: inr(B.reduce((s, b) => s + b.value, 0)), demanded: inr(dem), collected: inr(rec), overdue: inr(od.reduce((s, d) => s + demStatus(d).bal, 0)), overdue_demands: od.length, demands_to_raise: toRaise(x.id).length, open_leads: S.leads.filter(l => l.pid === x.id && leadSeen(l) && !/Booked|Won|Lost/.test(l.stage)).length, followups_overdue: S.leads.filter(l => l.pid === x.id && leadSeen(l) && l.next && l.next < TODAY && !/Booked|Won|Lost/.test(l.stage)).length, ...(leadOwnOnly() ? { scope: 'bookings, money and leads are of this Sales Executive\'s own customers only; units are the whole project' } : {}), link: '#sales' }; }); }
 function dSubm(p) { subInit(); return inPfOr(S.submittals, p).filter(subOpen).map(x => ({ id: x.id, project: pname(x.pid), item: x.item, type: x.type, make: x.make, with: x.to, status: x.status, reply_due: x.due, overdue: x.status === 'Submitted' && x.due < TODAY })); }
 /* ---------- tools for Claude ---------- */
 const CHAT_TOOLS = [

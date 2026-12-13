@@ -71,7 +71,7 @@ V.sales = (prev => () => {
   const bLead = pri => `<button type="button" class="btn${pri ? ' pri' : ''}" data-act="leadNew" data-pid="${pid}">+ Lead</button>`;
   const bBk = pri => launched ? `<button type="button" class="btn${pri ? ' pri' : ''}" data-act="bkNew" data-pid="${pid}">+ Booking</button>` : '';
   const psel = pid ? w9Psel(pid) : '';
-  const acts = tab === 'work' || setT ? '' : tab === 'pipe' ? psel + bLead(1) + bBk(0) : tab === 'fu' || tab === 'vis' || tab === 'dash' ? psel + bLead(0)
+  const acts = tab === 'work' || setT ? '' : tab === 'pipe' ? psel + bLead(1) + impBtn(pid) + bBk(0) : tab === 'fu' || tab === 'vis' || tab === 'dash' ? psel + bLead(0)
     : tab === 'inv' ? psel + bBk(1) + bLead(0) : tab === 'book' ? psel + bBk(1) : tab === 'coll' ? psel + `<button type="button" class="btn pri" data-act="rcptNew" data-pid="${pid}">Record a receipt</button>` : psel;
   let body, desc = sd;
   if (tab === 'work') { const W = w9Work(); body = W.html; desc = W.n ? `${W.n} thing${W.n === 1 ? '' : 's'} waiting for you, across every project — the most urgent first.` : 'Nothing is waiting for you right now.'; }
@@ -83,7 +83,7 @@ V.sales = (prev => () => {
 
 /* ---------- C. the process strip: the tab bar of Pre sales and Post sales, with what needs attention ---------- */
 function w9Strip(pid, sk, tab) {
-  const L = S.leads.filter(l => l.pid === pid && leadSeen(l)), own = leadSeenIds(), U = (S.units && S.units[pid]) || [], B = S.bookings.filter(b => b.pid === pid && !b.cancel); let st;
+  const L = S.leads.filter(l => l.pid === pid && leadSeen(l)), own = leadSeenIds(), U = (S.units && S.units[pid]) || [], B = S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b)); let st;
   if (sk === 'pre') {
     const open = L.filter(lOpen).length, late = L.filter(slaLate).length, neg = L.filter(l => lStage(l) === 'Negotiation').length;
     const fu = fuAll(pid).filter(f => f.st === 'Open'), fod = fu.filter(f => f.date < TODAY).length, ftd = fu.filter(f => f.date === TODAY).length;
@@ -101,7 +101,7 @@ function w9Strip(pid, sk, tab) {
       ['coll', 'Customers overdue', odN, odN ? [inr(od) + ' overdue' + (prov ? ` · ${prov} cheque${prov > 1 ? 's' : ''} to clear` : ''), 'bad'] : [prov ? `${prov} cheque${prov > 1 ? 's' : ''} to clear` : 'nothing overdue', prov ? 'warn' : '']]];
   }
   let money = ''; if (sk === 'post') { let dem = 0, rec = 0, od = 0, val = 0; B.forEach(b => { const F = bkFig(b); dem += F.dem; rec += F.rec; od += F.od; val += +b.value || 0; });
-    money = `<div class="w9stats"><span>Sales booked <b>${inr(val)}</b></span><span>Collected <b>${inr(rec)}</b> · ${pct(dem ? rec / dem * 100 : 0)} of demanded</span><span${od > 1 ? ' class="bad"' : ''}>Overdue <b>${inr(od)}</b></span><span>RERA account ${e(String(CSET().reraAcct))}% <b>${inr(rec * (+CSET().reraAcct || 0) / 100)}</b></span></div>`; }
+    money = `<div class="w9stats">${leadOwnOnly() ? '<span class="muted">Your customers</span>' : ''}<span>Sales booked <b>${inr(val)}</b></span><span>Collected <b>${inr(rec)}</b> · ${pct(dem ? rec / dem * 100 : 0)} of demanded</span><span${od > 1 ? ' class="bad"' : ''}>Overdue <b>${inr(od)}</b></span><span>RERA account ${e(String(CSET().reraAcct))}% <b>${inr(rec * (+CSET().reraAcct || 0) / 100)}</b></span></div>`; }
   return money + `<div class="w9strip" role="tablist" aria-label="${sk === 'pre' ? 'Pre sales' : 'Post sales'}">${st.map(([k, l, n, [s, tone]]) => `<button type="button" role="tab" aria-selected="${k === tab}" class="w9st${k === tab ? ' on' : ''}" data-act="w9Go" data-t="${k}"><span class="l">${e(l)}</span><b>${n}</b><span class="s${tone ? ' ' + tone : ''}">${e(s)}</span></button>`).join('')}</div>`;
 }
 
@@ -111,8 +111,8 @@ function w9Work() {
   const PS = crmPids(), pids = new Set(PS.map(p => p.id)), many = PS.length > 1, CS = CSET();
   const pn = pid => many && P(pid) ? ' · ' + e(P(pid).short) : '';
   const mine = l => !se || l.owner === me;
-  const L = S.leads.filter(l => pids.has(l.pid) && mine(l)), B = S.bookings.filter(b => pids.has(b.pid) && !b.cancel);
-  const bkMine = b => { if (!se) return true; const l = b.lead && LEADOF(b.lead); return b.owner === me || (l && l.owner === me) || b.by === me; };
+  const L = S.leads.filter(l => pids.has(l.pid) && mine(l)), B = S.bookings.filter(b => pids.has(b.pid) && !b.cancel && bkSeen(b));
+  const bkMine = b => !se || bkSeen(b);
   const C = {}; let n = 0; const put = (k, title, rows, more) => { if (!rows.length) return; n += rows.length; C[k] = w9Card(title, rows, more); };
   const goBtn = (t, k, v, txt, pid) => `<button type="button" class="btn sm" data-act="w9Go" data-t="${t}"${k ? ` data-k="${k}" data-v="${e(v)}"` : ''}${pid ? ` data-pid="${e(pid)}"` : ''}>${e(txt)}</button>`;
   /* approvals waiting for this role */
@@ -229,7 +229,7 @@ spjSum = (o => pid => o(pid).replace(/background:var\(--good\)(;vertical-align:-
 
 /* ---------- H. Bookings: search, stage chips, one line per booking with its next step ---------- */
 bookTab = function (pid) {
-  const A = S.bookings.filter(b => b.pid === pid && !b.cancel).slice().reverse(), C = S.bookings.filter(b => b.pid === pid && b.cancel);
+  const A = S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b)).slice().reverse(), C = S.bookings.filter(b => b.pid === pid && b.cancel && bkSeen(b));
   const q = String(S.bkQ || '').trim().toLowerCase(); const Q = q ? A.filter(b => (b.cust + ' ' + b.unit + ' ' + b.id + ' ' + (b.phone || '')).toLowerCase().includes(q)) : A;
   const X = Q.map(b => { const s = bkPst(b); return { b, s, F: bkFig(b), pend: s < 5 ? docPend(b, s + 1).length : 0 }; });
   const CH = [['all', 'All', () => true], ['docs', 'Documents pending', x => x.pend > 0], ['pre', 'Before agreement', x => x.s < 2], ['agr', 'Agreement registered', x => x.s >= 2 && x.s < 4], ['deed', 'Sale deed & possession', x => x.s >= 4], ['od', 'Overdue', x => x.F.od > 1]];
@@ -241,7 +241,7 @@ bookTab = function (pid) {
     { t: 'Stage', f: x => `${w9Mini(x.s)}<div class="sm">${x.s >= 5 ? 'All five stages closed' : `${x.s + 1} of 5 · ${e(PST[x.s])}`}</div>${x.pend ? `<div class="sm w9warn">${x.pend} document${x.pend > 1 ? 's' : ''} pending</div>` : ''}` },
     { t: 'Balance due', num: 1, f: x => `<b>${inr(Math.max(0, x.F.bal))}</b>${x.F.od > 1 ? `<div class="sm w9bad">${inr(x.F.od)} overdue</div>` : `<div class="sm muted">of ${inr(x.F.contract)}</div>`}` },
     { t: 'Next step', f: x => { if (x.s >= 5) return '<span class="sm muted">—</span>'; const nx = bkNeeds(x.b).items.find(i => !i.ok); return `<span class="sm">${nx ? e(nx.t) : 'Ready to close stage ' + (x.s + 1)}</span>`; } }],
-    R.length > 25 && !S.bkAllOpen ? R.slice(0, 25) : R, { click: x => `data-act="bkView" data-id="${x.b.id}"`, empty: q ? 'No booking matches the search.' : 'No bookings in this view.' });
+    R.length > 25 && !S.bkAllOpen ? R.slice(0, 25) : R, { click: x => `data-act="bkView" data-id="${x.b.id}"`, empty: q ? 'No booking matches the search.' : leadOwnOnly() && !A.length ? 'No bookings of your customers yet — a booking made from one of your leads shows here.' : 'No bookings in this view.' });
   const more = R.length > 25 ? `<div class="w9foot"><span class="sm muted">${S.bkAllOpen ? 'All ' + R.length + ' shown' : 'The latest 25 of ' + R.length + ' — search or pick a view to find one'}</span><button type="button" class="btn sm" data-act="w9BkAll">${S.bkAllOpen ? 'Show the latest 25' : 'Show all ' + R.length}</button></div>` : '';
   return bar_ + card(`Bookings · ${R.length}`, tb + more, `<span class="sm muted">click a booking for the customer file</span>`, true) +
     (C.length ? w9Fold(`Cancelled bookings · ${C.length}`, table([{ t: 'Booking', f: b => code(b.id) }, { t: 'Customer', f: b => e(b.cust) }, { t: 'Unit', f: b => e(b.unit) }, { t: 'Cancelled', f: b => fds(b.cancel.date) }, { t: 'Refund', num: 1, f: b => inr(b.cancel.refund || 0) }], C, { click: b => `data-act="bkView" data-id="${b.id}"` })) : '');
@@ -249,7 +249,7 @@ bookTab = function (pid) {
 
 /* ---------- I. Demands: ready to raise → overdue → raised, not yet due; the plan and the register folded ---------- */
 demTab = function (pid) {
-  const { go, hold } = raiseSplit(pid), CS = CSET(); const Bs = new Set(S.bookings.filter(b => b.pid === pid).map(b => b.id)); const D_ = S.demands.filter(d => Bs.has(d.bid));
+  const { go, hold } = raiseSplit(pid), CS = CSET(); const Bs = new Set(S.bookings.filter(b => b.pid === pid && bkSeen(b)).map(b => b.id)); const D_ = S.demands.filter(d => Bs.has(d.bid));
   const pl = crmPlans()[planIdFor(pid)] || PLAN_DEF.CLP, W = S.wbs[pid];
   const grp = {}; go.forEach(({ b, k }) => { const n = (bkPlan(b).st[k] || {}).n || 'Stage ' + (k + 1); const g = grp[n] = grp[n] || { n, c: 0, amt: 0 }; g.c++; g.amt += +stAmt(b, k) || 0; });
   const ready = go.length ? card(`Ready to raise · ${go.length} demand letter${go.length === 1 ? '' : 's'}`, table([{ t: 'Milestone reached', f: g => `<b>${e(g.n)}</b>` }, { t: 'Bookings', num: 1, f: g => g.c }, { t: 'Amount before GST', num: 1, f: g => inr(g.amt) }], Object.values(grp)) + `<p class="sm muted" style="margin:10px 16px 12px">Milestones reached as per the verified WBS progress. Each letter is due ${e(String(CS.credit))} days from its date; the preview lets you untick any letter.</p>`, `<button type="button" class="btn pri" data-act="demRaise" data-pid="${pid}">Raise ${go.length} demand letter${go.length === 1 ? '' : 's'}</button>`, true)
@@ -272,7 +272,7 @@ demTab = function (pid) {
 
 /* ---------- J. Collections: ageing in one row, cheques to clear, who to call today ---------- */
 collTab = function (pid) {
-  const B = S.bookings.filter(b => b.pid === pid && !b.cancel), Bs = new Set(B.map(b => b.id)); const F = B.map(b => ({ b, F: bkFig(b) }));
+  const B = S.bookings.filter(b => b.pid === pid && !b.cancel && bkSeen(b)), Bs = new Set(B.map(b => b.id)); const F = B.map(b => ({ b, F: bkFig(b) }));
   agSync(); const act = BUCKETS.map((k, i) => agAct(i)); const T = k => F.reduce((s, x) => s + (x.F.bk[k] || 0), 0);
   const age = `<div class="w9age" role="list" aria-label="Ageing">${BUCKETS.map((k, i) => { const v = T(k); return `<div role="listitem" class="w9ag${v > 1 ? (i >= 4 ? ' bad' : i >= 1 ? ' warn' : '') : ''}"><span class="l">${i ? e(k) + ' days late' : e(k)}</span><b>${inr(v)}</b><span class="s" title="${e(act[i])}">${e(act[i])}</span></div>`; }).join('')}</div>`;
   const prov = S.receipts.filter(r => r.st === 'Provisional' && Bs.has(r.bid)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -419,7 +419,7 @@ gsearch = (o => q => {
   const add = (t, sub, href) => { if (out.length < 14 && !out.some(y => y.href === href)) out.push({ t, sub, href }); }; const qd = qq.replace(/\D/g, ''), me = meName(), pids = new Set(crmPids().map(p => p.id));
   S.leads.filter(l => pids.has(l.pid) && leadSeen(l) && ((l.name + ' ' + l.id).toLowerCase().includes(qq) || (qd.length >= 4 && String(l.phone || '').replace(/\D/g, '').includes(qd)))).sort((a, b) => (b.owner === me) - (a.owner === me)).slice(0, 5)
     .forEach(l => add(l.name, `Lead ${l.id} · ${lsl(lStage(l))}${P(l.pid) ? ' · ' + P(l.pid).short : ''}`, '#w9:ld:' + encodeURIComponent(l.id)));
-  S.bookings.filter(b => pids.has(b.pid) && (String(b.id).toLowerCase().includes(qq) || (qd.length >= 4 && String(b.phone || '').replace(/\D/g, '').includes(qd)))).slice(0, 3).forEach(b => add(b.cust + ' · ' + b.unit, 'Booking ' + b.id, '#w9:bk:' + encodeURIComponent(b.id)));
+  S.bookings.filter(b => pids.has(b.pid) && bkSeen(b) && (String(b.id).toLowerCase().includes(qq) || (qd.length >= 4 && String(b.phone || '').replace(/\D/g, '').includes(qd)))).slice(0, 3).forEach(b => add(b.cust + ' · ' + b.unit, 'Booking ' + b.id, '#w9:bk:' + encodeURIComponent(b.id)));
   [['work', 'My work'], ['pipe', 'Leads'], ['fu', 'Follow-ups'], ['vis', 'Site visits'], ['inv', 'Units'], ['book', 'Bookings'], ['dem', 'Demand letters'], ['coll', 'Collections'], ['brk', 'Brokers'], ['mkt', 'Marketing'], ['rep', 'Sales reports'], ['prj', 'Projects & units'], ['setup', 'Setup']]
     .filter(([, n]) => n.toLowerCase().includes(qq)).forEach(([k, n]) => add(n, 'Sales & CRM', '#w9:tab:' + k));
   w9SetIndex().filter(x => x.t.toLowerCase().includes(qq)).slice(0, 4).forEach(x => add(x.t, 'Setup · ' + x.g, '#w9:set:' + encodeURIComponent(x.v) + ':' + encodeURIComponent(x.k) + ':' + encodeURIComponent(x.t)));
