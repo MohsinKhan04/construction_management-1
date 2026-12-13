@@ -16,7 +16,7 @@ SET_LBL.push(['nurtureAuto', 'Nurture: mark Lost automatically after (days in Nu
   ['agDue', 'Ageing: "due soon" — days before the due date'], ['ag1', 'Ageing bucket 1 ends at (days overdue)'], ['ag2', 'Ageing bucket 2 ends at (days overdue)'], ['ag3', 'Ageing bucket 3 ends at (days overdue)'], ['ag4', 'Ageing bucket 4 ends at (days overdue) — later is the last bucket'], ['apHrs', 'Alert when an approval waits more than (hours)']);
 const SET_GRP = [
   ['Leads and follow-ups', ['slaHrs', 'cnrN', 'cnrDays', 'nurtureLost', 'nurtureAuto', 'reschMax', 'dupDays', 'fuAlert', 'visAlert']],
-  ['Units, discount and booking', ['holdHrs', 'holdsPerLead', 'discLimit', 'discMax', 'reraPct', 'agrDays', 'appsMax']],
+  ['Units, discount and booking', ['holdHrs', 'holdsPerLead', 'discLimit', 'discMax', 'reraPct', 'agrDays', 'docD1', 'docD3', 'docD4', 'docD5', 'appsMax']],
   ['Demands and collections', ['credit', 'interest', 'cashLimit', 'staleDays', 'bounceChg', 'bounceDays', 'chqAlert', 'reraAcct', '#gst', '#bank']],
   ['Ageing buckets', ['agDue', 'ag1', 'ag2', 'ag3', 'ag4']],
   ['Approvals', ['apHrs']],
@@ -284,7 +284,7 @@ bkNeeds = (o => b => { const N = o(b); const cs = b.cs || {}; N.items.forEach(x 
 /* ---------- 14. closing a post-sales stage: everything still open is listed at once ---------- */
 ACT15.bkStageClose = d => { const b = BK(d.id); const N = bkNeeds(b); const s = N.s; if (s > 5) return; const left = N.items.filter(x => !x.ok).map(x => x.t + (x.how ? ' (' + x.how + ')' : ''));
   if (left.length) { toast(`Stage ${s} cannot close yet. Still to fill: ${left.join('; ')}`); return; }
-  b.pst = s; log(`${b.id} ${b.unit}: post-sales stage ${s} (${PST[s - 1]}) closed`, b.pid, 'Sales'); toast(`Stage ${s} closed${s < 5 ? ' — next: ' + PST[s] : ' — the file is complete'}`); reopen(b.id); };
+  b.pst = s; b.pstAt = Object.assign({}, b.pstAt, { [s]: TODAY }); log(`${b.id} ${b.unit}: post-sales stage ${s} (${PST[s - 1]}) closed`, b.pid, 'Sales'); toast(`Stage ${s} closed${s < 5 ? ' — next: ' + PST[s] : ' — the file is complete'}`); reopen(b.id); };
 
 /* ---------- 15. receipts: cheque date and bank only for cheques, stale and post-dated cheques refused ---------- */
 ACT15.rcptNew = d => { const B = S.bookings.filter(b => b.pid === d.pid && !b.cancel && bkSeen(b)); if (!B.length) { toast(leadOwnOnly() ? 'None of your customers has a booking in this project' : 'No bookings'); return; } modesSync(); const b0 = d.bid || (B.find(b => bkFig(b).od > 1) || B[0]).id; const bank = d.payer === 'Bank';

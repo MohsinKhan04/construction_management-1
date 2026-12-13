@@ -40,7 +40,7 @@ function apActs(a, where) {
 }
 function ntfRow(n, rd) {
   const a = n.a; const st = a.status === 'Pending' ? pill('Waiting for you', 'warn') : a.status === 'Approved' ? pill('Approved', 'good') : pill('Returned', 'bad');
-  const sub = a.status === 'Pending' ? `from ${e(a.from || '—')} · ${fdt(apAt(a))}${a.amt ? ' · ' + inr(a.amt) : ''}` : `${a.status === 'Approved' ? 'Approved' : 'Returned'} by ${e(a.by || approvalRole(a))} · ${fdt(a.decAt)}${a.remark ? ' — “' + e(a.remark) + '”' : ''}`;
+  const sub = a.status === 'Pending' ? `from ${e(a.from || '—')} · ${fdt(apAt(a))}${apAmt(a) ? ' · ' + inr(apAmt(a)) : ''}` : `${a.status === 'Approved' ? 'Approved' : 'Returned'} by ${e(a.by || approvalRole(a))} · ${fdt(a.decAt)}${a.remark ? ' — “' + e(a.remark) + '”' : ''}`;
   return `<div class="ntf${rd[n.key] ? '' : ' unread'}" data-key="${e(n.key)}"><div class="spread" style="align-items:flex-start;gap:8px"><div><b>${e(a.t)}</b><div class="sm muted">${a.pid ? e(pname(a.pid)) + ' · ' : ''}${sub}</div></div>${st}</div>${apActs(a, 'ntf')}</div>`;
 }
 function ntfDrawer() {

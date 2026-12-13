@@ -2044,6 +2044,8 @@ function alerts() {
   const o = { critical: 0, high: 1, medium: 2 }; return A.sort((a, b) => o[a.sev] - o[b.sev]);
 }
 function approvalRole(a) { if (a.kind === 'margin') return boqCalc().net < S.doa.minMargin ? 'MD' : 'Project Planning Head'; return a.role; }
+/* the amount an approval is for: a contractor bill is approved for its NET payable (after retention, advance, TDS), read from the bill itself so the request and the bill always agree */
+function apAmt(a) { if (a && a.kind === 'cbill' && typeof cbCalc === 'function') { const b = (S.contractorBills || []).find(x => x.id === a.ref); if (b) return Math.round(cbCalc(b).net); } return a ? a.amt : 0; }
 const pendingFor = r => S.approvals.filter(a => a.status === 'Pending' && (approvalRole(a) === r) && entOk(a.pid ? P(a.pid) : null));
 
 /* ================= charts ================= */
@@ -2102,7 +2104,7 @@ V.dashboard = () => {
       { t: 'Project', f: p => `<a href="#project-${p.id.toLowerCase()}" style="color:inherit;font-weight:600;text-decoration:none">${e(p.short)}</a><div class="code">${p.code} · ${p.ent === 'EPC' ? 'EPC' : 'In-house'} · ${e(p.loc)}</div>` },
       { t: 'Lifecycle', f: p => `<div class="minilife" style="width:120px" title="${STAGES[p.stage].t}">${STAGES.map((s, i) => `<i class="${i < p.stage ? 'd' : i === p.stage ? 'c' : ''}"></i>`).join('')}</div><div class="sm muted" style="margin-top:3px">${e(p.ent === 'INH' ? STAGES[p.stage].inh : STAGES[p.stage].t)}</div>` },
       { t: 'Progress (plan ▏)', f: p => p.stage >= 6 ? `<div style="min-width:120px">${bar(p.act, p.plan)}<div class="sm muted" style="margin-top:3px">${p.act}% vs ${p.plan}%</div></div>` : '<span class="muted sm">Pre-construction</span>' },
-      { t: 'Handover', f: p => `${fds(p.end)}${p.fend > p.end ? `<div class="sm" style="color:var(--bad)">fcst +${diff(p.end, p.fend)} d</div>` : ''}` },
+      { t: 'Handover', f: p => hoTxt(p) },
       { t: 'Status', f: p => statusChips(p) },
     ], ps, { click: p => `data-href="#project-${p.id.toLowerCase()}"` }), `<a class="btn sm" href="#projects">All projects</a>`, true) +
     card('Escalations raised by SOP rules', `<div class="compactal">${al.slice(0, 4).map(alertRow).join('')}</div>`, `<a class="btn sm" href="#alerts">View all ${al.length}</a>`, true)}</div>` +
@@ -2111,7 +2113,7 @@ V.dashboard = () => {
      ${isSE() ? seDprCard() : card('Cash position – EPC billing', (() => { const bills = byP(S.clientBills); const billed = bills.reduce((s, b) => s + b.certAmt, 0), got = bills.reduce((s, b) => s + b.recAmt, 0); const bands = ['Not due', '0–30', '31–60', '61–90', '>90'].map(b => [b, bills.reduce((s, x) => { const a = ageBand(x); return s + (a && a.band === b ? a.bal : 0); }, 0)]); const mx = Math.max(...bands.map(b => b[1]), 1); return `<div class="spread" style="margin-bottom:12px"><div><div class="code">CERTIFIED</div><b>${inr(billed)}</b></div><div><div class="code">COLLECTED</div><b>${inr(got)}</b></div><div><div class="code">COLLECTION</div><b>${pct(got / billed * 100)}</b></div></div>` + hbars(bands.map(([b, v]) => [b === 'Not due' ? 'Not yet due' : b + ' days overdue', v, mx, b === '>90' ? 'bad' : b === '61–90' || b === '31–60' ? 'warn' : 'accent', inr(v)])); })(), `<a class="btn sm" href="#billing">Billing</a>`)}</div>`;
 };
 const alertRow = a => `<div class="alert"><span class="sev ${a.sev}"></span><div><div class="m">${e(a.m)}</div><div class="r">${a.pid ? e(pname(a.pid)) + ' · ' : ''}${docLink(a.doc)} · ${e(a.r)}</div></div><div>${pill('→ ' + a.to, a.sev === 'critical' ? 'bad' : a.sev === 'high' ? 'warn' : 'info')}</div></div>`;
-const pendingList = list => list.length ? list.map(a => `<div class="alert"><span class="sev ${approvalRole(a) === 'MD' ? 'high' : 'medium'}"></span><div><div class="m">${e(a.t)}</div><div class="r">${a.amt ? inr(a.amt) + ' · ' : ''}requested ${fdt(apAt(a))} · target ${fds(apDue(a))}</div>${a.kind === 'dpr' ? apActs(a, 'page') : ''}</div><div class="row" style="gap:4px;flex-wrap:nowrap">${dueChip(apDue(a))}${pill(approvalRole(a))}</div></div>`).join('') : `<div class="empty">Nothing waiting.</div>`;
+const pendingList = list => list.length ? list.map(a => `<div class="alert"><span class="sev ${approvalRole(a) === 'MD' ? 'high' : 'medium'}"></span><div><div class="m">${e(a.t)}</div><div class="r">${apAmt(a) ? inr(apAmt(a)) + ' · ' : ''}requested ${fdt(apAt(a))} · target ${fds(apDue(a))}</div>${a.kind === 'dpr' ? apActs(a, 'page') : ''}</div><div class="row" style="gap:4px;flex-wrap:nowrap">${dueChip(apDue(a))}${pill(approvalRole(a))}</div></div>`).join('') : `<div class="empty">Nothing waiting.</div>`;
 
 V.alerts = () => { const al = alerts(); return head('Alerts & escalations', 'Generated automatically from the escalation clauses of each SOP. Each line names the rule and who it goes to (Issue & Escalation Log, D-41).') +
   `<div class="kpis">${kpi('Critical', al.filter(a => a.sev === 'critical').length, 'same-day MD attention', 'bad')}${kpi('High', al.filter(a => a.sev === 'high').length, 'escalated to next level', 'warn')}${kpi('Medium', al.filter(a => a.sev === 'medium').length, 'PMC follow-up')}</div>` + card('All open escalations', al.map(alertRow).join('') || '<div class="empty">No escalations.</div>', '', true); };
@@ -2124,7 +2126,7 @@ V.approvals = () => {
     card(tab === 'mine' ? 'Waiting for ' + e(S.role) : tab === 'all' ? 'All pending approvals' : 'Decided', table([
       { t: 'Ref', f: a => `<span class="code">${a.id}</span><div class="sm">${e(a.ref)}</div>` },
       { t: 'Request', f: a => `<b>${e(a.t)}</b><div class="sm muted">${a.pid ? e(pname(a.pid)) + ' · ' : ''}from ${e(a.from)}</div>${a.kind === 'margin' ? `<div class="sm" style="margin-top:4px">Net margin now <b>${boqCalc().net.toFixed(1)}%</b> vs policy ${S.doa.minMargin}%</div>` : ''}${apActs(a, 'page')}` },
-      { t: 'Value', num: 1, f: a => a.amt ? inr(a.amt) : '—' },
+      { t: 'Value', num: 1, f: a => apAmt(a) ? inr(apAmt(a)) : '—' },
       { t: 'Requested on', f: a => `<span class="code">${fdt(apAt(a))}</span>` },
       { t: 'Target approval date', f: a => `<b>${fd(apDue(a))}</b><div>${a.status === 'Pending' ? dueChip(apDue(a)) : a.decAt && a.decAt.slice(0, 10) > apDue(a) ? pill('Decided late', 'warn') : pill('Within target', 'good')}</div>` },
       { t: 'Rule applied', f: a => `<span class="sm">${e(a.rule)}</span>` },
@@ -2135,7 +2137,7 @@ V.approvals = () => {
 };
 
 V.projects = () => head('Projects', 'Every project from enquiry to handover. Click a project for its lifecycle, baseline schedule and S-curve.', (S.ent === 'EPC' && canSee('precon') ? `<button class="btn" data-act="newEnq">+ New enquiry</button>` : '')) +
-  `<div class="grid g3">${projs().map(p => { const r = rag(p); return `<a class="card" href="#project-${p.id.toLowerCase()}" style="text-decoration:none;color:inherit;display:block"><div class="bd stack"><div class="spread"><span class="code">${p.code} · ${p.ent === 'EPC' ? 'Matri Globe EPC' : 'Vardan In-house'}</span>${pill(p.stage === 9 ? 'DLP' : ragTxt[r], p.stage === 9 ? 'info' : ragTone[r])}</div><div><div style="font:700 17px var(--f-display)">${e(p.name)}</div><div class="sm muted">${e(p.client)} · ${e(p.loc)}</div></div><div class="minilife">${STAGES.map((s, i) => `<i class="${i < p.stage ? 'd' : i === p.stage ? 'c' : ''}"></i>`).join('')}</div><div class="sm"><b>${e(p.ent === 'INH' ? STAGES[p.stage].inh : STAGES[p.stage].t)}</b> · stage ${p.stage + 1} of 10</div><div class="spread sm"><span>Value <b>${inr(p.value + p.vars)}</b></span><span>Progress <b>${p.act}%</b> / ${p.plan}%</span><span>Handover <b>${fds(p.fend)}</b></span></div></div></a>`; }).join('')}</div>` +
+  `<div class="grid g3">${projs().map(p => { const r = rag(p); return `<a class="card" href="#project-${p.id.toLowerCase()}" style="text-decoration:none;color:inherit;display:block"><div class="bd stack"><div class="spread"><span class="code">${p.code} · ${p.ent === 'EPC' ? 'Matri Globe EPC' : 'Vardan In-house'}</span>${pill(p.stage === 9 ? 'DLP' : ragTxt[r], p.stage === 9 ? 'info' : ragTone[r])}</div><div><div style="font:700 17px var(--f-display)">${e(p.name)}</div><div class="sm muted">${e(p.client)} · ${e(p.loc)}</div></div><div class="minilife">${STAGES.map((s, i) => `<i class="${i < p.stage ? 'd' : i === p.stage ? 'c' : ''}"></i>`).join('')}</div><div class="sm"><b>${e(p.ent === 'INH' ? STAGES[p.stage].inh : STAGES[p.stage].t)}</b> · stage ${p.stage + 1} of 10</div><div class="spread sm"><span>Value <b>${inr(p.value + p.vars)}</b></span><span>Progress <b>${p.act}%</b> / ${p.plan}%</span><span>Handover ${hoParts(p).main}</span></div><div class="sm muted">${hoParts(p).sub}</div></div></a>`; }).join('')}</div>` +
   (S.ent === 'EPC' && canSee('precon') ? card('Enquiry & quotation pipeline (D-01)', enqTable(), `<a class="btn sm" href="#precon">Pre-construction</a>`, true) : '');
 
 V.project = id => {
@@ -2144,7 +2146,7 @@ V.project = id => {
   const wfs = SOP.workflows.filter(w => w.ent === p.ent && (p.ent === 'EPC' ? st.epcWf : st.inhWf).includes(w.n));
   const g = (S.gates[p.id] || [])[sel]; const r = rag(p); const acts = S.acts[p.id];
   const H = head(e(p.name), `${p.code} · ${ENT[p.ent]} · ${e(p.client)} · ${e(p.scope)}`, `<a class="btn" href="#reports" data-act="repFor" data-pid="${p.id}">Reports</a><button class="btn pri" data-act="newDpr" data-pid="${p.id}">+ DPR</button>`);
-    const KP = `<div class="kpis">${kpi('Contract / budget value', inr(p.value), p.vars ? '+' + inr(p.vars) + ' approved variations' : 'no variations')}${kpi('Physical progress', p.act + '%', 'plan ' + p.plan + '% · SPI ' + (p.plan ? (p.act / p.plan).toFixed(2) : '—'), ragTone[r])}${kpi('Handover', fds(p.fend), p.fend > p.end ? 'baseline ' + fds(p.end) + ' (+' + diff(p.end, p.fend) + ' d)' : 'on baseline', p.fend > p.end ? 'warn' : 'good')}${kpi('Margin at costing', p.margin != null ? p.margin + '%' : 'Own project', p.margin != null && p.margin < S.doa.minMargin ? 'below ' + S.doa.minMargin + '% – MD approved' : p.ent === 'INH' ? 'capital at risk' : 'within policy', p.margin != null && p.margin < S.doa.minMargin ? 'warn' : '')}${kpi('Team', e(p.pm), 'PM · SE ' + e(p.se))}</div>`;
+    const KP = `<div class="kpis">${kpi('Contract / budget value', inr(p.value), p.vars ? '+' + inr(p.vars) + ' approved variations' : 'no variations')}${kpi('Physical progress', p.act + '%', 'plan ' + p.plan + '%' + (p.planBy === 'line' ? ' (straight line, no schedule yet)' : '') + ' · SPI ' + (p.plan ? (p.act / p.plan).toFixed(2) : '—'), ragTone[r])}${kpi('Handover', fds(p.fend), p.fend > p.end ? 'baseline ' + fds(p.end) + ' (+' + diff(p.end, p.fend) + ' d)' : 'on baseline', p.fend > p.end ? 'warn' : 'good')}${kpi('Margin at costing', p.margin != null ? p.margin + '%' : 'Own project', p.margin != null && p.margin < S.doa.minMargin ? 'below ' + S.doa.minMargin + '% – MD approved' : p.ent === 'INH' ? 'capital at risk' : 'within policy', p.margin != null && p.margin < S.doa.minMargin ? 'warn' : '')}${kpi('Team', e(p.pm), 'PM · SE ' + e(p.se))}</div>`;
     const SS = statusStrip(p); const LC = card('Project lifecycle — estimation to handover', `<div class="life">${STAGES.map((s, i) => `<div class="st ${i < p.stage ? 'done' : i === p.stage ? 'cur' : ''} ${i === sel ? 'sel' : ''}" data-act="stage" data-pid="${p.id}" data-i="${i}" role="button" tabindex="0"><div class="n">${String(i + 1).padStart(2, '0')} ${i < p.stage ? '✓' : i === p.stage ? '● now' : ''}</div><div class="t">${e(p.ent === 'INH' ? s.inh : s.t)}</div></div>`).join('')}</div>
       <div class="grid g21" style="margin-top:16px"><div class="stack">${wfs.map(w => `<div><div class="spread"><b style="font-family:var(--f-display);font-size:15px">${e(w.title)}</b><span class="code">${p.ent === 'EPC' ? 'Part B' : 'Part A'} · WF ${w.n}</span></div><p class="sm muted" style="margin:4px 0 8px">${e(w.purpose)}</p><div class="flow">${w.flow.map(f => `<span>${e(f)}</span>`).join('')}</div><div class="row sm" style="margin-top:8px">${w.sops.map(s => `<button class="btn sm" data-act="sop" data-ent="${w.ent}" data-n="${w.n}" data-s="${e(s.name)}">${e(s.name)}</button>`).join('')}</div></div>`).join('<hr style="border:0;border-top:1px solid var(--line2);margin:4px 0">')}</div>
       <div class="stack"><div class="rule"><b>Stage gate</b><br>${e(p.ent === 'INH' ? st.inhGate : st.gate)}<div style="margin-top:8px">${sel < p.stage ? pill('Passed ' + (g ? fd(g.date) + ' · ' + g.by : ''), 'good') : sel === p.stage ? pill('In progress', 'info') : pill('Not started')}</div></div>
@@ -2254,7 +2256,7 @@ V.cost = () => {
   const pid = S.pf === 'ALL' || !S.budget[S.pf] ? firstP(p => S.budget[p.id]) : S.pf; const p = P(pid); const rows = S.budget[pid].map(([h, b, c, a]) => { const fac = (S.fac[pid] || {})[h] ?? b; return { h, b, c, a, ac: a + c, fac, v: b - fac }; });
   const T = k => rows.reduce((s, r) => s + r[k], 0); const rev = p.value + p.vars;
   return head('Cost control', 'Project Budget (D-03) and Budget vs Actual (D-04): committed + actual against budget, forecast at completion, variance with reason. A forecast loss of margin goes to MD immediately.', pfSelect(false)) +
-    `<div class="kpis">${kpi('Budget', inr(T('b')), 'R' + (p.vars ? '1 incl. approved CRs' : '0'))}${kpi('Actual to date', inr(T('a')), pct(T('a') / T('b') * 100) + ' of budget')}${kpi('Committed (open POs/WOs)', inr(T('c')), 'D-21')}${kpi('Forecast at completion', inr(T('fac')), 'variance ' + inr(T('b') - T('fac')), T('fac') > T('b') ? 'bad' : 'good')}${p.ent === 'EPC' ? kpi('Forecast margin', pct((rev - T('fac')) / rev * 100, 1), 'at costing ' + p.margin + '%', (rev - T('fac')) / rev * 100 < p.margin ? 'warn' : 'good') : kpi('Cost / progress', pct(T('a') / T('b') * 100) + ' / ' + p.act + '%', 'spend vs physical')}</div>` +
+    `<div class="kpis">${kpi('Budget', inr(T('b')), 'R' + (p.vars ? '1 incl. approved CRs' : '0'))}${kpi('Actual to date', inr(T('a')), pct(T('a') / T('b') * 100) + ' of budget')}${kpi('Committed (open POs/WOs)', inr(T('c')), 'D-21')}${kpi('Forecast at completion', inr(T('fac')), 'variance ' + inr(T('b') - T('fac')), T('fac') > T('b') ? 'bad' : 'good')}${p.ent === 'EPC' ? kpi('Forecast margin', pct((rev - T('fac')) / rev * 100, 1), '(' + inr(rev) + ' revised value − ' + inr(T('fac')) + ' forecast cost) ÷ ' + inr(rev) + ' · at costing ' + p.margin + '% (margin approved with the quotation)', (rev - T('fac')) / rev * 100 < p.margin ? 'warn' : 'good') : kpi('Cost / progress', pct(T('a') / T('b') * 100) + ' / ' + p.act + '%', 'spend vs physical')}</div>` +
     `<div class="grid g21">${card(`Budget vs Actual ${code('D-04')} · ${e(p.short)} · ${MON[+TODAY.slice(5, 7) - 1]} ${TODAY.slice(0, 4)}`, table([{ t: 'Cost head', k: 'h' }, { t: 'Budget', num: 1, f: r => inr(r.b) }, { t: 'Committed', num: 1, f: r => inr(r.c) }, { t: 'Actual', num: 1, f: r => inr(r.a) }, { t: 'Spent + committed', f: r => `<div style="min-width:110px">${bar(r.ac / r.b * 100)}<div class="sm muted">${pct(r.ac / r.b * 100)}</div></div>` }, { t: 'FAC', num: 1, f: r => inr(r.fac) }, { t: 'Variance', num: 1, f: r => `<b style="color:${r.v < 0 ? 'var(--bad)' : 'inherit'}">${inr(r.v)}</b>` }], rows), '', true)}
     ${card('Heads forecast over budget', rows.filter(r => r.v < 0).map(r => `<div class="stack" style="gap:2px;margin-bottom:12px"><b>${e(r.h)}</b><span class="sm">Over by <b style="color:var(--bad)">${inr(-r.v)}</b> (${pct(-r.v / r.b * 100, 1)})</span><span class="sm muted">Reason & action owner recorded in D-04; MD informed.</span></div>`).join('') || '<div class="empty">All heads within budget.</div>')}</div>`;
 };
@@ -2421,7 +2423,9 @@ function preconINH() {
 
 /* ================= status, WBS, RACI, procurement ================= */
 const wbsElOf = (pid, c) => S.wbs[pid] && c ? S.wbs[pid].els.find(x => x.c === c) : null;
-const fq = (v, u) => v == null ? '—' : (u === 'MT' ? (+v).toFixed(2) : Math.round(v).toLocaleString('en-IN'));
+/* usability review 13 Dec 2026: a part of a small quantity (a lump sum billed 10% = 0.10 LS) is shown with its decimals, not as 0 */
+/* quantities: whole numbers stay whole; a fraction is shown (2 places below 10, 1 place above) so a balance always equals the figures beside it (usability review: 1,536.5 was shown as 1,537) */
+const fq = (v, u) => v == null ? '—' : (u === 'MT' ? (+v).toFixed(2) : Math.abs(v - Math.round(v)) <= 0.004 ? Math.round(v).toLocaleString('en-IN') : Math.abs(v) < 10 ? String(+(+v).toFixed(2)) : (+v).toLocaleString('en-IN', { maximumFractionDigits: 1 }));
 const mmItem = (pid, item) => (S.mm[pid] || []).find(m => m.item === item);
 const grnQty = (pid, item) => S.grns.filter(g => g.pid === pid && g.item === item).reduce((s, g) => s + g.qr, 0);
 /* issued = DPR issue lines entered before issue slips + issued slips (store5.js); DPR lines filled from slips carry .slip and are not counted twice */
@@ -4944,7 +4948,7 @@ function raTab() {
   const pendVal = pend.reduce((s, x) => { const it = c.items.find(i => i.wbs === (x.el && x.el.c)); return s + (it ? (+x.a.act || 0) * it.rate * (it.qty / (x.el.qty || it.qty)) : 0); }, 0);
   const flow = `<div class="raflow">${['Billing Engineer prepares', 'PM – Civil checks', 'PM – Commercial checks', 'Client certifies', 'Invoice & payment'].map((t, i) => `<span>${i + 1}. ${t}</span>`).join('<i>→</i>')}</div>`;
   return rule('<b>SOP-BIL-001.</b> Only quantities verified by PM – Civil (Measurement Book) reach a bill. This bill qty = cumulative verified qty up to the bill date − quantity in previous bills (certified quantity where the client has certified). Nobody types quantities or rates into the bill.') + flow +
-    `<div class="billbar"><div class="f"><label for="bp">Project</label><select id="bp" data-bb="pid">${ps.map(x => `<option value="${x.id}" ${x.id === pid ? 'selected' : ''}>${e(x.code + ' · ' + x.short)}</option>`).join('')}</select></div><div class="f"><span class="code">LAST BILLED UP TO</span><b>${fd(lastTo)}</b></div><div class="f"><label for="bto">Bill up to (cut-off)</label><input id="bto" type="date" value="${to}" data-bb="to"></div><div class="f"><span class="code">VERIFIED, NOT YET BILLED</span><b style="font-size:18px">${inr(val)}</b><span class="sm muted">${lines.length} BOQ items</span></div><div class="f"><span class="code">AWAITING VERIFICATION</span><b style="color:${pend48 ? 'var(--bad)' : 'inherit'}">${pend.length} DPR lines${pend48 ? ` · ${pend48} > 48 h` : ''}</b><span class="sm muted">≈ ${inr(pendVal)} — not billable yet · <a href="#mb">open queue</a></span></div>
+    `<div class="billbar"><div class="f"><label for="bp">Project</label><select id="bp" data-bb="pid">${ps.map(x => `<option value="${x.id}" ${x.id === pid ? 'selected' : ''}>${e(x.code + ' · ' + x.short)}</option>`).join('')}</select></div><div class="f"><span class="code">LAST BILLED UP TO</span><b>${fd(lastTo)}</b></div><div class="f"><label for="bto">Bill up to (cut-off)</label><input id="bto" type="date" value="${to}" data-bb="to"></div><div class="f">${val < -1 ? `<span class="code" style="color:var(--bad)">BILLED MORE THAN VERIFIED</span><b style="font-size:18px;color:var(--bad)">${inr(-val)}</b><span class="sm" style="color:var(--bad)">over-billing — a minus entry goes in the next bill</span>` : `<span class="code">VERIFIED, NOT YET BILLED</span><b style="font-size:18px">${inr(val)}</b>`}<span class="sm muted">${lines.length} BOQ items</span></div><div class="f"><span class="code">AWAITING VERIFICATION</span><b style="color:${pend48 ? 'var(--bad)' : 'inherit'}">${pend.length} DPR lines${pend48 ? ` · ${pend48} > 48 h` : ''}</b><span class="sm muted">≈ ${inr(pendVal)} — not billable yet · <a href="#mb">open queue</a></span></div>
     <div>${open ? `<button class="btn" data-act="raOpen" data-id="${open.id}">Open draft ${open.no}</button>` : `<button class="btn pri" data-act="raDraft">Prepare ${nextBillNo(pid)} (draft)</button>`}</div></div>` +
     (sel ? raBillView(sel) : '') +
     card(`RA bills · ${e(p.short)}`, table([{ t: 'Bill', f: b => `<b>${b.no}</b>` }, { t: 'Up to', f: b => fds(b.to) }, { t: 'Gross', num: 1, f: b => inr(billTotals(b).gross) }, { t: 'Certified', num: 1, f: b => b.certAt ? inr(certTotals(b).gross) : '—' }, { t: 'Net', num: 1, f: b => inr((b.certAt ? certTotals(b) : billTotals(b)).net) }, { t: 'Status', f: b => pill(b.status, b.status === 'Paid' ? 'good' : b.status === 'Draft' ? 'warn' : 'info') + (raPend(b) ? `<div class="sm muted">with ${e(raPend(b).role)} · ${fds(apDue(raPend(b)))}</div>` : '') }], bills.slice().reverse(), { click: b => `data-act="raOpen" data-id="${b.id}"`, empty: `No bills prepared in the app yet. ${e(c.openingNote || '')}` }), '', true);
@@ -4956,7 +4960,11 @@ function raBillView(b) {
   const T = billTotals(b); const CT = b.certAt ? certTotals(b) : null; const pend = raPend(b);
   const prevBills = S.raBills.filter(x => x.pid === b.pid && x.status !== 'Draft' && x.id !== b.id && x.no < b.no);
   const sumT = bs => bs.reduce((a, x) => { const t = x.certAt ? certTotals(x) : billTotals(x); Object.keys(t).forEach(k => a[k] = (a[k] || 0) + t[k]); return a; }, {});
-  const PV = sumT(prevBills); const TH = CT || T; const UD = {}; Object.keys(TH).forEach(k => UD[k] = (PV[k] || 0) + TH[k]);
+  /* usability review 13 Dec 2026: "up to previous" also holds the bills raised before this app (work up to the contract's opening date),
+     the same quantities the line items already show — so up to date, retention held and advance recovered are cumulative */
+  const OPV = (() => { const og = c.opening && typeof capQ === 'function' ? c.items.reduce((s, it) => s + Math.min(capQ(it), cumQ(b.pid, it, c.opening, true)) * it.rate, 0) : 0; if (!(og > 0)) return {};
+    const gst = og * c.gst / 100, ret = og * c.retention / 100, adv = +c.advRecovered || 0, tds = og * c.tds / 100; return { gross: og, gst, invoice: og + gst, ret, adv, tds, oth: 0, net: og + gst - ret - adv - tds }; })();
+  const PV = sumT(prevBills); Object.keys(OPV).forEach(k => PV[k] = (PV[k] || 0) + OPV[k]); const TH = CT || T; const UD = {}; Object.keys(TH).forEach(k => UD[k] = (PV[k] || 0) + TH[k]);
   const r3 = (l, k, neg, bold) => `<tr class="${bold ? 'tot' : ''}"><td>${l}</td>${[PV, TH, UD].map(o => `<td class="num">${neg ? '− ' : ''}${inrFull(o[k] || 0)}</td>`).join('')}</tr>`;
   const step = RA_FLOW.indexOf(b.status);
   const who = b.status === 'Draft' ? 'Billing Engineer' : pend ? pend.role : b.status === 'Submitted to client' ? 'Client / PMC (record certification)' : b.status === 'Certified' ? 'Accounts (invoice & payment)' : '—';
@@ -4969,7 +4977,7 @@ function raBillView(b) {
     <div class="tbl"><table class="rabill"><thead><tr><th>Item</th><th>WBS</th><th>Description</th><th>Unit</th><th class="num">Contract qty</th><th class="num">Rate ₹</th><th class="num">Up to previous</th><th class="num">This bill qty</th><th class="num">Up to date</th><th class="num" title="Contract quantity minus quantity billed up to date">Balance qty</th><th class="num">This bill ₹</th>${CT ? '<th class="num">Certified qty</th><th>Cut reason</th>' : ''}<th class="num">% of BOQ</th></tr></thead><tbody>${b.lines.map(l => { const it = c.items[l.i]; const prev = billedQty(b.pid, l.i, b.id); const cum = prev + l.qty; return `<tr><td><b>${e(it.no)}</b></td><td>${code(it.wbs)}</td><td class="sm">${e(it.desc)}</td><td>${e(it.unit)}</td><td class="num">${fq(it.qty, it.unit)}</td><td class="num">${inrFull(it.rate)}</td><td class="num">${fq(prev, it.unit)}</td><td class="num"><b>${fq(l.qty, it.unit)}</b></td><td class="num">${fq(cum, it.unit)}</td><td class="num">${it.qty - cum < -1e-6 ? `<span style="color:var(--bad);font-weight:600">−${fq(cum - it.qty, it.unit)} over</span>` : fq(it.qty - cum, it.unit)}</td><td class="num"><b>${inr(l.qty * it.rate)}</b></td>${CT ? `<td class="num" style="${l.cq != null && l.cq < l.qty ? 'color:var(--bad);font-weight:600' : ''}">${fq(l.cq != null ? l.cq : l.qty, it.unit)}</td><td class="sm">${e(l.cr || '')}</td>` : ''}<td class="num">${(cum / it.qty * 100).toFixed(1)}%</td></tr>`; }).join('') || `<tr><td colspan="13" class="muted">Nothing verified and unbilled up to ${fd(b.to)}.</td></tr>`}</tbody></table></div>
     <div class="grid g2" style="padding:14px 16px;gap:18px"><div class="tbl"><table class="sum3"><thead><tr><th>Bill summary ${CT ? '(certified)' : ''}</th><th class="num">Up to previous</th><th class="num">This bill</th><th class="num">Up to date</th></tr></thead><tbody>
       ${r3('Gross value of work', 'gross', 0, 1)}${r3(`Add GST @ ${c.gst}%`, 'gst')}${r3('Invoice value', 'invoice', 0, 1)}${r3(`Less retention @ ${c.retention}%`, 'ret', 1)}${r3(`Less mobilisation advance recovery @ ${c.advRecPct}%`, 'adv', 1)}${r3(`Less TDS u/s 194C @ ${c.tds}%`, 'tds', 1)}${r3('Less other recoveries', 'oth', 1)}${r3('Net payable', 'net', 0, 1)}</tbody></table></div>
-    <div class="stack"><dl class="kv"><dt>Retention held to date</dt><dd>${inr(UD.ret || 0)}</dd><dt>Mobilisation advance still to recover</dt><dd>${inr(Math.max(0, c.mobAdv - c.advRecovered - (UD.adv || 0)))} of ${inr(c.mobAdv)}</dd><dt>Prepared</dt><dd>${fdt(b.at)} · ${e(b.by)}</dd>${b.civAt ? `<dt>Checked – PM – Civil</dt><dd>${fdt(b.civAt)} · ${e(b.civBy)}</dd>` : ''}${b.comAt ? `<dt>Checked – PM – Commercial</dt><dd>${fdt(b.comAt)} · ${e(b.comBy)}</dd>` : ''}${b.certAt ? `<dt>Certified by client</dt><dd>${fdt(b.certAt)} · ${inr(CT.invoice)}</dd>` : ''}${b.paidAt ? `<dt>Payment received</dt><dd>${fdt(b.paidAt)} · ${inr(b.paidAmt)}</dd>` : ''}${b.remarks ? `<dt>Remarks</dt><dd>${e(b.remarks)}</dd>` : ''}</dl>
+    <div class="stack">${OPV.gross ? `<p class="sm muted" style="margin:0">Up to previous includes the bills raised before this app (work up to ${fd(c.opening)}): ${inr(OPV.gross)} gross.</p>` : ''}<dl class="kv"><dt>Retention held to date</dt><dd>${inr(UD.ret || 0)}</dd><dt>Mobilisation advance still to recover</dt><dd>${inr(Math.max(0, c.mobAdv - (OPV.gross ? 0 : +c.advRecovered || 0) - (UD.adv || 0)))} of ${inr(c.mobAdv)}</dd><dt>Prepared</dt><dd>${fdt(b.at)} · ${e(b.by)}</dd>${b.civAt ? `<dt>Checked – PM – Civil</dt><dd>${fdt(b.civAt)} · ${e(b.civBy)}</dd>` : ''}${b.comAt ? `<dt>Checked – PM – Commercial</dt><dd>${fdt(b.comAt)} · ${e(b.comBy)}</dd>` : ''}${b.certAt ? `<dt>Certified by client</dt><dd>${fdt(b.certAt)} · ${inr(CT.invoice)}</dd>` : ''}${b.paidAt ? `<dt>Payment received</dt><dd>${fdt(b.paidAt)} · ${inr(b.paidAmt)}</dd>` : ''}${b.remarks ? `<dt>Remarks</dt><dd>${e(b.remarks)}</dd>` : ''}</dl>
     <div class="row"><button class="btn" data-act="raXlsx" data-id="${b.id}">⬇ Download Excel</button><button class="btn" data-act="raCopy" data-id="${b.id}">Copy table</button></div>
     ${b.log.length ? `<div class="timeline">${b.log.slice().reverse().map(l => `<div class="tl"><b>${fdt(l.at)}</b><span>${e(l.what)}</span><small>${e(l.by)}</small></div>`).join('')}</div>` : ''}</div></div>`, pill(b.status, b.status === 'Draft' ? 'warn' : 'info'), true);
 }
@@ -5325,7 +5333,7 @@ Object.assign(ACT15, {
       f => { if (!['Billing Engineer', 'MD'].includes(S.role)) S.role = 'Billing Engineer'; const n = S.contractorBills.filter(b => b.wo === w.id).length + 1; const code2 = w.con.split(/\s+/).map(x => x[0]).join('').toUpperCase().slice(0, 3);
         const b = { id: `CB/${code2}/MB-${String(n).padStart(2, '0')}`, pid: w.pid, con: w.con, wo: w.id, period: 'up to ' + fds(to), upto: to, rec: TODAY, mb: true, lines: L.map(l => ({ c: l.c, desc: l.desc, u: l.u, qty: l.qty, rate: l.rate })), ded: { ret: +f.ret, tds: +f.tds, cess: +f.cess, mat: +f.mat || 0, adv: +f.adv || 0 }, advRec: (+f.adv || 0) > 0, status: 'With PM – Civil', stage: 3 };
         b.billed = b.measured = Math.round(cbCalc(b).g); S.contractorBills.unshift(b);
-        const id = nextApId(); S.approvals.unshift({ id, kind: 'cbill', ref: b.id, pid: w.pid, t: `${b.id} · ${w.con} · MB up to ${fds(to)} · net ${inr(cbCalc(b).net)}`, amt: cbCalc(b).g, role: 'PM – Civil', rule: 'SOP-BIL-001: subcontractor bill from verified MB quantities at work-order rates; PM – Civil certifies', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' });
+        const id = nextApId(); S.approvals.unshift({ id, kind: 'cbill', ref: b.id, pid: w.pid, t: `${b.id} · ${w.con} · MB up to ${fds(to)} · net ${inr(cbCalc(b).net)}`, amt: Math.round(cbCalc(b).net), gross: cbCalc(b).g, role: 'PM – Civil', rule: 'SOP-BIL-001: subcontractor bill from verified MB quantities at work-order rates; PM – Civil certifies', from: PEOPLE[S.role] + ' (' + S.role + ')', on: TODAY, at: TODAY + ' ' + nowHM(), due: addWorkDays(TODAY, 2), status: 'Pending' });
         log(`${b.id} prepared from MB for ${w.con}: ${inr(cbCalc(b).g)}`, w.pid, 'Billing'); toast(b.id + ' sent to PM – Civil (' + id + ')'); }, 'Prepare bill'); },
   sbView: d => { const b = S.contractorBills.find(x => x.id === d.id); const c = cbCalc(b); const ap = S.approvals.find(a => a.kind === 'cbill' && a.ref === b.id && a.status === 'Pending');
     drawer(`Subcontractor bill · ${e(b.id)}`, `<div class="code">${e(b.con)} · ${e(b.wo)} · MB up to ${fd(b.upto)}</div><div class="tbl" style="margin:10px 0"><table><thead><tr><th>WBS</th><th>Element</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>${b.lines.map(l => `<tr><td>${code(l.c)}</td><td class="sm">${e(l.desc)}</td><td class="num">${fq(l.qty, l.u)} ${e(l.u)}</td><td class="num">${inrFull(l.rate)}</td><td class="num">${inr(l.qty * l.rate)}</td></tr>`).join('')}</tbody></table></div>
@@ -7857,7 +7865,7 @@ const CRM_DEF = {
   chg: [['Stamp duty', '% of value', '7', '0', 'Agreement registration', 'Customer direct'], ['Registration fee', '% of value', '1', '30000', 'Agreement registration', 'Customer direct'], ['DHC', 'Fixed', '1500', '0', 'Agreement registration', 'Customer direct'], ['Legal documentation', 'Fixed', '10000', '0', 'Agreement stage', 'Company'], ['Water + electric meter', 'Fixed', '50000', '0', 'Before possession', 'Company'], ['Maintenance', 'Fixed', '15000', '0', 'Before possession', 'Company'], ['Transformer', 'Fixed', '20000', '0', 'Before possession', 'Company']],
   holidays: [],
   planFor: { P2: 'CLP' },
-  set: { slaHrs: 2, holdHrs: 72, cnrN: 5, cnrDays: 10, nurtureLost: 30, discLimit: 3, credit: 15, agrDays: 30, interest: 0, cashLimit: 199999, brokerage: 1, cplTarget: 250, weeklyOff: 2, wkndWeight: 2, rLeadQual: 40, rQualVisit: 40, rVisitNeg: 40, rNegBkg: 25 },
+  set: { slaHrs: 2, holdHrs: 72, cnrN: 5, cnrDays: 10, nurtureLost: 30, discLimit: 3, credit: 15, agrDays: 30, docD1: 7, docD3: 15, docD4: 30, docD5: 30, interest: 0, cashLimit: 199999, brokerage: 1, cplTarget: 250, weeklyOff: 2, wkndWeight: 2, rLeadQual: 40, rQualVisit: 40, rVisitNeg: 40, rNegBkg: 25 },
 };
 const CM = k => { const o = S.crmCfg && S.crmCfg[k]; return o !== undefined && o !== null ? o : CRM_DEF[k]; };
 const CSET = () => Object.assign({}, CRM_DEF.set, (S.crmCfg && S.crmCfg.set) || {});
@@ -8161,11 +8169,15 @@ const directWhen = (b, c) => { const ev = DIRECT_EV(c); return (ev === 'deed' ? 
 function directPaid(b, c, asOn) { asOn = asOn || TODAY; const when = directWhen(b, c); const ev = DIRECT_EV(c);
   if (!when || when > asOn) return 0; const x = (b.direct || {})[c.n]; if (x != null) return +x || 0;
   if (ev === 'agr' && b.ats) { if (/stamp/i.test(c.n) && b.ats.stamp != null) return +b.ats.stamp || 0; if (/registration/i.test(c.n) && b.ats.fee != null) return +b.ats.fee || 0; } return c.amt; }
+/* the approved waiver of a booking's balance (₹), 0 when none */
+function bkWaive(b) { const w = b && b.waive; return w && +w.amt > 0 ? Math.round(+w.amt) : 0; }
 function bkSched(b) {
   const pl = bkPlan(b), L = [], D_ = S.demands.filter(d => d.bid === b.id);
   pl.st.forEach((s, k) => { const amt = stAmt(b, k), gst = stGst(b, k); L.push({ key: 's' + k, kind: 'stage', k, n: s.n, pct: s.pct, fixed: s.fixed, trig: s.trig, amt, gst, tot: amt + gst, dm: D_.find(d => d.stage === k && !d.chg) }); });
   bkChg(b).forEach(c => L.push(c.by === 'Company' ? { key: 'c:' + c.n, kind: 'chg', n: c.n, at: c.at, amt: c.amt, gst: 0, tot: c.amt, dm: D_.find(d => d.chg === c.n) } : (() => { const w = directWhen(b, c), a = w ? directPaid(b, c, w) : c.amt; return { key: 'c:' + c.n, kind: 'direct', n: c.n, at: c.at, amt: a, gst: 0, tot: a, est: c.amt, paidOn: w, by: c.by }; })()));
   D_.filter(d => d.chg && !bkChg(b).some(c => c.n === d.chg)).forEach(d => L.push({ key: 'x:' + d.id, kind: 'extra', n: d.chg, amt: d.amt, gst: d.gst || 0, tot: d.amt + (d.gst || 0), dm: d }));
+  /* usability review, 13 Dec 2026: an approved waiver is a line that reduces what the customer owes — not money received */
+  const wv = bkWaive(b); if (wv) L.push({ key: 'wv', kind: 'extra', n: 'Balance waived — approved by ' + (b.waive.by || 'the Director'), amt: -wv, gst: 0, tot: -wv, waive: 1, dm: { id: 'WV:' + b.id, date: String(b.waive.at).slice(0, 10), due: String(b.waive.at).slice(0, 10), amt: -wv, gst: 0, chg: 'Balance waived', bid: b.id } });
   return L;
 }
 const schedOf = (b, key) => bkSched(b).find(x => x.key === key);
@@ -8182,8 +8194,9 @@ function crmAlloc(bid, asOn) {
   asOn = asOn || TODAY; const b = S.bookings.find(x => x.id === bid) || { id: bid };
   const D_ = S.demands.filter(d => d.bid === bid && d.date <= asOn && d.amt + (d.gst || 0) > 0).sort((a, b) => String(a.due).localeCompare(String(b.due)) || String(a.date).localeCompare(String(b.date)) || ((a.stage == null ? 99 : a.stage) - (b.stage == null ? 99 : b.stage)) || a.id.localeCompare(b.id));
   const CR = S.demands.filter(d => d.bid === bid && d.date <= asOn && d.amt + (d.gst || 0) < 0).map(d => ({ id: d.id, credit: 1, amt: -(d.amt + (d.gst || 0)), date: d.date, head: d.gst ? 'Instalment' : 'Charges' }));
+  { const wv = bkWaive(b), wd = wv && String(b.waive.at).slice(0, 10); if (wv && wd <= asOn) CR.push({ id: 'WV:' + bid, credit: 1, waive: 1, amt: wv, date: wd, head: 'Instalment' }); }
   const R = S.receipts.filter(r => r.bid === bid && rcReal(r) && r.date <= asOn).concat(CR).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-  const m = {}, ra = {}; let adv = 0; const advFor = {}; D_.forEach(d => { m[d.id] = { d, tot: d.amt + (d.gst || 0), paid: 0, settled: null, by: [] }; });
+  const m = {}, ra = {}; let adv = 0, wvLeft = 0; const advFor = {}; D_.forEach(d => { m[d.id] = { d, tot: d.amt + (d.gst || 0), paid: 0, settled: null, by: [] }; });
   const put = (x, r, amt) => { x.paid += amt; x.by.push({ r: r.id, amt, date: r.date }); (ra[r.id] = ra[r.id] || []).push({ d: x.d.id, amt }); if (!x.settled && x.paid >= x.tot - 0.5) x.settled = r.date > x.d.date ? r.date : x.d.date; };
   const fill = (x, r, left) => { if (!x || left <= 0.5) return left; const amt = Math.min(left, x.tot - x.paid); if (amt > 0) { put(x, r, amt); left -= amt; } return left; };
   R.forEach(r => { let left = r.amt;
@@ -8191,9 +8204,9 @@ function crmAlloc(bid, asOn) {
     (r.alloc || []).forEach(a => { const x = m[a.dm]; if (!x || left <= 0.5) return; const amt = Math.min(left, +a.amt || 0, x.tot - x.paid); if (amt > 0) { put(x, r, amt); left -= amt; } });
     const head = r.head === 'Charges' ? 'c' : 'i'; D_.forEach(d => { if ((d.chg ? 'c' : 'i') === head) left = fill(m[d.id], r, left); });
     D_.forEach(d => { if ((d.chg ? 'c' : 'i') !== head) left = fill(m[d.id], r, left); });
-    if (left > 0.5) adv += left; });
+    if (left > 0.5) { if (r.waive) wvLeft += left; else adv += left; } });
   Object.values(advFor).forEach(v => adv += v);
-  return { m, ra, adv, advFor, D: D_, R: R.filter(r => !r.credit), CR };
+  return { m, ra, adv, advFor, wvLeft, D: D_, R: R.filter(r => !r.credit), CR: CR.filter(r => !r.waive), WV: CR.find(r => r.waive) || null };
 }
 demStatus = function (dm) { const x = crmAlloc(dm.bid).m[dm.id]; if (!x) return { st: 'Due', bal: dm.amt + (dm.gst || 0) }; const bal = Math.max(0, Math.round(x.tot - x.paid)); return bal <= 1 ? { st: 'Paid', bal: 0 } : { st: dm.due < TODAY ? 'Overdue' : 'Due', bal, part: x.paid > 0 }; };
 toRaise = function (pid) { const out = []; S.bookings.filter(b => b.pid === pid && !b.cancel).forEach(b => bkPlan(b).st.forEach((st, k) => { if (st.trig === 'wbs' && planReached(pid, st) && !S.demands.some(d => d.bid === b.id && d.stage === k && !d.chg)) out.push({ b, k }); })); return out; };
@@ -8205,15 +8218,15 @@ const bucketOf = days => { const L = agLim(); return days <= L[1] ? BUCKETS[1] :
    "company" is what is paid to the company (basic + GST + company charges + additions); "direct" is paid by the customer to the Government. */
 function bkFig(b, asOn) {
   asOn = asOn || TODAY; agSync(); const A = crmAlloc(b.id, asOn); const L = bkSched(b); const sum = (f, k) => L.filter(f).reduce((s, x) => s + x[k], 0);
-  const gstT = sum(x => x.kind === 'stage', 'gst'), chgCo = sum(x => x.kind === 'chg', 'amt'), extra = sum(x => x.kind === 'extra', 'tot');
+  const gstT = sum(x => x.kind === 'stage', 'gst'), chgCo = sum(x => x.kind === 'chg', 'amt'), extra = sum(x => x.kind === 'extra' && !x.waive, 'tot'), waived = bkWaive(b);
   const directT = sum(x => x.kind === 'direct', 'amt'), directPd = L.filter(x => x.kind === 'direct').reduce((s, x) => s + directPaid(b, x, asOn), 0);
-  const company = Math.round(b.value) + gstT + chgCo + extra, contract = company + directT;
+  const company = Math.round(b.value) + gstT + chgCo + extra - waived, contract = company + directT;
   const dem = A.D.reduce((s, d) => s + d.amt + (d.gst || 0), 0); const credit = A.CR.reduce((s, r) => s + r.amt, 0); const rec = A.R.reduce((s, r) => s + r.amt, 0);
   const bk = {}; BUCKETS.forEach(x => bk[x] = 0); let od = 0, dnod = 0, intr = 0; const rate = +CSET().interest || 0;
   A.D.forEach(d => { const x = A.m[d.id], bal = Math.max(0, x.tot - x.paid); if (d.due < asOn) { if (bal > 0.5) { od += bal; bk[bucketOf(diff(d.due, asOn))] += bal; intr += bal * diff(d.due, asOn); } } else if (bal > 0.5) { dnod += bal; if (diff(asOn, d.due) <= agLim()[0]) bk[BUCKETS[0]] += bal; } x.by.forEach(p => { const late = diff(d.due, p.date); if (late > 0) intr += p.amt * late; }); });
   const prov = S.receipts.filter(r => r.bid === b.id && r.st === 'Provisional').reduce((s, r) => s + r.amt, 0);
   const balCo = company - rec, bal = balCo + directT - directPd;
-  return { A, L, contract, company, dem: dem, rec, credit, directT, directPd, recAll: rec + directPd, od, dnod, notYet: L.filter(x => (x.kind === 'stage' || x.kind === 'chg') && !(x.dm && x.dm.date <= asOn)).reduce((t, x) => t + x.tot, 0), bal, balCo, coll: dem ? Math.min(100, (rec + credit) / dem * 100) : 0, bk, adv: A.adv, prov, intr: Math.round(intr * rate / 100 / 365), gstT, chgCo, extra };
+  return { A, L, contract, company, waived, dem: dem, rec, credit, directT, directPd, recAll: rec + directPd, od, dnod, notYet: L.filter(x => (x.kind === 'stage' || x.kind === 'chg') && !(x.dm && x.dm.date <= asOn)).reduce((t, x) => t + x.tot, 0), bal, balCo, coll: dem ? Math.min(100, (rec + credit) / dem * 100) : 0, bk, adv: A.adv, prov, intr: Math.round(intr * rate / 100 / 365), gstT, chgCo, extra };
 }
 
 /* ---------- post-sales stages (SOP 9) ---------- */
@@ -8223,6 +8236,19 @@ const docList = (b, stg) => CM('docs').filter(x => (!stg || x[0] === String(stg)
 const docKey = x => x[0] + '|' + x[1];
 const docSt = (b, x) => (b.docs || {})[docKey(x)];
 const docPend = (b, stg) => docList(b, stg).filter(x => x[2] === 'Yes' && !docSt(b, x));
+/* time allowed for each document stage (usability review 13 Dec 2026 — before, only the Agreement to Sell had a limit, so a
+   booking could wait a year for the registration copy and show "none overdue"). Each stage has its own number of days in
+   Settings (Lead & collection settings), counted from the day the booking entered that stage (b.pstAt, stamped when a
+   stage is closed; bookings closed before this use the agreement or sale-deed date). */
+const DOC_DAYS = ['docD1', 'agrDays', 'docD3', 'docD4', 'docD5'];
+function docStart(b, st) { const at = b.pstAt || {}; return at[st] || (st <= 1 ? b.date : st <= 3 ? (b.agr || b.date) : (b.deed || b.agr || b.date)); }
+function docLate(b) {
+  const st = bkPst(b); if (st >= 5 || !b.date) return null; const C = CSET();
+  if (st < 2 && !b.agr && diff(b.date, TODAY) > +C.agrDays) return { st, days: diff(b.date, TODAY), lim: +C.agrDays, agr: 1 };
+  const lim = +C[DOC_DAYS[st]] || 0, from = docStart(b, st), days = from ? diff(from, TODAY) : 0;
+  return lim && days > lim && docPend(b, st + 1).length ? { st, days, lim } : null;
+}
+const docLateTxt = L => L ? (L.agr ? `no Agreement to Sell after ${L.days} days (limit ${L.lim})` : `${PST[L.st]}: documents waiting ${L.days} days (limit ${L.lim})`) : '';
 const bkFund = b => b.fund || (b.loan ? 'Loan' : 'Self');
 const UNITOF = b => (S.units[b.pid] || []).find(x => x.no === b.unit) || { type: '—', carpet: 0, floor: 0 };
 const isAcc = () => S.role === 'Accounts' || S.role === 'MD';
@@ -8269,7 +8295,7 @@ const lnName = (b, key) => { const x = key && schedOf(b, key); return x ? x.n : 
 function bkFile(b) {
   const tab = S.bkFileTab || 'sum', u = UNITOF(b), F = bkFig(b), pst = bkPst(b), l = b.lead && LEADOF(b.lead); const fund = bkFund(b); const appr = !!(b.cs && b.cs.fin);
   const tabs = [['sum', 'Booking'], ['docs', 'Documents'], ['fund', 'Funding & loan'], ['cost', 'Cost sheet & plan'], ['dem', 'Demands'], ['rc', 'Receipts'], ['soa', 'Ledger & ageing'], ['legal', 'Agreement & possession'], ['req', 'Requests']];
-  const kp = `<div class="kpis">${kpi('Total payable', inr(F.contract), (appr ? 'approved cost sheet' : 'cost sheet — not yet approved') + (F.extra ? ' + additions ' + inr(F.extra) : ''))}${kpi('Demanded', inr(F.dem), 'not yet demanded ' + inr(F.notYet))}${kpi('Received', inr(F.recAll), inr(F.rec) + ' to the company' + (F.directPd ? ' + ' + inr(F.directPd) + ' paid directly' : '') + (F.prov ? ' · ' + inr(F.prov) + ' cheques not cleared' : ''), F.od ? 'warn' : 'good')}${kpi('Overdue', inr(F.od), F.od ? Object.entries(F.bk).filter(([k, v]) => v && k !== BUCKETS[0]).map(([k, v]) => k + ' d: ' + inr(v)).join(' · ') : 'nothing overdue', F.od ? 'bad' : 'good')}${kpi('Balance', inr(Math.max(0, F.bal)), 'total payable − received')}</div>`;
+  const kp = `<div class="kpis">${kpi('Total payable', inr(F.contract + (F.waived || 0)), (appr ? 'approved cost sheet' : 'cost sheet — not yet approved') + (F.extra ? ' + additions ' + inr(F.extra) : '') + (F.waived ? ' · ' + inr(F.waived) + ' waived' : ''))}${kpi('Demanded', inr(F.dem), 'not yet demanded ' + inr(Math.max(0, F.notYet - (F.A.wvLeft || 0))) + (F.A.wvLeft > 1 ? ' (the rest is waived)' : ''))}${kpi('Received', inr(F.recAll), inr(F.rec) + ' to the company' + (F.directPd ? ' + ' + inr(F.directPd) + ' paid directly' : '') + (F.prov ? ' · ' + inr(F.prov) + ' cheques not cleared' : ''), F.od ? 'warn' : 'good')}${kpi('Overdue', inr(F.od), F.od ? Object.entries(F.bk).filter(([k, v]) => v && k !== BUCKETS[0]).map(([k, v]) => k + ' d: ' + inr(v)).join(' · ') : 'nothing overdue', F.od ? 'bad' : 'good')}${kpi('Balance', inr(Math.max(0, F.bal)), F.waived ? 'total payable − received − waived' : 'total payable − received')}</div>`;
   let body = '';
   if (tab === 'sum') { const r0 = bkRc0(b); const owe = F.od + F.dnod > 1;
     body = `<dl class="kv"><dt>Booking</dt><dd>${code(b.id)} · ${fd(b.date)}${b.cid ? ' · customer ' + code(b.cid) : ''}</dd><dt>Unit</dt><dd>${e(b.unit)} · ${e(u.type)} · ${u.carpet} sq ft · floor ${u.floor || '—'} · ${pill(uSt(u.status), 'info')}</dd><dt>Applicants</dt><dd>${(b.apps && b.apps.length ? b.apps : [{ name: b.cust, phone: b.phone, email: b.email }]).map(a => `${e(a.name)}${a.phone ? ' · ' + e(a.phone) : ''}${a.email ? ' · ' + e(a.email) : ''}`).join('<br>')}</dd>
@@ -8323,7 +8349,7 @@ function ledgerHtml(b, F) {
   const oA_b = L.filter(x => x.kind === 'stage').reduce((s, x) => { const m = x.dm && A.m[x.dm.id]; const pd = m ? m.paid : A.advFor[x.key] || 0; return s + Math.max(0, x.tot - pd); }, 0);
   const oA_c = outOf(x => x.kind === 'chg' && /possession/i.test(x.at)), oB_c = outOf(x => x.kind === 'chg' && !/possession/i.test(x.at));
   const oB_d = dr.map(x => [x.n, Math.max(0, x.amt - directPaid(b, x))]), oX = outOf(x => x.kind === 'extra'); const adv = Math.max(0, F.adv - Object.values(A.advFor).reduce((s, v) => s + v, 0));
-  const brk = `<dl class="kv"><dt><b>A. Unit value</b></dt><dd></dd>${dv('Price instalments (basic + GST)', oA_b)}${dv('Charges at possession', oA_c)}<dt><b>B. Agreement expenses</b></dt><dd></dd>${dv('Charges to the company', oB_c)}${oB_d.map(([n_, v]) => dv(e(n_) + ' (paid directly)', v)).join('')}${oX ? dv('Later additions', oX) : ''}${adv > 1 ? dv('Less: advance not yet applied', -adv) : ''}${dv('Outstanding balance', Math.max(0, F.bal), { b: 1 })}<dt>of which overdue</dt><dd style="color:${F.od ? 'var(--bad)' : 'inherit'}">${inr(F.od)}</dd><dt>due, not overdue</dt><dd>${inr(F.dnod)}</dd><dt>not yet demanded</dt><dd>${inr(F.notYet)}</dd><dt>paid directly, due later</dt><dd>${inr(oB_d.reduce((s, x) => s + x[1], 0))}</dd>${F.prov ? `<dt>cheques not cleared</dt><dd>${inr(F.prov)} <span class="sm muted">counted once cleared</span></dd>` : ''}</dl>`;
+  const brk = `<dl class="kv"><dt><b>A. Unit value</b></dt><dd></dd>${dv('Price instalments (basic + GST)', oA_b)}${dv('Charges at possession', oA_c)}<dt><b>B. Agreement expenses</b></dt><dd></dd>${dv('Charges to the company', oB_c)}${oB_d.map(([n_, v]) => dv(e(n_) + ' (paid directly)', v)).join('')}${oX ? dv('Later additions', oX) : ''}${adv > 1 ? dv('Less: advance not yet applied', -adv) : ''}${A.wvLeft > 1 ? dv('Less: balance waived (stages not yet demanded)', -A.wvLeft) : ''}${dv('Outstanding balance', Math.max(0, F.bal), { b: 1 })}<dt>of which overdue</dt><dd style="color:${F.od ? 'var(--bad)' : 'inherit'}">${inr(F.od)}</dd><dt>due, not overdue</dt><dd>${inr(F.dnod)}</dd><dt>not yet demanded</dt><dd>${inr(F.notYet)}</dd><dt>paid directly, due later</dt><dd>${inr(oB_d.reduce((s, x) => s + x[1], 0))}</dd>${F.prov ? `<dt>cheques not cleared</dt><dd>${inr(F.prov)} <span class="sm muted">counted once cleared</span></dd>` : ''}</dl>`;
   const AG = A.D.map(d => { const x = A.m[d.id]; const out = Math.max(0, x.tot - x.paid); const late = out > 1 && d.due < TODAY ? diff(d.due, TODAY) : 0; return { d, x, out, late }; });
   const rows = soaRows(b);
   return `<div class="grid g2">${card('Financial position as on ' + fd(TODAY), pos)}${card('How the outstanding balance is made up', brk)}</div>` +
@@ -8369,7 +8395,7 @@ DECIDE_HOOKS.push((a, ok) => {
     if (q.kind === 'Change request') crApply(b, q);
     if (q.kind === 'Name addition / transfer') { b.appsHist = (b.appsHist || []).concat([{ at: tsNow(), apps: b.apps || [{ name: b.cust, phone: b.phone }] }]); if (q.mode === 'Transfer') { b.apps = [{ name: q.to, phone: q.phone || '' }]; b.cust = q.to; if (q.phone) b.phone = q.phone; } else b.apps = (b.apps || [{ name: b.cust, phone: b.phone }]).concat([{ name: q.to, phone: q.phone || '' }]); Object.keys(b.docs || {}).filter(k => /KYC/.test(k)).forEach(k => { delete b.docs[k]; }); }
     if (q.kind === 'Cancellation') { b.cancel = { date: TODAY, reason: q.desc, ded: +q.ded || 0, refund: +q.refund || 0, req: q.id }; const u = UNITOF(b); if (u.no) { u.status = 'Available'; u.bid = null; } const l = b.lead && LEADOF(b.lead); if (l) crmAct(l, { type: 'System', rem: `Booking ${b.id} cancelled — refund ${inr(+q.refund || 0)} approved` }); log(`Booking ${b.id} cancelled — ${b.unit} back to Available`, b.pid, 'Sales'); } }
-  if (a.kind === 'crmwaive' && ok) { const b = S.bookings.find(x => x.id === a.ref); if (b) b.waive = { at: tsNow(), by: PEOPLE[S.role] || S.role, amt: a.amt }; }
+  if (a.kind === 'crmwaive' && ok) { const b = S.bookings.find(x => x.id === a.ref); if (b && !b.waive) { const F = bkFig(b); b.waive = { at: tsNow(), by: PEOPLE[S.role] || S.role, amt: Math.max(0, Math.min(+a.amt || 0, Math.round(F.balCo))) }; } }
 });
 
 /* ---------- actions (Part B) ---------- */
@@ -8388,7 +8414,7 @@ Object.assign(ACT15, {
     const U = d.all || !ofNeed.length ? U0 : U0.filter(u => needMatch(need, u.type) || u.no === d.no || (u.status === 'Hold' && u.holdLead === l.id));
     const note = d.all || !need ? '' : ofNeed.length ? `<p class="sm" style="margin:0 0 10px">Showing <b>${e(l.need)}</b> units only — the customer's requirement (${ofNeed.length} available). <button type="button" class="btn sm" data-act="leadCost" data-id="${e(l.id)}" data-all="1">Show all unit types</button></p>` : `<p class="sm" style="margin:0 0 10px;color:var(--warn)">No <b>${e(l.need)}</b> unit is available — all unit types are listed.</p>`;
     if (d.all) closeOv(); modal(`Cost sheet (T5) · ${e(l.name)}`, note + fields([{ k: 'no', l: 'Unit', type: 'select', o: U.map(u => [u.no, `${u.no} · ${u.type} · ${u.carpet} sq ft · ${uPriceTxt(u)}`]), v: d.no || (U.find(u => u.holdLead === l.id) || U[0]).no }, { k: 'disc', l: 'Discount % — leave blank for no discount', type: 'number', v: '', h: `Up to ${CSET().discLimit}% without approval; above that the Director approves` }]), f => { const u = U.find(x => x.no === f.no); const disc = +f.disc || 0; const mx = +CSET().discMax; if (disc < 0 || disc >= mx) { toast(`Enter a discount from 0 up to ${mx}%`); return false; } setTimeout(() => costView(l, u, disc), 60); }, 'Show cost sheet'); },
-  csDisc: d => { const l = LEADOF(d.id); const u = S.units[l.pid].find(x => x.no === d.no); const disc = +d.v; const list = unitVal(u); const price = discPrice(list, disc); if (S.approvals.some(a => a.kind === 'crmdisc' && a.ref === l.id && a.status === 'Pending')) { toast('A discount request for this lead is already with ' + apWith('crmdisc', l.id)); return; } const apI = newApproval({ kind: 'crmdisc', ref: l.id, pid: l.pid, role: 'MD', unit: u.no, disc, price, amt: list - price, t: `Discount ${pct(disc, 2)} on ${u.no} for ${l.name}: ${inr(price)} against list ${inr(list)} (− ${inr(list - price)})` }); crmAct(l, { type: 'Approval', rem: `Discount approval requested: ${u.no} at ${pct(disc, 2)} (${inr(price)})` }); closeOv(); toast('Sent to the ' + apRoleOf(apI) + ' for approval'); rerender(); },
+  csDisc: d => { const l = LEADOF(d.id); const u = S.units[l.pid].find(x => x.no === d.no); const disc = +d.v; const list = unitVal(u); const price = discPrice(list, disc); { const mx = +CSET().discMax || 50; if (!(disc > 0) || disc >= mx) { toast(`Enter a discount from 0 to below ${mx}%`); return; } } if (S.approvals.some(a => a.kind === 'crmdisc' && a.ref === l.id && a.status === 'Pending')) { toast('A discount request for this lead is already with ' + apWith('crmdisc', l.id)); return; } const apI = newApproval({ kind: 'crmdisc', ref: l.id, pid: l.pid, role: 'MD', unit: u.no, disc, price, amt: list - price, t: `Discount ${pct(disc, 2)} on ${u.no} for ${l.name}: ${inr(price)} against list ${inr(list)} (− ${inr(list - price)})` }); crmAct(l, { type: 'Approval', rem: `Discount approval requested: ${u.no} at ${pct(disc, 2)} (${inr(price)})` }); closeOv(); toast('Sent to the ' + apRoleOf(apI) + ' for approval'); rerender(); },
   csPdf: d => { const l = d.lead ? LEADOF(d.lead) : null; const b = d.bid ? BK(d.bid) : null; const u = b ? UNITOF(b) : S.units[l.pid].find(x => x.no === d.no); const list = b ? b.list || b.value : unitVal(u); const disc = b ? +b.disc || 0 : +d.disc || 0; const val = b ? b.value : discPrice(list, disc); const chg = b ? bkChg(b) : chgCalc(val, l.pid, u); const r = costRows(val, chg, null, b ? bkGstR(b) : gstR(l.pid, u)); const cs = (b && b.cs) || {}; const pb = b || { value: val, plan: planIdFor(l.pid), gstR: gstR(l.pid, u) }; const pl = bkPlan(pb);
     const P_ = pl.st.map((s_, i) => [i + 1, s_.n, s_.fixed ? 'Fixed' : s_.pct + '%', rs(stAmt(pb, i)), rs(stGst(pb, i)), rs(stAmt(pb, i) + stGst(pb, i))]); const tA = pl.st.reduce((a, _, i) => a + stAmt(pb, i), 0), tG = pl.st.reduce((a, _, i) => a + stGst(pb, i), 0);
     pdfSave('Cost_sheet_' + u.no, crmPdf({ title: 'COST SHEET', no: (b ? b.id : 'Offer') + ' · ' + fd(TODAY), meta: [['Customer', b ? b.cust : l.name], ['Unit', `${u.no}, ${u.type}, ${u.carpet} sq ft carpet · ${P(u.pid || (b || l).pid).name}`], ['List price', rs(list)], ['Discount', disc > 0 ? pct(disc, 2) + ' (' + rs(list - val) + ')' : list !== val ? 'None entered (agreed price differs from list by ' + rs(Math.abs(list - val)) + ')' : 'None'], ['Agreed price', rs(val)]], tables: [{ h: 'A. Unit value', cols: [{ t: 'Head', w: .7 }, { t: 'Amount', w: .3, num: 1 }], rows: r.A.map(x => [x[0], rs(x[1])]).concat([Object.assign(['Total A', rs(r.tA)], { __b: 1 })]) }, { h: 'B. Agreement expenses', cols: [{ t: 'Head', w: .7 }, { t: 'Amount', w: .3, num: 1 }], rows: r.B.map(x => [x[0], rs(x[1])]).concat([Object.assign(['Total B', rs(r.tB)], { __b: 1 }), Object.assign(['C. Total payable (A + B)', rs(r.C)], { __b: 1 })]) }, { h: 'Payment plan — ' + pl.n, cols: [{ t: '#', w: .05 }, { t: 'Stage of payment', w: .41 }, { t: '%', w: .08, num: 1 }, { t: 'Amount', w: .16, num: 1 }, { t: 'GST', w: .14, num: 1 }, { t: 'Total', w: .16, num: 1 }], rows: P_.concat([Object.assign(['', 'Total (agreed price + GST)', '', rs(tA), rs(tG), rs(tA + tG)], { __b: 1 })]) }], notes: ['Prepared by: ' + (cs.prep ? cs.prep.by : '________') + '    Checked by (Accounts): ' + (cs.chk ? cs.chk.by : '________') + '    Finalised by (Director): ' + (cs.fin ? cs.fin.by : '________'), 'Stamp duty, registration and DHC marked "paid directly" are paid by the customer at registration and are shown for completeness.'] })); },
@@ -8402,7 +8428,7 @@ Object.assign(ACT15, {
     if (s === 2 && !allotDone(b)) { toast('Issue the allotment letter first (or mark the signed letter received in Documents)'); return; } if (s === 3 && !b.agr) { toast('Enter the Agreement to Sell registration first'); return; }
     if (s === 4) { const F = bkFig(b); if (F.bal > 1 && !b.waive) { toast(`Balance ${inr(F.bal)} — all dues must be received (or waived by the Director)`); return; } if (!b.nodues) { toast('Issue the no-dues certificate first'); return; } }
     if (s === 5 && !(b.deed && b.poss)) { toast('Enter the sale deed and complete the handover checklist'); return; }
-    b.pst = s; log(`${b.id} ${b.unit}: post-sales stage ${s} (${PST[s - 1]}) closed`, b.pid, 'Sales'); toast(`Stage ${s} closed`); reopen(b.id); },
+    b.pst = s; b.pstAt = Object.assign({}, b.pstAt, { [s]: TODAY }); log(`${b.id} ${b.unit}: post-sales stage ${s} (${PST[s - 1]}) closed`, b.pid, 'Sales'); toast(`Stage ${s} closed`); reopen(b.id); },
   docMark: d => { const b = BK(d.id); modal('Document received', `<p><b>${e(d.k.split('|')[1])}</b></p>` + fields([{ k: 'rem', l: 'Reference / remark (file no., where the original is kept)', w: 1, v: '' }]) + cfBox('doc', 'Scan or photo of the document'), f => cfBusy(async () => { const files = await cfSave('doc', 'bk:' + b.id); (b.docs = b.docs || {})[d.k] = { st: 'Received', by: meName(), at: tsNow(), rem: f.rem, files }; return () => reopen(b.id); }), 'Mark received'); },
   docVer: d => { const b = BK(d.id); const x = b.docs[d.k]; if (x.by === meName() && S.role !== 'MD') { toast('A different person verifies the document'); return; } x.st = 'Verified'; x.vby = meName(); x.vat = tsNow(); reopen(b.id); },
   bkFund: d => { const b = BK(d.id); modal('Funding type', fields([{ k: 'fund', l: 'Funding', type: 'select', o: ['Self', 'Loan'], v: bkFund(b) }, { k: 'bank', l: 'Bank (if loan)', v: b.loan || '' }]), f => { if (f.fund === 'Loan' && !f.bank) { toast('Enter the bank'); return false; } b.fund = f.fund; b.loan = f.fund === 'Loan' ? f.bank : ''; log(`${b.id}: funding ${f.fund}${b.loan ? ' (' + b.loan + ')' : ''}`, b.pid, 'Sales'); reopen(b.id); }, 'Save'); },
@@ -8589,7 +8615,7 @@ function repTab(pid) {
 
 /* ---------- masters (SOP 5) ---------- */
 const MASTERS = [['src', 'Lead sources', ['Source', 'Source group']], ['groups', 'Source groups', ['Group']], ['lost', 'Lost reasons', ['Reason', 'Category']], ['budget', 'Budget ranges', ['Range', 'Min ₹', 'Max ₹']], ['types', 'Unit types', ['Type']], ['occ', 'Occupations', ['Occupation']], ['outcomes', 'Call outcomes', ['Outcome', 'Counts as connected (Y/N)']], ['vtypes', 'Visit types', ['Type']], ['resch', 'Reschedule reasons', ['Reason', 'Applies to (Both / Follow-up / Visit)']], ['slots', 'Time slots', ['Slot']], ['objections', 'Objection categories', ['Objection']], ['team', 'Sales team & CRM roles', ['Name', 'CRM role (Pre-sales / Sales Executive / Sales Manager / CRM Executive)']], ['spendCat', 'Spend categories & source mapping', ['Category', 'Type (Lead-generating / Supporting)', 'Mapped lead sources (comma) — or group for supporting']], ['docs', 'Document checklist', ['Stage (1–5)', 'Document', 'Mandatory (Yes / No / If any)', 'Applies to (All / Self / Loan)', 'Responsible']], ['chg', 'Charges — company default (projects without their own cost sheet)', ['Charge', 'Basis (Fixed / % of value)', 'Rate', 'Cap ₹ (0 = none)', 'Payable at (Agreement stage / Agreement registration / Before possession)', 'Collected by (Company / Customer direct)']], ['holidays', 'Holidays (targets)', ['Date (YYYY-MM-DD)', 'Name']]];
-const SET_LBL = [['slaHrs', 'First call within (hours)'], ['holdHrs', 'Unit hold period (hours)'], ['cnrN', 'CNR: unanswered calls before Nurture'], ['cnrDays', 'CNR: spread over at least (days)'], ['nurtureLost', 'Nurture: revive after / no-response Lost after (days)'], ['discLimit', 'Discount without the Director, up to (%)'], ['credit', 'Demand credit days'], ['agrDays', 'Agreement to Sell within (days of booking)'], ['interest', 'Delay interest % a year (0 = not charged)'], ['cashLimit', 'Cash limit per receipt (₹)'], ['brokerage', 'Standard brokerage (%)'], ['cplTarget', 'Cost-per-lead target (₹)'], ['weeklyOff', 'Weekly off (0 Sunday … 6 Saturday)'], ['wkndWeight', 'Weekend weight for site-visit targets'], ['rLeadQual', 'Lead → qualified (%)'], ['rQualVisit', 'Qualified → visit (%)'], ['rVisitNeg', 'Visit → negotiation (%)'], ['rNegBkg', 'Negotiation → booking (%)']];
+const SET_LBL = [['slaHrs', 'First call within (hours)'], ['holdHrs', 'Unit hold period (hours)'], ['cnrN', 'CNR: unanswered calls before Nurture'], ['cnrDays', 'CNR: spread over at least (days)'], ['nurtureLost', 'Nurture: revive after / no-response Lost after (days)'], ['discLimit', 'Discount without the Director, up to (%)'], ['credit', 'Demand credit days'], ['agrDays', 'Agreement to Sell within (days of booking)'], ['docD1', 'Booking-stage documents within (days)'], ['docD3', 'Documents after the agreement within (days of the agreement)'], ['docD4', 'Documents before the sale deed within (days)'], ['docD5', 'Sale deed & possession documents within (days)'], ['interest', 'Delay interest % a year (0 = not charged)'], ['cashLimit', 'Cash limit per receipt (₹)'], ['brokerage', 'Standard brokerage (%)'], ['cplTarget', 'Cost-per-lead target (₹)'], ['weeklyOff', 'Weekly off (0 Sunday … 6 Saturday)'], ['wkndWeight', 'Weekend weight for site-visit targets'], ['rLeadQual', 'Lead → qualified (%)'], ['rQualVisit', 'Qualified → visit (%)'], ['rVisitNeg', 'Visit → negotiation (%)'], ['rNegBkg', 'Negotiation → booking (%)']];
 const isAdm = () => S.role === 'MD';
 /* Masters, in parts (crm6.js shows them under tabs) */
 const mstRule = () => rule(`Masters drive every drop-down, checklist and payment plan. Only the Director / administrator changes them${isAdm() ? '' : ' — you are viewing them'}. Values the SOP leaves to management (section 13.3) are set here.`);
@@ -8756,8 +8782,9 @@ function crmSeed() {
    marketing spend; everyone else sees the whole team and can pick one person.
    Counting (owner's decision, Dec 2026): a lead is a new person who enquired (a repeat enquiry from a known mobile is
    not a new lead), counted in the month it came in, from any source. Each lead is followed to the furthest stage it
-   reached. Cost per lead = approved spend on a source ÷ that source's new leads; lead → booking = bookings made in the same
-   months ÷ new leads (bookings carry their own source and sales person, so bookings entered without a lead still count).
+   reached. Cost per lead = approved spend on a source ÷ that source's new leads; lead → booking = of the new leads in the
+   period, those that have booked so far (usability review, 13 Dec 2026: the same group of leads, never above 100 %); bookings
+   made in the period are shown separately (they carry their own source and sales person, so bookings without a lead still count).
    Documents in process = every booking not yet at possession (only those booked in the picked months when months are picked).
    Period: the picker at the top (preset or From–To dates, default the last 6 months); leads, bookings and spend are counted by date inside it.
    There is no fixed cost-per-lead target. Filters work like Power BI: click a bar, column, point or row to filter the
@@ -8812,7 +8839,7 @@ document.addEventListener('change', ev => { const t = ev.target; if (!t || !t.id
 function cdDoc(b) {
   const pst = bkPst(b); if (pst >= 5) return null;
   const pend = docPend(b, pst + 1), ds = diff(b.date, TODAY);
-  return { st: pst, pend: pend.length, docs: pend.map(x => x[1]), ds, over: !b.agr && pst < 2 && ds > CSET().agrDays };
+  return { st: pst, pend: pend.length, docs: pend.map(x => x[1]), ds, over: !!docLate(b), late: docLate(b) };
 }
 function cdRows(pid) {
   const bkOf = {}; S.bookings.filter(b => b.pid === pid && !b.cancel && b.lead).forEach(b => { bkOf[b.lead] = b; });
@@ -8892,6 +8919,8 @@ function cdTab(pid) {
   const leadGen = cdSum(SP.filter(x => x.g), x => x.a);
   const cplLeads = S.leads.filter(l => l.pid === pid && cdIn(l.date) && sel.includes(l.date.slice(0, 7)) && (!CD.source.size || CD.source.has(srcGroup(l.src)))).length;
   const reach = CD_ST.map((_, i) => A.filter(x => x.r >= i).length);
+  /* usability review 13 Dec 2026: conversion is measured on the same group of leads — of the new leads in the period, how many have booked so far (never above 100 %); bookings made in the period are a separate figure */
+  const LB = reach[CD_ST.length - 1], pn = (P(pid) || {}).short || (P(pid) || {}).name || '';
   const steps = Object.entries(CD_SOP).map(([i, [j, key, lbl]]) => ({ lbl, sop: +st[key], r: reach[j] ? reach[i] / reach[j] * 100 : null })).filter(s => s.r != null);
   const weakest = steps.slice().sort((a, b) => (a.r - a.sop) - (b.r - b.sop))[0];
   const aim = steps.length === 4 ? ['rLeadQual', 'rQualVisit', 'rVisitNeg', 'rNegBkg'].reduce((p, k) => p * (+st[k] || 0) / 100, 1) * 100 : null;
@@ -8907,28 +8936,28 @@ function cdTab(pid) {
 
   /* story */
   const bySrc = groups.map(g => { const ls = A.filter(x => x.src === g); return { g, n: ls.length, q: ls.filter(x => x.r >= 2).length, b: BK.filter(x => x.src === g).length }; });
-  const best = bySrc.filter(s => s.n >= 5).sort((a, b) => b.q / b.n - a.q / a.n)[0];
+  const best = bySrc.filter(s => s.n >= 2).sort((a, b) => b.q / b.n - a.q / a.n || b.n - a.n)[0];
   const SPg = own ? [] : cdSpend(pid, sel);
   const waste = own ? [] : bySrc.filter(s => s.n >= 5 && !s.b && cdSum(SPg.filter(x => x.g === s.g), x => x.a) > 0);
   const over = SP.filter(x => x.b && x.a > x.b);
-  let story = `<p><b>${e(cdPer())}${chips.filter(c => c[0] !== 'month').length ? ' · ' + chips.filter(c => c[0] !== 'month').map(c => e(c[1])).join(' · ') : ''}${!own && S.cdWhoSel ? ' · ' + e(S.cdWhoSel) : ''}.</b> ${cdN(N)} new lead${N === 1 ? '' : 's'} came in and ${B} booking${B === 1 ? ' was' : 's were'} made (<b>${cdP(B, N)}</b> lead → booking${N && aim != null ? `, ${B / N * 100 >= aim ? 'at or above' : 'below'} the SOP aim of ${aimTxt}` : ''})${BV ? `, worth <b>${cdCr(BV)}</b>` : ''}.</p>`;
-  if (N && weakest) story += `<p>${weakest.r < weakest.sop ? `The biggest leak is <b>${e(weakest.lbl.toLowerCase())}</b>: ${weakest.r.toFixed(1)}% against the SOP's ${weakest.sop}%.` : 'Every funnel step is at or above the SOP ratio.'}${best && !CD.source.size ? ` <b>${e(best.g)}</b> bring the best leads (${cdP(best.q, best.n, 0)} qualify).` : ''}${waste.length && !CD.source.size ? ` ${e(cdAnd(waste.map(w => w.g)))} brought ${cdSum(waste, w => w.n)} leads and no booking.` : ''}</p>`;
-  story += `<p>${own ? '' : budget ? `Marketing used <b>${cdP(spent, budget, 0)} of the budget</b>${over.length ? `; ${e(cdAnd(over.map(o => o.c)))} went over` : ''}. ` : spent ? `Marketing spend ${cdL(spent)} (no budget set for these months). ` : ''}${bks.length ? `<b>${docPend} of ${bks.length} booking${bks.length === 1 ? '' : 's'} in process waiting for documents</b>${docOver ? `, ${docOver} past the ${st.agrDays}-day agreement limit` : ''}.` : 'No booking in process.'}</p>`;
+  let story = `<p><b>${e(cdPer())}${chips.filter(c => c[0] !== 'month').length ? ' · ' + chips.filter(c => c[0] !== 'month').map(c => e(c[1])).join(' · ') : ''}${!own && S.cdWhoSel ? ' · ' + e(S.cdWhoSel) : ''}${pn ? ' · ' + e(pn) : ''}.</b> ${cdN(N)} new lead${N === 1 ? '' : 's'} came in; ${LB} of them ${LB === 1 ? 'has' : 'have'} booked so far (<b>${cdP(LB, N)}</b> lead → booking${N && aim != null ? `, ${LB / N * 100 >= aim ? 'at or above' : 'below'} the ${aimTxt} the SOP funnel ratios give` : ''}). Bookings made in the period, from leads of any month: <b>${B}</b>${BV ? `, worth <b>${cdCr(BV)}</b>` : ''}.</p>`;
+  if (N && weakest) story += `<p>${weakest.r < weakest.sop ? `The biggest leak is <b>${e(weakest.lbl.toLowerCase())}</b>: ${weakest.r.toFixed(1)}% against the SOP's ${weakest.sop}%.` : 'Every funnel step is at or above the SOP ratio.'}${best && !CD.source.size ? ` <b>${e(best.g)}</b> has the best qualify rate (${best.q} of ${best.n} leads, ${cdP(best.q, best.n, 0)}).` : ''}${waste.length && !CD.source.size ? ` ${e(cdAnd(waste.map(w => w.g)))} brought ${cdSum(waste, w => w.n)} leads and no booking.` : ''}</p>`;
+  story += `<p>${own ? '' : budget ? `Marketing used <b>${cdP(spent, budget, 0)} of the budget</b>${over.length ? `; ${e(cdAnd(over.map(o => o.c)))} went over` : ''}. ` : spent ? `Marketing spend ${cdL(spent)} (no budget set for these months). ` : ''}${bks.length ? `<b>${docPend} of ${bks.length} booking${bks.length === 1 ? '' : 's'} in process waiting for documents</b>${docOver ? `, ${docOver} past the stage's time limit` : ''}.` : 'No booking in process.'}</p>`;
 
   /* KPIs */
   const nm = sel.length, nd = diff(RG.a, RG.b) + 1; let leadSub = !CD.month.size && !cdWhole() && nd < 60 ? `${nd} day${nd > 1 ? 's' : ''}` : nm > 1 ? `${nm} months · ${Math.round(N / nm)} a month on average` : `${cdPer()}`;
   if (CD.month.size === 1) { const i = ms.indexOf(sel[0]); if (i > 0) { const prev = ROWS.filter(x => x.m === ms[i - 1] && cdPass(x, 'month')).length; if (prev) leadSub = `${N >= prev ? 'up' : 'down'} ${Math.abs(Math.round((N - prev) / prev * 100))}% on ${cdMon(ms[i - 1])} (${prev})`; } }
-  const conv = N ? B / N * 100 : 0;
-  const tiles = [kpi('Lead → booking', N ? conv.toFixed(1) + '%' : '—', N && aim != null ? `SOP aim ${aimTxt} · ${conv >= aim ? 'above' : 'below'}` : 'No leads in this selection', N && aim != null ? (conv >= aim ? 'good' : 'bad') : ''),
+  const conv = N ? LB / N * 100 : 0;
+  const tiles = [kpi('Lead → booking', N ? conv.toFixed(1) + '%' : '—', N ? `${LB} of ${cdN(N)} new leads booked${aim != null ? ` · SOP ratios give ${aimTxt}` : ''}` : 'No leads in this selection', N && aim != null ? (conv >= aim ? 'good' : 'bad') : ''),
     kpi('New leads', cdN(N), leadSub),
-    kpi('Bookings done', B, B ? `${cdCr(BV)} · average ${cdL(BV / B)}` : 'In this period')];
+    kpi('Bookings made', B, B ? `${cdCr(BV)} · average ${cdL(BV / B)} · leads of any month` : 'In this period')];
   if (own) tiles.push(kpi('Still open', A.filter(x => x.status === 'Open').length, 'leads to follow up'), kpi('Site visits done', reach[4], cdP(reach[4], N, 0) + ' of your leads'));
   else tiles.push(kpi('Cost per lead', cplLeads && leadGen ? inr(Math.round(leadGen / cplLeads)) : '—', `${cdL(leadGen)} spend ÷ ${cdN(cplLeads)} new leads`), kpi('Marketing spend', cdL(spent), budget ? `${cdP(spent, budget, 0)} of ${cdL(budget)} budget${pend ? ' · ' + inr(pend) + ' awaiting approval' : ''}` : 'No budget set', budget && spent > budget ? 'bad' : ''));
-  tiles.push(kpi('Documents in process', `${docPend}<span class="sm muted" style="font-weight:400"> of ${bks.length}</span>`, docOver ? `${docOver} past the ${st.agrDays}-day agreement limit` : 'None past the agreement limit', docOver ? 'bad' : ''));
+  tiles.push(kpi('Documents in process', `${docPend}<span class="sm muted" style="font-weight:400"> of ${bks.length}</span>`, docOver ? `${docOver} past their stage's time limit` : 'None past its time limit', docOver ? 'bad' : ''));
 
   /* 1a new leads by month (columns) */
   const Mset = ROWS.filter(x => cdPass(x, 'month'));
-  const MB = BROWS.filter(x => cdBPass(x, 'month')); const mr = ms.map(m => ({ m, n: Mset.filter(x => x.m === m).length, b: MB.filter(x => x.m === m).length }));
+  const MB = BROWS.filter(x => cdBPass(x, 'month')); const mr = ms.map(m => ({ m, n: Mset.filter(x => x.m === m).length, c: Mset.filter(x => x.m === m && x.r >= CD_ST.length - 1).length, b: MB.filter(x => x.m === m).length }));
   const months = (() => {
     const W = 560, H = 260, L = 40, R = 12, T = 22, Bm = 24, top = cdNice(Math.max(...mr.map(r => r.n)) * 1.1);
     const step = (W - L - R) / mr.length, cw = Math.min(44, step * .55), y = v => T + (H - T - Bm) * (1 - v / top.max);
@@ -8936,15 +8965,15 @@ function cdTab(pid) {
     mr.forEach((r, i) => {
       const cx = L + step * i + step / 2, tp = y(r.n), h = y(0) - tp, rr = Math.min(4, h / 2);
       g += `<g class="${cdDim('month', r.m) ? 'dim' : ''}">${r.n ? `<path class="cdcol" d="M${cx - cw / 2} ${y(0)} V${tp + rr} Q${cx - cw / 2} ${tp} ${cx - cw / 2 + rr} ${tp} H${cx + cw / 2 - rr} Q${cx + cw / 2} ${tp} ${cx + cw / 2} ${tp + rr} V${y(0)} Z"/>` : ''}<text class="vlab" x="${cx}" y="${tp - 6}" text-anchor="middle">${r.n}</text></g><text class="vtick" x="${cx}" y="${H - 6}" text-anchor="middle">${cdMLab(ms, i)}</text>`;
-      g += `<rect class="cdhit" x="${L + step * i}" y="${T - 18}" width="${step}" height="${H - T - Bm + 18}" ${cdMark('month', r.m, `${cdMon(r.m)} ${r.m.slice(0, 4)}|${r.n} new leads · ${r.b} booking${r.b === 1 ? '' : 's'} made (${cdP(r.b, r.n)} lead → booking)`)}/>`;
+      g += `<rect class="cdhit" x="${L + step * i}" y="${T - 18}" width="${step}" height="${H - T - Bm + 18}" ${cdMark('month', r.m, `${cdMon(r.m)} ${r.m.slice(0, 4)}|${r.n} new leads · ${r.c} of them booked (${cdP(r.c, r.n)})|${r.b} booking${r.b === 1 ? '' : 's'} made in the month`)}/>`;
     });
     return cdCard('mon', 'New leads, month by month', 'Every new person who enquired, by the month they came in. Click a month to see only that month.', `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="New leads by month">${g}</svg>`,
-      cdTbl([{ t: 'Month' }, { t: 'New leads', n: 1 }, { t: 'Bookings', n: 1 }, { t: 'Lead → booking', n: 1 }], mr.map(r => [cdMon(r.m) + ' ' + r.m.slice(0, 4), r.n, r.b, cdP(r.b, r.n)]), null, i => cdRowAttr('month', mr[i].m, cdMon(mr[i].m))));
+      cdTbl([{ t: 'Month' }, { t: 'New leads', n: 1 }, { t: 'Of them booked', n: 1 }, { t: 'Lead → booking', n: 1 }, { t: 'Bookings made', n: 1 }], mr.map(r => [cdMon(r.m) + ' ' + r.m.slice(0, 4), r.n, r.c, cdP(r.c, r.n), r.b]), null, i => cdRowAttr('month', mr[i].m, cdMon(mr[i].m))));
   })();
 
   /* 1b lead → booking by month (one line, one axis) */
   const trend = (() => {
-    const W = 560, H = 260, L = 40, R = 14, T = 14, Bm = 24, cv = mr.map(r => r.n ? r.b / r.n * 100 : null);
+    const W = 560, H = 260, L = 40, R = 14, T = 14, Bm = 24, cv = mr.map(r => r.n ? r.c / r.n * 100 : null);
     const top = cdNice(Math.max(aim || 0, 1, ...cv.filter(v => v != null)) * 1.15), step = (W - L - R) / Math.max(1, mr.length - 1);
     const x = i => mr.length === 1 ? (L + W - R) / 2 : L + i * step, y = v => T + (H - T - Bm) * (1 - v / top.max);
     let g = ''; mr.forEach((r, i) => { if (CD.month.has(r.m)) g += `<rect class="cdsel" x="${x(i) - step / 2}" y="${T}" width="${step}" height="${H - T - Bm}"/>`; });
@@ -8954,9 +8983,9 @@ function cdTab(pid) {
     const pts = cv.map((v, i) => v == null ? null : [x(i), y(v)]);
     g += `<path class="vline" style="stroke:var(--series-1)" d="${pts.map((p, i) => p ? ((i && pts[i - 1] ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)) : '').join(' ')}"/>`;
     pts.forEach((p, i) => { if (p) g += `<circle class="vdot${cdDim('month', mr[i].m) ? ' dim' : ''}" style="fill:var(--series-1)" cx="${p[0]}" cy="${p[1]}" r="5"/>`; });
-    g += mr.map((r, i) => `<rect class="cdhit" x="${x(i) - step / 2}" y="${T}" width="${step}" height="${H - T - Bm}" ${cdMark('month', r.m, `${cdMon(r.m)} ${r.m.slice(0, 4)}|Lead → booking ${cv[i] == null ? '—' : cv[i].toFixed(1) + '%'}|${r.n} new leads · ${r.b} booking${r.b === 1 ? '' : 's'} made`)}/>`).join('');
-    return cdCard('trend', 'Lead → booking, month by month', `Bookings made in each month ÷ that month's new leads. The flat line is the SOP aim (${['rLeadQual', 'rQualVisit', 'rVisitNeg', 'rNegBkg'].map(k => st[k] + '%').join(' × ')}).`, `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Lead to booking by month">${g}</svg>`,
-      cdTbl([{ t: 'Month' }, { t: 'New leads', n: 1 }, { t: 'Bookings', n: 1 }, { t: 'Lead → booking', n: 1 }], mr.map((r, i) => [cdMon(r.m) + ' ' + r.m.slice(0, 4), r.n, r.b, cv[i] == null ? '—' : cv[i].toFixed(1) + '%']), null, i => cdRowAttr('month', mr[i].m, cdMon(mr[i].m))));
+    g += mr.map((r, i) => `<rect class="cdhit" x="${x(i) - step / 2}" y="${T}" width="${step}" height="${H - T - Bm}" ${cdMark('month', r.m, `${cdMon(r.m)} ${r.m.slice(0, 4)}|Lead → booking ${cv[i] == null ? '—' : cv[i].toFixed(1) + '%'}|${r.c} of ${r.n} new leads booked`)}/>`).join('');
+    return cdCard('trend', 'Lead → booking, month by month', `Of each month's new leads, the share that has booked so far. The flat line is what the SOP funnel ratios give (${['rLeadQual', 'rQualVisit', 'rVisitNeg', 'rNegBkg'].map(k => st[k] + '%').join(' × ')}).`, `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Lead to booking by month">${g}</svg>`,
+      cdTbl([{ t: 'Month' }, { t: 'New leads', n: 1 }, { t: 'Of them booked', n: 1 }, { t: 'Lead → booking', n: 1 }], mr.map((r, i) => [cdMon(r.m) + ' ' + r.m.slice(0, 4), r.n, r.c, cv[i] == null ? '—' : cv[i].toFixed(1) + '%']), null, i => cdRowAttr('month', mr[i].m, cdMon(mr[i].m))));
   })();
 
   /* 1c funnel */
@@ -9027,9 +9056,9 @@ function cdTab(pid) {
     const max = Math.max(1, ...rs.map(r => r.all));
     const rows = rs.map(r => { const ok = r.all - r.pend;
       const seg = `<div class="cdseg" style="${cdW(r.all, max, 110)}">${ok ? `<span style="flex:${ok};background:var(--series-1)"></span>` : ''}${r.pend ? `<span style="flex:${r.pend};background:var(--series-2)"></span>` : ''}</div>`;
-      return `<div class="cdbr fd${cdDim('doc', r.i) ? ' dim' : ''}" ${cdMark('doc', r.i, `${r.n}|${r.all} bookings · ${ok} with all documents in|${r.pend} waiting for documents${r.over ? `|${r.over} past the ${st.agrDays}-day agreement limit` : ''}`)}><div class="cdbl">${e(r.n)}</div><div class="cdbt">${seg}<span class="cdbv">${r.pend} of ${r.all} waiting</span></div>${r.over ? `<span class="cdst">${cdIc('bad', '!')}${r.over} overdue</span>` : `<span class="cdst">${cdIc('good', '✓')}None overdue</span>`}</div>`; }).join('');
+      return `<div class="cdbr fd${cdDim('doc', r.i) ? ' dim' : ''}" ${cdMark('doc', r.i, `${r.n}|${r.all} bookings · ${ok} with all documents in|${r.pend} waiting for documents${r.over ? `|${r.over} past the stage's time limit` : ''}`)}><div class="cdbl">${e(r.n)}</div><div class="cdbt">${seg}<span class="cdbv">${r.pend} of ${r.all} waiting</span></div>${r.over ? `<span class="cdst">${cdIc('bad', '!')}${r.over} overdue</span>` : `<span class="cdst">${cdIc('good', '✓')}None overdue</span>`}</div>`; }).join('');
     const W_ = bks.filter(x => x.d.pend).sort((a, b) => b.d.over - a.d.over || b.d.ds - a.d.ds).slice(0, 8);
-    const wait = W_.length ? cdTbl([{ t: 'Booking' }, { t: 'Customer' }, { t: 'Unit' }, { t: 'Stage' }, { t: 'Waiting for' }, { t: 'Days since booking', n: 1 }], W_.map(x => [code(x.b.id), e(x.b.cust), e(x.b.unit), e(PST[x.d.st]), e(x.d.docs.slice(0, 2).join(', ')) + (x.d.docs.length > 2 ? ` <span class="muted">+${x.d.docs.length - 2}</span>` : '') + (x.d.over ? ' ' + cdIc('bad', '!') : ''), x.d.ds]), null, i => `class="click" data-act="bkView" data-id="${W_[i].b.id}" data-tab="docs"`) : '<div class="empty">No booking in process is waiting for documents.</div>';
+    const wait = W_.length ? cdTbl([{ t: 'Booking' }, { t: 'Customer' }, { t: 'Unit' }, { t: 'Stage' }, { t: 'Waiting for' }, { t: 'Days since booking', n: 1 }], W_.map(x => [code(x.b.id), e(x.b.cust), e(x.b.unit), e(PST[x.d.st]), e(x.d.docs.slice(0, 2).join(', ')) + (x.d.docs.length > 2 ? ` <span class="muted">+${x.d.docs.length - 2}</span>` : '') + (x.d.over ? ' ' + cdIc('bad', '!') + `<div class="sm" style="color:var(--bad)">${e(docLateTxt(x.d.late))}</div>` : ''), x.d.ds]), null, i => `class="click" data-act="bkView" data-id="${W_[i].b.id}" data-tab="docs"`) : '<div class="empty">No booking in process is waiting for documents.</div>';
     const tA = cdSum(rs, r => r.all), tP = cdSum(rs, r => r.pend), tO = cdSum(rs, r => r.over);
     return cdCard('docs', 'Bookings and documents in process', `${tA} booking${tA === 1 ? '' : 's'} not yet at possession${CD.month.size ? ', booked in the picked months' : ''}, by post-sales stage. Orange = documents still to come. Click a stage to filter; click a booking to open its documents.`,
       `<div><div><div class="vlegend" style="margin:0 0 8px"><span><i style="background:var(--series-1)"></i>All documents in</span><span><i style="background:var(--series-2)"></i>Waiting for documents</span></div><div class="cdrows">${rows}</div></div><div style="margin-top:16px"><div class="sm muted" style="margin:0 0 6px">Waiting longest${tO ? ' (overdue first)' : ''}</div>${wait}</div></div>`,
@@ -9042,7 +9071,7 @@ function cdTab(pid) {
     <div class="cdsec">2 · Lead sources${own ? '' : ': where leads come from and what each costs'}</div>${srcPerf}${share}
     ${own ? '' : `<div class="cdsec">3 · Marketing spend against budget</div>${spend}`}
     <div class="cdsec">${own ? 3 : 4} · Bookings and documents in process</div>${docs}
-    <p class="sm muted">${own ? 'Your leads only: leads assigned to you in the period chosen. ' : ''}New leads = every new person who enquired (a repeat enquiry is not a new lead), counted in the month they came in. Bookings = bookings made in these months, with their own source and sales person. ${own ? '' : 'Marketing spend responds to the month and source filters only (spend is not recorded per person or per lead); spend awaiting approval is not counted.'}</p></div>`;
+    <p class="sm muted">${own ? 'Your leads only: leads assigned to you in the period chosen. ' : ''}New leads = every new person who enquired (a repeat enquiry is not a new lead), counted in the month they came in. Lead → booking = of the new leads in these months, the share that has booked so far (the same group of leads, so never above 100%). Bookings made = bookings made in these months from leads of any month, with their own source and sales person. ${own ? '' : 'Marketing spend responds to the month and source filters only (spend is not recorded per person or per lead); spend awaiting approval is not counted.'}</p></div>`;
 }
 const cdAnd = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 function cdNice(max) { const m = Math.max(max, 1), raw = m / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), s = [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= raw); return { step: s, max: Math.ceil(m / s) * s }; }
@@ -9890,7 +9919,7 @@ function spjBar(F, h) { if (!F.n) return ''; const w = x => (x / F.n * 100).toFi
   return `<div style="display:flex;height:${h || 8}px;border-radius:999px;overflow:hidden;background:var(--line2)" role="img" aria-label="${F.sold} of ${F.n} units sold, ${F.hold} on hold">${F.sold ? `<i style="width:${w(F.sold)};background:var(--good)"></i>` : ''}${F.hold ? `<i style="width:${w(F.hold)};background:var(--warn)"></i>` : ''}</div>`; }
 const spjSt = p => { const r = rag(p); return pill(p.stage === 9 ? 'DLP' : ragTxt[r], p.stage === 9 ? 'info' : ragTone[r]); };
 const spjLife = p => `<div class="minilife">${STAGES.map((s, i) => `<i class="${i < p.stage ? 'd' : i === p.stage ? 'c' : ''}"></i>`).join('')}</div><div class="sm"><b>${e(STAGES[p.stage].inh)}</b> · stage ${p.stage + 1} of 10</div>`;
-const spjNums = p => `<div class="spread sm" style="flex-wrap:wrap;gap:4px 12px"><span>Value <b>${inr(p.value + (p.vars || 0))}</b></span><span>Progress <b>${p.act}%</b> / ${p.plan}%</span><span>Handover <b>${fds(p.fend)}</b></span></div>`;
+const spjNums = p => `<div class="spread sm" style="flex-wrap:wrap;gap:4px 12px"><span>Value <b>${inr(p.value + (p.vars || 0))}</b></span><span>Progress <b>${p.act}%</b> / ${p.plan}%</span><span>Handover ${hoParts(p).main}</span></div><div class="sm muted">${hoParts(p).sub}</div>`;
 function spjCard(p) { const F = spjFig(p.id);
   const sales = F.n ? `<div style="border-top:1px solid var(--line);padding-top:10px" class="stack"><div class="spread sm"><span><b>Sales</b> · ${F.sold} of ${F.n} units sold</span><b>${Math.round(F.sold / F.n * 100)}%</b></div>${spjBar(F)}<div class="sm muted">${F.rem} remaining — ${F.av} available${F.hold ? ' · ' + F.hold + ' on hold' : ''}${F.nr ? ' · ' + F.nr + ' not released' : ''}${F.nfs ? ' · ' + F.nfs + ' not for sale' : ''}</div></div>`
     : `<div style="border-top:1px solid var(--line);padding-top:10px" class="sm muted"><b>No units for sale yet.</b>${prjCan() ? ' Open the project to set up its units.' : ''}</div>`;
@@ -10028,7 +10057,7 @@ SET_LBL.push(['nurtureAuto', 'Nurture: mark Lost automatically after (days in Nu
   ['agDue', 'Ageing: "due soon" — days before the due date'], ['ag1', 'Ageing bucket 1 ends at (days overdue)'], ['ag2', 'Ageing bucket 2 ends at (days overdue)'], ['ag3', 'Ageing bucket 3 ends at (days overdue)'], ['ag4', 'Ageing bucket 4 ends at (days overdue) — later is the last bucket'], ['apHrs', 'Alert when an approval waits more than (hours)']);
 const SET_GRP = [
   ['Leads and follow-ups', ['slaHrs', 'cnrN', 'cnrDays', 'nurtureLost', 'nurtureAuto', 'reschMax', 'dupDays', 'fuAlert', 'visAlert']],
-  ['Units, discount and booking', ['holdHrs', 'holdsPerLead', 'discLimit', 'discMax', 'reraPct', 'agrDays', 'appsMax']],
+  ['Units, discount and booking', ['holdHrs', 'holdsPerLead', 'discLimit', 'discMax', 'reraPct', 'agrDays', 'docD1', 'docD3', 'docD4', 'docD5', 'appsMax']],
   ['Demands and collections', ['credit', 'interest', 'cashLimit', 'staleDays', 'bounceChg', 'bounceDays', 'chqAlert', 'reraAcct', '#gst', '#bank']],
   ['Ageing buckets', ['agDue', 'ag1', 'ag2', 'ag3', 'ag4']],
   ['Approvals', ['apHrs']],
@@ -10296,7 +10325,7 @@ bkNeeds = (o => b => { const N = o(b); const cs = b.cs || {}; N.items.forEach(x 
 /* ---------- 14. closing a post-sales stage: everything still open is listed at once ---------- */
 ACT15.bkStageClose = d => { const b = BK(d.id); const N = bkNeeds(b); const s = N.s; if (s > 5) return; const left = N.items.filter(x => !x.ok).map(x => x.t + (x.how ? ' (' + x.how + ')' : ''));
   if (left.length) { toast(`Stage ${s} cannot close yet. Still to fill: ${left.join('; ')}`); return; }
-  b.pst = s; log(`${b.id} ${b.unit}: post-sales stage ${s} (${PST[s - 1]}) closed`, b.pid, 'Sales'); toast(`Stage ${s} closed${s < 5 ? ' — next: ' + PST[s] : ' — the file is complete'}`); reopen(b.id); };
+  b.pst = s; b.pstAt = Object.assign({}, b.pstAt, { [s]: TODAY }); log(`${b.id} ${b.unit}: post-sales stage ${s} (${PST[s - 1]}) closed`, b.pid, 'Sales'); toast(`Stage ${s} closed${s < 5 ? ' — next: ' + PST[s] : ' — the file is complete'}`); reopen(b.id); };
 
 /* ---------- 15. receipts: cheque date and bank only for cheques, stale and post-dated cheques refused ---------- */
 ACT15.rcptNew = d => { const B = S.bookings.filter(b => b.pid === d.pid && !b.cancel && bkSeen(b)); if (!B.length) { toast(leadOwnOnly() ? 'None of your customers has a booking in this project' : 'No bookings'); return; } modesSync(); const b0 = d.bid || (B.find(b => bkFig(b).od > 1) || B[0]).id; const bank = d.payer === 'Bank';
@@ -10564,11 +10593,12 @@ function w9Strip(pid, sk, tab) {
       ['vis', 'Visits', vtd, vmi ? [vmi + ' missed — not closed', 'bad'] : [vtd ? 'planned today' : vtm ? vtm + ' tomorrow' : 'none planned today', '']],
       ['inv', 'Units', av, [`available · ${hd} on hold · ${sold} sold`, '']]];
   } else {
-    let docs = 0, od = 0, odN = 0; B.forEach(b => { const s = bkPst(b); if (s < 5 && docPend(b, s + 1).length) docs++; const F = bkFig(b); if (F.od > 1) { od += F.od; odN++; } });
+    let docs = 0, late = 0, od = 0, odN = 0; B.forEach(b => { const s = bkPst(b); if (s < 5 && docPend(b, s + 1).length) docs++; if (docLate(b)) late++; const F = bkFig(b); if (F.od > 1) { od += F.od; odN++; } });
     const R = toRaise(pid).length, Bs = new Set(B.map(b => b.id)); const dOd = S.demands.filter(d => Bs.has(d.bid) && demStatus(d).st === 'Overdue').length; const prov = S.receipts.filter(r => r.st === 'Provisional' && Bs.has(r.bid)).length;
-    st = [['book', 'Bookings', B.length, docs ? [docs + ' with documents pending', 'warn'] : ['documents up to date', '']],
-      ['dem', 'Demands to raise', R, dOd ? [dOd + ' raised and overdue', 'bad'] : [R ? 'milestones reached' : 'all raised', R ? 'warn' : '']],
-      ['coll', 'Customers overdue', odN, odN ? [inr(od) + ' overdue' + (prov ? ` · ${prov} cheque${prov > 1 ? 's' : ''} to clear` : ''), 'bad'] : [prov ? `${prov} cheque${prov > 1 ? 's' : ''} to clear` : 'nothing overdue', prov ? 'warn' : '']]];
+    /* usability review 13 Dec 2026: "to raise" and "overdue" are separate figures; documents count as late at every stage (docLate) */
+    st = [['book', 'Bookings', B.length, late ? [late + ' past the document time limit' + (docs > late ? ` · ${docs} waiting in all` : ''), 'bad'] : docs ? [docs + ' with documents pending', 'warn'] : ['documents up to date', '']],
+      ['dem', 'Demands to raise', R, [R ? 'milestones reached — raise the letters' : 'nothing to raise', R ? 'warn' : '']],
+      ['coll', 'Customers overdue', odN, odN ? [inr(od) + ' overdue' + (dOd ? ` · ${dOd} demand${dOd > 1 ? 's' : ''} past due` : '') + (prov ? ` · ${prov} cheque${prov > 1 ? 's' : ''} to clear` : ''), 'bad'] : [prov ? `${prov} cheque${prov > 1 ? 's' : ''} to clear` : 'nothing overdue', prov ? 'warn' : '']]];
   }
   let money = ''; if (sk === 'post') { let dem = 0, rec = 0, od = 0, val = 0; B.forEach(b => { const F = bkFig(b); dem += F.dem; rec += F.rec; od += F.od; val += +b.value || 0; });
     money = `<div class="w9stats">${leadOwnOnly() ? '<span class="muted">Your customers</span>' : ''}<span>Sales booked <b>${inr(val)}</b></span><span>Collected <b>${inr(rec)}</b> · ${pct(dem ? rec / dem * 100 : 0)} of demanded</span><span${od > 1 ? ' class="bad"' : ''}>Overdue <b>${inr(od)}</b></span><span>RERA account ${e(String(CSET().reraAcct))}% <b>${inr(rec * (+CSET().reraAcct || 0) / 100)}</b></span></div>`; }
@@ -10612,7 +10642,7 @@ function w9Work() {
     const CSP = B.filter(bkMine).filter(b => bkPst(b) === 0 && !(b.cs && b.cs.prep)); /* needed to close stage 1 (allotment) */
     put('csp', 'Booking cost sheets to prepare', CSP.map(b => ({ tone: diff(b.date, TODAY) >= 2 ? 'bad' : 'warn', t: `${w9Lnk('bkView', b.id, e(b.unit + ' · ' + b.cust), ' data-tab="cost"')}<span class="sm muted">${pn(b.pid)}</span>`, s: `Booked ${fds(b.date)} — prepare the cost sheet, then Accounts checks it`, a: `<button type="button" class="btn sm" data-act="bkView" data-id="${e(b.id)}" data-tab="cost">Open</button>` })), '');
     const DP = B.filter(bkMine).map(b => { const s = bkPst(b); return { b, s, p: s < 5 ? docPend(b, s + 1) : [] }; }).filter(x => x.p.length).sort((a, c) => String(a.b.date).localeCompare(String(c.b.date)));
-    put('docs', 'Bookings waiting for documents', DP.map(x => ({ tone: x.s < 2 && diff(x.b.date, TODAY) > +CS.agrDays ? 'bad' : 'warn', t: `${w9Lnk('bkView', x.b.id, e(x.b.unit + ' · ' + x.b.cust), ' data-tab="docs"')}<span class="sm muted">${pn(x.b.pid)}</span>`, s: `Stage ${x.s + 1} · ${e(PST[x.s])} — ${x.p.length} pending: ${e(x.p.slice(0, 2).map(d => d[1]).join(', '))}${x.p.length > 2 ? '…' : ''}`, a: `<button type="button" class="btn sm" data-act="bkView" data-id="${e(x.b.id)}" data-tab="docs">Open</button>` })), DP.length ? goBtn('book', 'bkStSel', 'docs', 'All bookings', DP[0].b.pid) : '');
+    put('docs', 'Bookings waiting for documents', DP.map(x => ({ tone: docLate(x.b) ? 'bad' : 'warn', t: `${w9Lnk('bkView', x.b.id, e(x.b.unit + ' · ' + x.b.cust), ' data-tab="docs"')}<span class="sm muted">${pn(x.b.pid)}</span>`, s: `Stage ${x.s + 1} · ${e(PST[x.s])} — ${x.p.length} pending: ${e(x.p.slice(0, 2).map(d => d[1]).join(', '))}${x.p.length > 2 ? '…' : ''}`, a: `<button type="button" class="btn sm" data-act="bkView" data-id="${e(x.b.id)}" data-tab="docs">Open</button>` })), DP.length ? goBtn('book', 'bkStSel', 'docs', 'All bookings', DP[0].b.pid) : '');
     /* requests this person sent that wait for someone else */
     const MR = S.approvals.filter(a => a.status === 'Pending' && /^crm/.test(a.kind || '') && String(a.from || '').indexOf(me) === 0 && entOk(a.pid ? P(a.pid) : null));
     put('mr', 'Your requests waiting for approval', MR.map(a => ({ tone: '', t: e(a.t || a.kind), s: `With the ${e(roleTxt(approvalRole(a)))} ${typeof apWait === 'function' ? apWait(a.id) : ''}` })), '');
@@ -11075,7 +11105,7 @@ const _vProjectsAdm = V.projects;
 V.projects = () => {
   const s = _vProjectsAdm(); if (!projCanEdit()) return s;
   const L = projs(); const bin = projBin().filter(b => b.ent === S.ent);
-  const man = card('Edit or delete a project', table([{ t: 'Project', f: p => `<b>${e(p.short)}</b><div class="sm muted">${e(p.code)} · ${e(p.client || '')}</div>` }, { t: 'Location', f: p => e(p.loc || '') }, { t: 'Start – completion', f: p => `${p.start ? fds(p.start) : '—'} – ${p.end ? fds(p.end) : '—'}` }, { t: 'Value', num: 1, f: p => inr(p.value + (p.vars || 0)) },
+  const man = card('Edit or delete a project', table([{ t: 'Project', f: p => `<b>${e(p.short)}</b><div class="sm muted">${e(p.code)} · ${e(p.client || '')}</div>` }, { t: 'Location', f: p => e(p.loc || '') }, { t: 'Start – completion', f: p => `${p.start ? fd(p.start) : '—'} – ${p.end ? fd(p.end) : '—'}${p.start && p.end ? ` <span class="sm muted">(${diff(p.start, p.end)} days)</span>` : ''}` }, { t: 'Value', num: 1, f: p => inr(p.value + (p.vars || 0)) },
     { t: '', f: p => `<button class="btn sm" data-act="projEdit" data-pid="${p.id}">Edit</button>${projCanDel() ? `<button class="btn sm" style="color:var(--bad)" data-act="projDel" data-pid="${p.id}">Delete</button>` : ''}` }], L, { empty: 'No projects.' }), '', true);
   const del = projCanDel() && bin.length ? card(`Deleted projects (${bin.length})`, table([{ t: 'Project', f: b => `<b>${e(b.short || b.name)}</b><div class="sm muted">${e(b.code)}</div>` }, { t: 'Deleted', f: b => `${e(b.at)}<div class="sm muted">${e(b.by)}</div>` }, { t: 'Reason', f: b => `<span class="sm">${e(b.why)}</span>` }, { t: 'Records kept', f: b => `<span class="sm muted">${projSumTxt(b.sum || [])}</span>` }, { t: '', f: b => `<button class="btn sm" data-act="projRestore" data-id="${e(b.id)}">Restore</button>` }], bin), '', true) : '';
   return s + man + del;
@@ -11159,7 +11189,7 @@ function apActs(a, where) {
 }
 function ntfRow(n, rd) {
   const a = n.a; const st = a.status === 'Pending' ? pill('Waiting for you', 'warn') : a.status === 'Approved' ? pill('Approved', 'good') : pill('Returned', 'bad');
-  const sub = a.status === 'Pending' ? `from ${e(a.from || '—')} · ${fdt(apAt(a))}${a.amt ? ' · ' + inr(a.amt) : ''}` : `${a.status === 'Approved' ? 'Approved' : 'Returned'} by ${e(a.by || approvalRole(a))} · ${fdt(a.decAt)}${a.remark ? ' — “' + e(a.remark) + '”' : ''}`;
+  const sub = a.status === 'Pending' ? `from ${e(a.from || '—')} · ${fdt(apAt(a))}${apAmt(a) ? ' · ' + inr(apAmt(a)) : ''}` : `${a.status === 'Approved' ? 'Approved' : 'Returned'} by ${e(a.by || approvalRole(a))} · ${fdt(a.decAt)}${a.remark ? ' — “' + e(a.remark) + '”' : ''}`;
   return `<div class="ntf${rd[n.key] ? '' : ' unread'}" data-key="${e(n.key)}"><div class="spread" style="align-items:flex-start;gap:8px"><div><b>${e(a.t)}</b><div class="sm muted">${a.pid ? e(pname(a.pid)) + ' · ' : ''}${sub}</div></div>${st}</div>${apActs(a, 'ntf')}</div>`;
 }
 function ntfDrawer() {
@@ -13113,12 +13143,25 @@ function dashRec() {
     projs().forEach(p => { const bills = S.clientBills.filter(b => b.pid === p.id); if (!bills.length) return;
       const cert = bills.reduce((s, b) => s + b.certAmt, 0), got = bills.reduce((s, b) => s + b.recAmt, 0); let od = 0, old = 0;
       bills.forEach(b => { const a = ageBand(b); if (!a) return; if (a.d > 0) { od += a.bal; old = Math.max(old, a.d); } out.items.push({ p, bill: b, a }); });
-      out.rows.push({ p, a: cert, b: got, bal: Math.max(0, cert - got), od, old }); });
+      /* the open balance is the sum of the bills' own balances — the same rows the Receivables Ageing table adds up (a bill paid in excess does not reduce another bill's balance) */
+      const open = bills.reduce((s, b) => { const a = ageBand(b); return s + (a ? a.bal : 0); }, 0);
+      out.rows.push({ p, a: cert, b: got, bal: open, od, old }); });
   }
   out.tot = out.rows.reduce((s, r) => s + r.bal, 0); out.od = out.rows.reduce((s, r) => s + r.od, 0); return out;
 }
 const dashDprs = () => { const d = dashDay(); return dashAct().map(p => ({ p, got: S.dprs.find(x => x.pid === p.id && x.date === d), last: S.dprs.filter(x => x.pid === p.id).map(x => x.date).sort().pop() })); };
 
+/* handover dates, labelled (usability review 13 Dec 2026): the contract date and the forecast, both with the year; a forecast
+   that has passed, or one earlier than the contract while the schedule is red, is flagged instead of shown as good news */
+function hoTxt(p) { const h = hoParts(p); return h.sub ? `${h.main}<div class="sm muted">${h.sub}</div>` : h.main; }
+function hoParts(p) {
+  if (!p || !p.end) return { main: '—', sub: '' };
+  if (p.stage >= 9) return { main: 'Handed over', sub: `contract ${fd(p.end)}` };
+  const f = p.fend || p.end, late = diff(p.end, f), sr = (((pStatus(p) || {}).dims || {}).Schedule || {}).r;
+  const bad = t => `<span style="color:var(--bad)">${t}</span>`;
+  const sub = p.stage < 6 ? 'not started' : f < TODAY ? bad(`forecast ${fd(f)} has passed — update the schedule`) : late > 0 ? bad(`forecast ${fd(f)} · ${late} days late`) : late < 0 && sr === 'R' ? bad(`behind plan — forecast ${fd(f)} not updated`) : late < 0 ? `forecast ${fd(f)} · ${-late} days early` : 'forecast on the contract date';
+  return { main: `contract ${fd(p.end)}`, sub };
+}
 V.dashboard = (...a) => {
   const old = _vDashOld(...a); if (typeof old !== 'string') return old;
   const R = isSE() ? null : dashRec();   // first: for Vardan this loads the sales data, which the escalation rules also read
@@ -13130,22 +13173,24 @@ V.dashboard = (...a) => {
   const D = dashDprs(), got = D.filter(x => x.got).length;
   const tiles = `<div class="kpis">${dashTile('book', inh ? 'Development portfolio' : 'Order book', inr(tv), `${ps.length} project${ps.length === 1 ? '' : 's'} incl. variations`)}` +
     (isSE() ? kpi('Your projects', ps.length, act.length + ' in execution') : dashTile('rec', inh ? 'Customer dues' : 'Receivables', inr(R.tot), R.od > 0 ? inr(R.od) + ' overdue' : 'nothing overdue', R.od > 0 ? 'warn' : '')) +
-    dashTile('esc', 'Escalations', esc.length, crit ? crit + ' critical' : 'none critical', crit ? 'bad' : '') +
+    dashTile('esc', 'Escalations — critical & high', esc.length, `${crit ? crit + ' critical' : 'none critical'} · ${al.length} open in all`, crit ? 'bad' : '') +
     dashTile('apr', 'Your approvals', mine.length, mine.length ? (late ? late + ' overdue' : 'waiting for you') : 'nothing waiting', late ? 'bad' : mine.length ? 'warn' : 'good') +
     dashTile('ncr', 'Open NCRs', ncr.length, ncrLate ? ncrLate + ' open over 7 days' : 'none over 7 days', ncrLate ? 'warn' : '') +
     dashTile('dpr', 'DPRs ' + fds(dashDay()), `${got} / ${D.length}`, D.length - got ? (D.length - got) + ' missing' : 'all received', D.length - got ? 'bad' : 'good') + `</div>`;
   const projTbl = card('Projects', table([
     { t: 'Project', f: p => `<b>${e(p.short)}</b><div class="sm muted">${e(p.code)} · ${e((STAGES[p.stage] || {})[p.ent === 'INH' ? 'inh' : 't'] || '')}</div>` },
     { t: 'Progress', f: p => p.stage >= 6 ? `<div style="min-width:130px">${bar(p.act, p.plan)}<div class="sm muted" style="margin-top:3px">${p.act}% done · plan ${p.plan}%</div></div>` : '<span class="muted sm">Pre-construction</span>' },
-    { t: 'Handover', f: p => `${fds(p.end)}${p.stage < 9 && p.fend > p.end ? `<div class="sm" style="color:var(--bad)">${diff(p.end, p.fend)} days late</div>` : ''}` },
+    { t: 'Handover', f: p => hoTxt(p) },
     { t: 'Status', f: p => { const s = pStatus(p).overall; return pill(p.stage === 9 ? 'DLP' : ragTxt[s], p.stage === 9 ? 'info' : s === 'R' ? 'bad' : s === 'A' ? 'warn' : 'good'); } },
   ], ps, { click: p => `data-href="#project-${p.id.toLowerCase()}"`, empty: 'No project yet.' }), `<a class="btn sm" href="#projects">All projects</a>`, true);
   const items = mine.slice().sort((x, y) => (x.due || '9').localeCompare(y.due || '9')).slice(0, 3).map(x => ({ tone: x.due && x.due < TODAY ? 'bad' : 'warn', t: e(x.t), s: `${x.pid ? e(pname(x.pid)) + ' · ' : ''}approval${x.due ? (x.due < TODAY ? ' · overdue since ' + fds(x.due) : ' · due ' + fds(x.due)) : ''}`, btn: 'Open', act: 'dashGo', d: { h: '#approvals' } }))
     .concat(al.filter(x => x.to === S.role && x.sev !== 'medium').sort((x, y) => (x.sev === 'critical' ? 0 : 1) - (y.sev === 'critical' ? 0 : 1)).slice(0, 2).map(x => ({ tone: x.sev === 'critical' ? 'bad' : 'warn', t: e(x.m), s: `${x.pid ? e(pname(x.pid)) + ' · ' : ''}escalation`, btn: 'View', act: 'dashGo', d: { h: '#alerts' } })));
-  const nAtt = mine.length + al.filter(x => x.to === S.role && x.sev !== 'medium').length;
+  const escMine = al.filter(x => x.to === S.role && x.sev !== 'medium').length, nAtt = mine.length + escMine;
+  /* usability review 13 Dec 2026: every count says what it counts, so the panel, the tile and the buttons can be compared */
   const att = card('Needs your attention' + (nAtt ? ' ' + pill(String(nAtt), items.some(x => x.tone === 'bad') ? 'bad' : 'warn') : ''),
+    (nAtt ? `<div class="sm muted" style="padding:8px 14px 0">${mine.length} approval${mine.length === 1 ? '' : 's'} waiting for you · ${escMine} critical or high escalation${escMine === 1 ? '' : 's'} sent to your role${items.length < nAtt ? ` · showing the first ${items.length}` : ''}</div>` : '') +
     (items.length ? `<div class="fwl">${items.map(focRow).join('')}</div>` : `<div class="empty">Nothing is waiting for you.</div>`) +
-    `<div class="row" style="gap:8px;padding:10px 14px;border-top:1px solid var(--line2)">${dashGoBtn('#approvals', `All approvals (${mine.length})`)}${dashGoBtn('#alerts', `All escalations (${al.length})`)}</div>`, '', true);
+    `<div class="row" style="gap:8px;padding:10px 14px;border-top:1px solid var(--line2)">${dashGoBtn('#approvals', `All approvals (${mine.length})`)}${dashGoBtn('#alerts', `All escalations (${esc.length} critical & high · ${al.length} in all)`)}</div>`, '', true);
   const gi = old.indexOf('<div class="grid g3">'); let more = gi >= 0 ? old.slice(gi) : '';
   if (more && inh) { const box = document.createElement('div'); box.innerHTML = more; box.querySelectorAll('.card').forEach(c => { if (/Cash position – EPC billing/.test(c.textContent)) c.remove(); }); more = box.innerHTML; }   // Vardan has no client bills
   const hi = old.indexOf('<div class="kpis">'), hd = hi >= 0 ? old.slice(0, hi) : '';
@@ -13183,7 +13228,7 @@ function dashDetail(k) {
   }
   if (k === 'apr') {
     const mine = pendingFor(S.role).slice().sort((x, y) => (x.due || '9').localeCompare(y.due || '9'));
-    return drawer('Your approvals — ' + e(S.role), table([{ t: 'Request', f: a => `<b>${e(a.t)}</b><div class="sm muted">${e(a.id)}${a.from ? ' · from ' + e(a.from) : ''}</div>` }, { t: 'Project', f: a => a.pid ? e(pname(a.pid)) : '—' }, { t: 'Amount', num: 1, f: a => a.amt ? inr(a.amt) : '—' }, { t: 'Due', f: a => a.due ? (a.due < TODAY ? pill('overdue since ' + fds(a.due), 'bad') : fds(a.due)) : '—' }], mine, { empty: 'Nothing is waiting for your approval.' }) + dashFoot(dashGoBtn('#approvals', 'Open approvals to decide')));
+    return drawer('Your approvals — ' + e(S.role), table([{ t: 'Request', f: a => `<b>${e(a.t)}</b><div class="sm muted">${e(a.id)}${a.from ? ' · from ' + e(a.from) : ''}</div>` }, { t: 'Project', f: a => a.pid ? e(pname(a.pid)) : '—' }, { t: 'Amount', num: 1, f: a => apAmt(a) ? inr(apAmt(a)) : '—' }, { t: 'Due', f: a => a.due ? (a.due < TODAY ? pill('overdue since ' + fds(a.due), 'bad') : fds(a.due)) : '—' }], mine, { empty: 'Nothing is waiting for your approval.' }) + dashFoot(dashGoBtn('#approvals', 'Open approvals to decide')));
   }
   if (k === 'ncr') {
     const ncr = byP(S.ncrs).filter(n => !n.closed).sort((x, y) => openNcrAge(y) - openNcrAge(x));
@@ -13847,6 +13892,39 @@ function slaTick() {
 }
 setInterval(slaTick, 60000);
 
+/* ================= Usability review of 13 Dec 2026 — fixes that need their own code (loaded after crm10.js) =================
+   The owner asked to fix everything in the usability report. Changes inside existing screens are made in their own files;
+   this file keeps what runs across screens. */
+
+/* ---- planned % follows today's date (report #15) ----
+   A project's planned % was worked out when its schedule was built and then never moved, so a project created in the app
+   showed "plan 0%" ten days into its schedule. Once a day (and when the date moves on) every project in execution whose
+   schedule was built from its WBS gets its planned % for today; a project with no schedule yet gets the straight line
+   between its start and contract completion dates (p.planBy = 'line', shown as "straight-line plan"). */
+let _uxPlanDay = '';
+function uxPlanRefresh() {
+  if (_uxPlanDay === TODAY || !S || !Array.isArray(S.projects)) return; _uxPlanDay = TODAY;
+  const c01 = v => Math.max(0, Math.min(1, v));
+  S.projects.forEach(p => {
+    if (!(p.stage >= 6 && p.stage < 9) || !p.start || !p.end) return;
+    const acts = (S.acts && S.acts[p.id]) || [], work = acts.filter(a => !a.ms);
+    let v, by;
+    if (work.length && work.every(a => a.wbs)) { v = Math.round(work.reduce((s, a) => s + c01(diff(a.bs, TODAY) / Math.max(1, diff(a.bs, a.bf))), 0) / work.length * 100); by = 'schedule'; }
+    else if (!work.length) { v = Math.round(c01(diff(p.start, TODAY) / Math.max(1, diff(p.start, p.end))) * 100); by = 'line'; }
+    else return;   // a schedule entered by hand keeps the planned % it was given
+    if (p.plan !== v) p.plan = v;
+    if (by === 'line') { if (p.planBy !== 'line') p.planBy = 'line'; } else if (p.planBy) delete p.planBy;
+  });
+}
+render = (orig => function () { try { uxPlanRefresh(); } catch (x) { /* never stop the page for this */ } return orig.apply(this, arguments); })(render);
+
+/* ---- a booking cannot move on while its cost sheet is not finalised (report: P0 "block stage progress on unapproved cost
+   sheets") ----  New bookings already need it before the first stage closes; bookings that passed that stage before the rule
+   (B-106, B-1108 on the live data) now need it before ANY further stage closes, and the booking file lists it as still to do. */
+if (typeof bkNeeds === 'function') bkNeeds = (o => b => { const N = o(b); const cs = b.cs || {};
+  if (!cs.fin && N && Array.isArray(N.items) && !N.items.some(x => /^Cost sheet approved/.test(x.t))) N.items.unshift({ t: 'Cost sheet approved (prepared → checked → finalised)', ok: false, how: cs.chk ? 'checked — waiting for the final approval' : cs.prep ? 'prepared — waiting for the check' : 'not prepared yet — open Cost sheet & plan', btn: '<button type="button" class="btn sm" data-act="bkFileTab" data-v="cost">Cost sheet</button>' });
+  return N; })(bkNeeds);
+
 const PMM = (() => {
 
 /* Record-level merge shared by the server and the app (the app embeds the same code).
@@ -14210,7 +14288,7 @@ function findProj(q) {
 }
 const tryV = (f, d) => { try { return f(); } catch (x) { return d; } };
 function dProjects() { return projs().map(p => ({ id: p.id, code: p.code, name: p.short, client: p.client, stage: stageName(p), contract_value: inr(p.value), planned_pct: p.plan, actual_pct: p.act, wbs_progress_pct: S.wbs[p.id] ? +wbsPct(S, p.id).toFixed(1) : null, end: p.end, forecast_end: p.fend, pm: p.pm, link: projLink(p) })); }
-function dApprovals() { return S.approvals.filter(a => a.status === 'Pending' && entOk(a.pid ? P(a.pid) : null)).map(a => ({ id: a.id, what: a.t, project: a.pid ? pname(a.pid) : '', with_role: approvalRole(a), mine: approvalRole(a) === S.role, requested: a.on, due: a.due || '', amount: a.amt ? inr(a.amt) : '' })).sort((a, b) => (b.mine - a.mine) || String(a.due).localeCompare(String(b.due))); }
+function dApprovals() { return S.approvals.filter(a => a.status === 'Pending' && entOk(a.pid ? P(a.pid) : null)).map(a => ({ id: a.id, what: a.t, project: a.pid ? pname(a.pid) : '', with_role: approvalRole(a), mine: approvalRole(a) === S.role, requested: a.on, due: a.due || '', amount: apAmt(a) ? inr(apAmt(a)) : '' })).sort((a, b) => (b.mine - a.mine) || String(a.due).localeCompare(String(b.due))); }
 function dAlerts() { return alerts().map(a => ({ severity: a.sev, project: a.pid ? pname(a.pid) : '', issue: a.m, goes_to: a.to, rule: a.r, format: a.doc })).slice(0, 15); }
 function dVerif() { if (typeof mbInit === 'function') tryV(mbInit); return projs().map(p => { const l = tryV(() => pendLines(p.id), []); return { project: p.short, pending_lines: l.length, oldest_dpr: l[0] ? l[0].d.date : '' }; }).filter(x => x.pending_lines); }
 function dEnquiries() { if (S.ent !== 'EPC') return []; return S.enquiries.map(q => { enqInit(q); return { id: q.id, client: q.client, work: q.work, value: inr(q.value), stage: ENQ_STAGES[q.stg] || '', status: q.won ? 'Won' : q.lost ? 'Lost' : q.status, link: '#enq-' + enqKey(q) }; }); }

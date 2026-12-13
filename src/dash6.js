@@ -21,12 +21,25 @@ function dashRec() {
     projs().forEach(p => { const bills = S.clientBills.filter(b => b.pid === p.id); if (!bills.length) return;
       const cert = bills.reduce((s, b) => s + b.certAmt, 0), got = bills.reduce((s, b) => s + b.recAmt, 0); let od = 0, old = 0;
       bills.forEach(b => { const a = ageBand(b); if (!a) return; if (a.d > 0) { od += a.bal; old = Math.max(old, a.d); } out.items.push({ p, bill: b, a }); });
-      out.rows.push({ p, a: cert, b: got, bal: Math.max(0, cert - got), od, old }); });
+      /* the open balance is the sum of the bills' own balances — the same rows the Receivables Ageing table adds up (a bill paid in excess does not reduce another bill's balance) */
+      const open = bills.reduce((s, b) => { const a = ageBand(b); return s + (a ? a.bal : 0); }, 0);
+      out.rows.push({ p, a: cert, b: got, bal: open, od, old }); });
   }
   out.tot = out.rows.reduce((s, r) => s + r.bal, 0); out.od = out.rows.reduce((s, r) => s + r.od, 0); return out;
 }
 const dashDprs = () => { const d = dashDay(); return dashAct().map(p => ({ p, got: S.dprs.find(x => x.pid === p.id && x.date === d), last: S.dprs.filter(x => x.pid === p.id).map(x => x.date).sort().pop() })); };
 
+/* handover dates, labelled (usability review 13 Dec 2026): the contract date and the forecast, both with the year; a forecast
+   that has passed, or one earlier than the contract while the schedule is red, is flagged instead of shown as good news */
+function hoTxt(p) { const h = hoParts(p); return h.sub ? `${h.main}<div class="sm muted">${h.sub}</div>` : h.main; }
+function hoParts(p) {
+  if (!p || !p.end) return { main: '—', sub: '' };
+  if (p.stage >= 9) return { main: 'Handed over', sub: `contract ${fd(p.end)}` };
+  const f = p.fend || p.end, late = diff(p.end, f), sr = (((pStatus(p) || {}).dims || {}).Schedule || {}).r;
+  const bad = t => `<span style="color:var(--bad)">${t}</span>`;
+  const sub = p.stage < 6 ? 'not started' : f < TODAY ? bad(`forecast ${fd(f)} has passed — update the schedule`) : late > 0 ? bad(`forecast ${fd(f)} · ${late} days late`) : late < 0 && sr === 'R' ? bad(`behind plan — forecast ${fd(f)} not updated`) : late < 0 ? `forecast ${fd(f)} · ${-late} days early` : 'forecast on the contract date';
+  return { main: `contract ${fd(p.end)}`, sub };
+}
 V.dashboard = (...a) => {
   const old = _vDashOld(...a); if (typeof old !== 'string') return old;
   const R = isSE() ? null : dashRec();   // first: for Vardan this loads the sales data, which the escalation rules also read
@@ -38,22 +51,24 @@ V.dashboard = (...a) => {
   const D = dashDprs(), got = D.filter(x => x.got).length;
   const tiles = `<div class="kpis">${dashTile('book', inh ? 'Development portfolio' : 'Order book', inr(tv), `${ps.length} project${ps.length === 1 ? '' : 's'} incl. variations`)}` +
     (isSE() ? kpi('Your projects', ps.length, act.length + ' in execution') : dashTile('rec', inh ? 'Customer dues' : 'Receivables', inr(R.tot), R.od > 0 ? inr(R.od) + ' overdue' : 'nothing overdue', R.od > 0 ? 'warn' : '')) +
-    dashTile('esc', 'Escalations', esc.length, crit ? crit + ' critical' : 'none critical', crit ? 'bad' : '') +
+    dashTile('esc', 'Escalations — critical & high', esc.length, `${crit ? crit + ' critical' : 'none critical'} · ${al.length} open in all`, crit ? 'bad' : '') +
     dashTile('apr', 'Your approvals', mine.length, mine.length ? (late ? late + ' overdue' : 'waiting for you') : 'nothing waiting', late ? 'bad' : mine.length ? 'warn' : 'good') +
     dashTile('ncr', 'Open NCRs', ncr.length, ncrLate ? ncrLate + ' open over 7 days' : 'none over 7 days', ncrLate ? 'warn' : '') +
     dashTile('dpr', 'DPRs ' + fds(dashDay()), `${got} / ${D.length}`, D.length - got ? (D.length - got) + ' missing' : 'all received', D.length - got ? 'bad' : 'good') + `</div>`;
   const projTbl = card('Projects', table([
     { t: 'Project', f: p => `<b>${e(p.short)}</b><div class="sm muted">${e(p.code)} · ${e((STAGES[p.stage] || {})[p.ent === 'INH' ? 'inh' : 't'] || '')}</div>` },
     { t: 'Progress', f: p => p.stage >= 6 ? `<div style="min-width:130px">${bar(p.act, p.plan)}<div class="sm muted" style="margin-top:3px">${p.act}% done · plan ${p.plan}%</div></div>` : '<span class="muted sm">Pre-construction</span>' },
-    { t: 'Handover', f: p => `${fds(p.end)}${p.stage < 9 && p.fend > p.end ? `<div class="sm" style="color:var(--bad)">${diff(p.end, p.fend)} days late</div>` : ''}` },
+    { t: 'Handover', f: p => hoTxt(p) },
     { t: 'Status', f: p => { const s = pStatus(p).overall; return pill(p.stage === 9 ? 'DLP' : ragTxt[s], p.stage === 9 ? 'info' : s === 'R' ? 'bad' : s === 'A' ? 'warn' : 'good'); } },
   ], ps, { click: p => `data-href="#project-${p.id.toLowerCase()}"`, empty: 'No project yet.' }), `<a class="btn sm" href="#projects">All projects</a>`, true);
   const items = mine.slice().sort((x, y) => (x.due || '9').localeCompare(y.due || '9')).slice(0, 3).map(x => ({ tone: x.due && x.due < TODAY ? 'bad' : 'warn', t: e(x.t), s: `${x.pid ? e(pname(x.pid)) + ' · ' : ''}approval${x.due ? (x.due < TODAY ? ' · overdue since ' + fds(x.due) : ' · due ' + fds(x.due)) : ''}`, btn: 'Open', act: 'dashGo', d: { h: '#approvals' } }))
     .concat(al.filter(x => x.to === S.role && x.sev !== 'medium').sort((x, y) => (x.sev === 'critical' ? 0 : 1) - (y.sev === 'critical' ? 0 : 1)).slice(0, 2).map(x => ({ tone: x.sev === 'critical' ? 'bad' : 'warn', t: e(x.m), s: `${x.pid ? e(pname(x.pid)) + ' · ' : ''}escalation`, btn: 'View', act: 'dashGo', d: { h: '#alerts' } })));
-  const nAtt = mine.length + al.filter(x => x.to === S.role && x.sev !== 'medium').length;
+  const escMine = al.filter(x => x.to === S.role && x.sev !== 'medium').length, nAtt = mine.length + escMine;
+  /* usability review 13 Dec 2026: every count says what it counts, so the panel, the tile and the buttons can be compared */
   const att = card('Needs your attention' + (nAtt ? ' ' + pill(String(nAtt), items.some(x => x.tone === 'bad') ? 'bad' : 'warn') : ''),
+    (nAtt ? `<div class="sm muted" style="padding:8px 14px 0">${mine.length} approval${mine.length === 1 ? '' : 's'} waiting for you · ${escMine} critical or high escalation${escMine === 1 ? '' : 's'} sent to your role${items.length < nAtt ? ` · showing the first ${items.length}` : ''}</div>` : '') +
     (items.length ? `<div class="fwl">${items.map(focRow).join('')}</div>` : `<div class="empty">Nothing is waiting for you.</div>`) +
-    `<div class="row" style="gap:8px;padding:10px 14px;border-top:1px solid var(--line2)">${dashGoBtn('#approvals', `All approvals (${mine.length})`)}${dashGoBtn('#alerts', `All escalations (${al.length})`)}</div>`, '', true);
+    `<div class="row" style="gap:8px;padding:10px 14px;border-top:1px solid var(--line2)">${dashGoBtn('#approvals', `All approvals (${mine.length})`)}${dashGoBtn('#alerts', `All escalations (${esc.length} critical & high · ${al.length} in all)`)}</div>`, '', true);
   const gi = old.indexOf('<div class="grid g3">'); let more = gi >= 0 ? old.slice(gi) : '';
   if (more && inh) { const box = document.createElement('div'); box.innerHTML = more; box.querySelectorAll('.card').forEach(c => { if (/Cash position – EPC billing/.test(c.textContent)) c.remove(); }); more = box.innerHTML; }   // Vardan has no client bills
   const hi = old.indexOf('<div class="kpis">'), hd = hi >= 0 ? old.slice(0, hi) : '';
@@ -91,7 +106,7 @@ function dashDetail(k) {
   }
   if (k === 'apr') {
     const mine = pendingFor(S.role).slice().sort((x, y) => (x.due || '9').localeCompare(y.due || '9'));
-    return drawer('Your approvals — ' + e(S.role), table([{ t: 'Request', f: a => `<b>${e(a.t)}</b><div class="sm muted">${e(a.id)}${a.from ? ' · from ' + e(a.from) : ''}</div>` }, { t: 'Project', f: a => a.pid ? e(pname(a.pid)) : '—' }, { t: 'Amount', num: 1, f: a => a.amt ? inr(a.amt) : '—' }, { t: 'Due', f: a => a.due ? (a.due < TODAY ? pill('overdue since ' + fds(a.due), 'bad') : fds(a.due)) : '—' }], mine, { empty: 'Nothing is waiting for your approval.' }) + dashFoot(dashGoBtn('#approvals', 'Open approvals to decide')));
+    return drawer('Your approvals — ' + e(S.role), table([{ t: 'Request', f: a => `<b>${e(a.t)}</b><div class="sm muted">${e(a.id)}${a.from ? ' · from ' + e(a.from) : ''}</div>` }, { t: 'Project', f: a => a.pid ? e(pname(a.pid)) : '—' }, { t: 'Amount', num: 1, f: a => apAmt(a) ? inr(apAmt(a)) : '—' }, { t: 'Due', f: a => a.due ? (a.due < TODAY ? pill('overdue since ' + fds(a.due), 'bad') : fds(a.due)) : '—' }], mine, { empty: 'Nothing is waiting for your approval.' }) + dashFoot(dashGoBtn('#approvals', 'Open approvals to decide')));
   }
   if (k === 'ncr') {
     const ncr = byP(S.ncrs).filter(n => !n.closed).sort((x, y) => openNcrAge(y) - openNcrAge(x));

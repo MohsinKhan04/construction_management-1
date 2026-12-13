@@ -4,8 +4,9 @@
    marketing spend; everyone else sees the whole team and can pick one person.
    Counting (owner's decision, Dec 2026): a lead is a new person who enquired (a repeat enquiry from a known mobile is
    not a new lead), counted in the month it came in, from any source. Each lead is followed to the furthest stage it
-   reached. Cost per lead = approved spend on a source ÷ that source's new leads; lead → booking = bookings made in the same
-   months ÷ new leads (bookings carry their own source and sales person, so bookings entered without a lead still count).
+   reached. Cost per lead = approved spend on a source ÷ that source's new leads; lead → booking = of the new leads in the
+   period, those that have booked so far (usability review, 13 Dec 2026: the same group of leads, never above 100 %); bookings
+   made in the period are shown separately (they carry their own source and sales person, so bookings without a lead still count).
    Documents in process = every booking not yet at possession (only those booked in the picked months when months are picked).
    Period: the picker at the top (preset or From–To dates, default the last 6 months); leads, bookings and spend are counted by date inside it.
    There is no fixed cost-per-lead target. Filters work like Power BI: click a bar, column, point or row to filter the
@@ -60,7 +61,7 @@ document.addEventListener('change', ev => { const t = ev.target; if (!t || !t.id
 function cdDoc(b) {
   const pst = bkPst(b); if (pst >= 5) return null;
   const pend = docPend(b, pst + 1), ds = diff(b.date, TODAY);
-  return { st: pst, pend: pend.length, docs: pend.map(x => x[1]), ds, over: !b.agr && pst < 2 && ds > CSET().agrDays };
+  return { st: pst, pend: pend.length, docs: pend.map(x => x[1]), ds, over: !!docLate(b), late: docLate(b) };
 }
 function cdRows(pid) {
   const bkOf = {}; S.bookings.filter(b => b.pid === pid && !b.cancel && b.lead).forEach(b => { bkOf[b.lead] = b; });
@@ -140,6 +141,8 @@ function cdTab(pid) {
   const leadGen = cdSum(SP.filter(x => x.g), x => x.a);
   const cplLeads = S.leads.filter(l => l.pid === pid && cdIn(l.date) && sel.includes(l.date.slice(0, 7)) && (!CD.source.size || CD.source.has(srcGroup(l.src)))).length;
   const reach = CD_ST.map((_, i) => A.filter(x => x.r >= i).length);
+  /* usability review 13 Dec 2026: conversion is measured on the same group of leads — of the new leads in the period, how many have booked so far (never above 100 %); bookings made in the period are a separate figure */
+  const LB = reach[CD_ST.length - 1], pn = (P(pid) || {}).short || (P(pid) || {}).name || '';
   const steps = Object.entries(CD_SOP).map(([i, [j, key, lbl]]) => ({ lbl, sop: +st[key], r: reach[j] ? reach[i] / reach[j] * 100 : null })).filter(s => s.r != null);
   const weakest = steps.slice().sort((a, b) => (a.r - a.sop) - (b.r - b.sop))[0];
   const aim = steps.length === 4 ? ['rLeadQual', 'rQualVisit', 'rVisitNeg', 'rNegBkg'].reduce((p, k) => p * (+st[k] || 0) / 100, 1) * 100 : null;
@@ -155,28 +158,28 @@ function cdTab(pid) {
 
   /* story */
   const bySrc = groups.map(g => { const ls = A.filter(x => x.src === g); return { g, n: ls.length, q: ls.filter(x => x.r >= 2).length, b: BK.filter(x => x.src === g).length }; });
-  const best = bySrc.filter(s => s.n >= 5).sort((a, b) => b.q / b.n - a.q / a.n)[0];
+  const best = bySrc.filter(s => s.n >= 2).sort((a, b) => b.q / b.n - a.q / a.n || b.n - a.n)[0];
   const SPg = own ? [] : cdSpend(pid, sel);
   const waste = own ? [] : bySrc.filter(s => s.n >= 5 && !s.b && cdSum(SPg.filter(x => x.g === s.g), x => x.a) > 0);
   const over = SP.filter(x => x.b && x.a > x.b);
-  let story = `<p><b>${e(cdPer())}${chips.filter(c => c[0] !== 'month').length ? ' · ' + chips.filter(c => c[0] !== 'month').map(c => e(c[1])).join(' · ') : ''}${!own && S.cdWhoSel ? ' · ' + e(S.cdWhoSel) : ''}.</b> ${cdN(N)} new lead${N === 1 ? '' : 's'} came in and ${B} booking${B === 1 ? ' was' : 's were'} made (<b>${cdP(B, N)}</b> lead → booking${N && aim != null ? `, ${B / N * 100 >= aim ? 'at or above' : 'below'} the SOP aim of ${aimTxt}` : ''})${BV ? `, worth <b>${cdCr(BV)}</b>` : ''}.</p>`;
-  if (N && weakest) story += `<p>${weakest.r < weakest.sop ? `The biggest leak is <b>${e(weakest.lbl.toLowerCase())}</b>: ${weakest.r.toFixed(1)}% against the SOP's ${weakest.sop}%.` : 'Every funnel step is at or above the SOP ratio.'}${best && !CD.source.size ? ` <b>${e(best.g)}</b> bring the best leads (${cdP(best.q, best.n, 0)} qualify).` : ''}${waste.length && !CD.source.size ? ` ${e(cdAnd(waste.map(w => w.g)))} brought ${cdSum(waste, w => w.n)} leads and no booking.` : ''}</p>`;
-  story += `<p>${own ? '' : budget ? `Marketing used <b>${cdP(spent, budget, 0)} of the budget</b>${over.length ? `; ${e(cdAnd(over.map(o => o.c)))} went over` : ''}. ` : spent ? `Marketing spend ${cdL(spent)} (no budget set for these months). ` : ''}${bks.length ? `<b>${docPend} of ${bks.length} booking${bks.length === 1 ? '' : 's'} in process waiting for documents</b>${docOver ? `, ${docOver} past the ${st.agrDays}-day agreement limit` : ''}.` : 'No booking in process.'}</p>`;
+  let story = `<p><b>${e(cdPer())}${chips.filter(c => c[0] !== 'month').length ? ' · ' + chips.filter(c => c[0] !== 'month').map(c => e(c[1])).join(' · ') : ''}${!own && S.cdWhoSel ? ' · ' + e(S.cdWhoSel) : ''}${pn ? ' · ' + e(pn) : ''}.</b> ${cdN(N)} new lead${N === 1 ? '' : 's'} came in; ${LB} of them ${LB === 1 ? 'has' : 'have'} booked so far (<b>${cdP(LB, N)}</b> lead → booking${N && aim != null ? `, ${LB / N * 100 >= aim ? 'at or above' : 'below'} the ${aimTxt} the SOP funnel ratios give` : ''}). Bookings made in the period, from leads of any month: <b>${B}</b>${BV ? `, worth <b>${cdCr(BV)}</b>` : ''}.</p>`;
+  if (N && weakest) story += `<p>${weakest.r < weakest.sop ? `The biggest leak is <b>${e(weakest.lbl.toLowerCase())}</b>: ${weakest.r.toFixed(1)}% against the SOP's ${weakest.sop}%.` : 'Every funnel step is at or above the SOP ratio.'}${best && !CD.source.size ? ` <b>${e(best.g)}</b> has the best qualify rate (${best.q} of ${best.n} leads, ${cdP(best.q, best.n, 0)}).` : ''}${waste.length && !CD.source.size ? ` ${e(cdAnd(waste.map(w => w.g)))} brought ${cdSum(waste, w => w.n)} leads and no booking.` : ''}</p>`;
+  story += `<p>${own ? '' : budget ? `Marketing used <b>${cdP(spent, budget, 0)} of the budget</b>${over.length ? `; ${e(cdAnd(over.map(o => o.c)))} went over` : ''}. ` : spent ? `Marketing spend ${cdL(spent)} (no budget set for these months). ` : ''}${bks.length ? `<b>${docPend} of ${bks.length} booking${bks.length === 1 ? '' : 's'} in process waiting for documents</b>${docOver ? `, ${docOver} past the stage's time limit` : ''}.` : 'No booking in process.'}</p>`;
 
   /* KPIs */
   const nm = sel.length, nd = diff(RG.a, RG.b) + 1; let leadSub = !CD.month.size && !cdWhole() && nd < 60 ? `${nd} day${nd > 1 ? 's' : ''}` : nm > 1 ? `${nm} months · ${Math.round(N / nm)} a month on average` : `${cdPer()}`;
   if (CD.month.size === 1) { const i = ms.indexOf(sel[0]); if (i > 0) { const prev = ROWS.filter(x => x.m === ms[i - 1] && cdPass(x, 'month')).length; if (prev) leadSub = `${N >= prev ? 'up' : 'down'} ${Math.abs(Math.round((N - prev) / prev * 100))}% on ${cdMon(ms[i - 1])} (${prev})`; } }
-  const conv = N ? B / N * 100 : 0;
-  const tiles = [kpi('Lead → booking', N ? conv.toFixed(1) + '%' : '—', N && aim != null ? `SOP aim ${aimTxt} · ${conv >= aim ? 'above' : 'below'}` : 'No leads in this selection', N && aim != null ? (conv >= aim ? 'good' : 'bad') : ''),
+  const conv = N ? LB / N * 100 : 0;
+  const tiles = [kpi('Lead → booking', N ? conv.toFixed(1) + '%' : '—', N ? `${LB} of ${cdN(N)} new leads booked${aim != null ? ` · SOP ratios give ${aimTxt}` : ''}` : 'No leads in this selection', N && aim != null ? (conv >= aim ? 'good' : 'bad') : ''),
     kpi('New leads', cdN(N), leadSub),
-    kpi('Bookings done', B, B ? `${cdCr(BV)} · average ${cdL(BV / B)}` : 'In this period')];
+    kpi('Bookings made', B, B ? `${cdCr(BV)} · average ${cdL(BV / B)} · leads of any month` : 'In this period')];
   if (own) tiles.push(kpi('Still open', A.filter(x => x.status === 'Open').length, 'leads to follow up'), kpi('Site visits done', reach[4], cdP(reach[4], N, 0) + ' of your leads'));
   else tiles.push(kpi('Cost per lead', cplLeads && leadGen ? inr(Math.round(leadGen / cplLeads)) : '—', `${cdL(leadGen)} spend ÷ ${cdN(cplLeads)} new leads`), kpi('Marketing spend', cdL(spent), budget ? `${cdP(spent, budget, 0)} of ${cdL(budget)} budget${pend ? ' · ' + inr(pend) + ' awaiting approval' : ''}` : 'No budget set', budget && spent > budget ? 'bad' : ''));
-  tiles.push(kpi('Documents in process', `${docPend}<span class="sm muted" style="font-weight:400"> of ${bks.length}</span>`, docOver ? `${docOver} past the ${st.agrDays}-day agreement limit` : 'None past the agreement limit', docOver ? 'bad' : ''));
+  tiles.push(kpi('Documents in process', `${docPend}<span class="sm muted" style="font-weight:400"> of ${bks.length}</span>`, docOver ? `${docOver} past their stage's time limit` : 'None past its time limit', docOver ? 'bad' : ''));
 
   /* 1a new leads by month (columns) */
   const Mset = ROWS.filter(x => cdPass(x, 'month'));
-  const MB = BROWS.filter(x => cdBPass(x, 'month')); const mr = ms.map(m => ({ m, n: Mset.filter(x => x.m === m).length, b: MB.filter(x => x.m === m).length }));
+  const MB = BROWS.filter(x => cdBPass(x, 'month')); const mr = ms.map(m => ({ m, n: Mset.filter(x => x.m === m).length, c: Mset.filter(x => x.m === m && x.r >= CD_ST.length - 1).length, b: MB.filter(x => x.m === m).length }));
   const months = (() => {
     const W = 560, H = 260, L = 40, R = 12, T = 22, Bm = 24, top = cdNice(Math.max(...mr.map(r => r.n)) * 1.1);
     const step = (W - L - R) / mr.length, cw = Math.min(44, step * .55), y = v => T + (H - T - Bm) * (1 - v / top.max);
@@ -184,15 +187,15 @@ function cdTab(pid) {
     mr.forEach((r, i) => {
       const cx = L + step * i + step / 2, tp = y(r.n), h = y(0) - tp, rr = Math.min(4, h / 2);
       g += `<g class="${cdDim('month', r.m) ? 'dim' : ''}">${r.n ? `<path class="cdcol" d="M${cx - cw / 2} ${y(0)} V${tp + rr} Q${cx - cw / 2} ${tp} ${cx - cw / 2 + rr} ${tp} H${cx + cw / 2 - rr} Q${cx + cw / 2} ${tp} ${cx + cw / 2} ${tp + rr} V${y(0)} Z"/>` : ''}<text class="vlab" x="${cx}" y="${tp - 6}" text-anchor="middle">${r.n}</text></g><text class="vtick" x="${cx}" y="${H - 6}" text-anchor="middle">${cdMLab(ms, i)}</text>`;
-      g += `<rect class="cdhit" x="${L + step * i}" y="${T - 18}" width="${step}" height="${H - T - Bm + 18}" ${cdMark('month', r.m, `${cdMon(r.m)} ${r.m.slice(0, 4)}|${r.n} new leads · ${r.b} booking${r.b === 1 ? '' : 's'} made (${cdP(r.b, r.n)} lead → booking)`)}/>`;
+      g += `<rect class="cdhit" x="${L + step * i}" y="${T - 18}" width="${step}" height="${H - T - Bm + 18}" ${cdMark('month', r.m, `${cdMon(r.m)} ${r.m.slice(0, 4)}|${r.n} new leads · ${r.c} of them booked (${cdP(r.c, r.n)})|${r.b} booking${r.b === 1 ? '' : 's'} made in the month`)}/>`;
     });
     return cdCard('mon', 'New leads, month by month', 'Every new person who enquired, by the month they came in. Click a month to see only that month.', `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="New leads by month">${g}</svg>`,
-      cdTbl([{ t: 'Month' }, { t: 'New leads', n: 1 }, { t: 'Bookings', n: 1 }, { t: 'Lead → booking', n: 1 }], mr.map(r => [cdMon(r.m) + ' ' + r.m.slice(0, 4), r.n, r.b, cdP(r.b, r.n)]), null, i => cdRowAttr('month', mr[i].m, cdMon(mr[i].m))));
+      cdTbl([{ t: 'Month' }, { t: 'New leads', n: 1 }, { t: 'Of them booked', n: 1 }, { t: 'Lead → booking', n: 1 }, { t: 'Bookings made', n: 1 }], mr.map(r => [cdMon(r.m) + ' ' + r.m.slice(0, 4), r.n, r.c, cdP(r.c, r.n), r.b]), null, i => cdRowAttr('month', mr[i].m, cdMon(mr[i].m))));
   })();
 
   /* 1b lead → booking by month (one line, one axis) */
   const trend = (() => {
-    const W = 560, H = 260, L = 40, R = 14, T = 14, Bm = 24, cv = mr.map(r => r.n ? r.b / r.n * 100 : null);
+    const W = 560, H = 260, L = 40, R = 14, T = 14, Bm = 24, cv = mr.map(r => r.n ? r.c / r.n * 100 : null);
     const top = cdNice(Math.max(aim || 0, 1, ...cv.filter(v => v != null)) * 1.15), step = (W - L - R) / Math.max(1, mr.length - 1);
     const x = i => mr.length === 1 ? (L + W - R) / 2 : L + i * step, y = v => T + (H - T - Bm) * (1 - v / top.max);
     let g = ''; mr.forEach((r, i) => { if (CD.month.has(r.m)) g += `<rect class="cdsel" x="${x(i) - step / 2}" y="${T}" width="${step}" height="${H - T - Bm}"/>`; });
@@ -202,9 +205,9 @@ function cdTab(pid) {
     const pts = cv.map((v, i) => v == null ? null : [x(i), y(v)]);
     g += `<path class="vline" style="stroke:var(--series-1)" d="${pts.map((p, i) => p ? ((i && pts[i - 1] ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)) : '').join(' ')}"/>`;
     pts.forEach((p, i) => { if (p) g += `<circle class="vdot${cdDim('month', mr[i].m) ? ' dim' : ''}" style="fill:var(--series-1)" cx="${p[0]}" cy="${p[1]}" r="5"/>`; });
-    g += mr.map((r, i) => `<rect class="cdhit" x="${x(i) - step / 2}" y="${T}" width="${step}" height="${H - T - Bm}" ${cdMark('month', r.m, `${cdMon(r.m)} ${r.m.slice(0, 4)}|Lead → booking ${cv[i] == null ? '—' : cv[i].toFixed(1) + '%'}|${r.n} new leads · ${r.b} booking${r.b === 1 ? '' : 's'} made`)}/>`).join('');
-    return cdCard('trend', 'Lead → booking, month by month', `Bookings made in each month ÷ that month's new leads. The flat line is the SOP aim (${['rLeadQual', 'rQualVisit', 'rVisitNeg', 'rNegBkg'].map(k => st[k] + '%').join(' × ')}).`, `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Lead to booking by month">${g}</svg>`,
-      cdTbl([{ t: 'Month' }, { t: 'New leads', n: 1 }, { t: 'Bookings', n: 1 }, { t: 'Lead → booking', n: 1 }], mr.map((r, i) => [cdMon(r.m) + ' ' + r.m.slice(0, 4), r.n, r.b, cv[i] == null ? '—' : cv[i].toFixed(1) + '%']), null, i => cdRowAttr('month', mr[i].m, cdMon(mr[i].m))));
+    g += mr.map((r, i) => `<rect class="cdhit" x="${x(i) - step / 2}" y="${T}" width="${step}" height="${H - T - Bm}" ${cdMark('month', r.m, `${cdMon(r.m)} ${r.m.slice(0, 4)}|Lead → booking ${cv[i] == null ? '—' : cv[i].toFixed(1) + '%'}|${r.c} of ${r.n} new leads booked`)}/>`).join('');
+    return cdCard('trend', 'Lead → booking, month by month', `Of each month's new leads, the share that has booked so far. The flat line is what the SOP funnel ratios give (${['rLeadQual', 'rQualVisit', 'rVisitNeg', 'rNegBkg'].map(k => st[k] + '%').join(' × ')}).`, `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Lead to booking by month">${g}</svg>`,
+      cdTbl([{ t: 'Month' }, { t: 'New leads', n: 1 }, { t: 'Of them booked', n: 1 }, { t: 'Lead → booking', n: 1 }], mr.map((r, i) => [cdMon(r.m) + ' ' + r.m.slice(0, 4), r.n, r.c, cv[i] == null ? '—' : cv[i].toFixed(1) + '%']), null, i => cdRowAttr('month', mr[i].m, cdMon(mr[i].m))));
   })();
 
   /* 1c funnel */
@@ -275,9 +278,9 @@ function cdTab(pid) {
     const max = Math.max(1, ...rs.map(r => r.all));
     const rows = rs.map(r => { const ok = r.all - r.pend;
       const seg = `<div class="cdseg" style="${cdW(r.all, max, 110)}">${ok ? `<span style="flex:${ok};background:var(--series-1)"></span>` : ''}${r.pend ? `<span style="flex:${r.pend};background:var(--series-2)"></span>` : ''}</div>`;
-      return `<div class="cdbr fd${cdDim('doc', r.i) ? ' dim' : ''}" ${cdMark('doc', r.i, `${r.n}|${r.all} bookings · ${ok} with all documents in|${r.pend} waiting for documents${r.over ? `|${r.over} past the ${st.agrDays}-day agreement limit` : ''}`)}><div class="cdbl">${e(r.n)}</div><div class="cdbt">${seg}<span class="cdbv">${r.pend} of ${r.all} waiting</span></div>${r.over ? `<span class="cdst">${cdIc('bad', '!')}${r.over} overdue</span>` : `<span class="cdst">${cdIc('good', '✓')}None overdue</span>`}</div>`; }).join('');
+      return `<div class="cdbr fd${cdDim('doc', r.i) ? ' dim' : ''}" ${cdMark('doc', r.i, `${r.n}|${r.all} bookings · ${ok} with all documents in|${r.pend} waiting for documents${r.over ? `|${r.over} past the stage's time limit` : ''}`)}><div class="cdbl">${e(r.n)}</div><div class="cdbt">${seg}<span class="cdbv">${r.pend} of ${r.all} waiting</span></div>${r.over ? `<span class="cdst">${cdIc('bad', '!')}${r.over} overdue</span>` : `<span class="cdst">${cdIc('good', '✓')}None overdue</span>`}</div>`; }).join('');
     const W_ = bks.filter(x => x.d.pend).sort((a, b) => b.d.over - a.d.over || b.d.ds - a.d.ds).slice(0, 8);
-    const wait = W_.length ? cdTbl([{ t: 'Booking' }, { t: 'Customer' }, { t: 'Unit' }, { t: 'Stage' }, { t: 'Waiting for' }, { t: 'Days since booking', n: 1 }], W_.map(x => [code(x.b.id), e(x.b.cust), e(x.b.unit), e(PST[x.d.st]), e(x.d.docs.slice(0, 2).join(', ')) + (x.d.docs.length > 2 ? ` <span class="muted">+${x.d.docs.length - 2}</span>` : '') + (x.d.over ? ' ' + cdIc('bad', '!') : ''), x.d.ds]), null, i => `class="click" data-act="bkView" data-id="${W_[i].b.id}" data-tab="docs"`) : '<div class="empty">No booking in process is waiting for documents.</div>';
+    const wait = W_.length ? cdTbl([{ t: 'Booking' }, { t: 'Customer' }, { t: 'Unit' }, { t: 'Stage' }, { t: 'Waiting for' }, { t: 'Days since booking', n: 1 }], W_.map(x => [code(x.b.id), e(x.b.cust), e(x.b.unit), e(PST[x.d.st]), e(x.d.docs.slice(0, 2).join(', ')) + (x.d.docs.length > 2 ? ` <span class="muted">+${x.d.docs.length - 2}</span>` : '') + (x.d.over ? ' ' + cdIc('bad', '!') + `<div class="sm" style="color:var(--bad)">${e(docLateTxt(x.d.late))}</div>` : ''), x.d.ds]), null, i => `class="click" data-act="bkView" data-id="${W_[i].b.id}" data-tab="docs"`) : '<div class="empty">No booking in process is waiting for documents.</div>';
     const tA = cdSum(rs, r => r.all), tP = cdSum(rs, r => r.pend), tO = cdSum(rs, r => r.over);
     return cdCard('docs', 'Bookings and documents in process', `${tA} booking${tA === 1 ? '' : 's'} not yet at possession${CD.month.size ? ', booked in the picked months' : ''}, by post-sales stage. Orange = documents still to come. Click a stage to filter; click a booking to open its documents.`,
       `<div><div><div class="vlegend" style="margin:0 0 8px"><span><i style="background:var(--series-1)"></i>All documents in</span><span><i style="background:var(--series-2)"></i>Waiting for documents</span></div><div class="cdrows">${rows}</div></div><div style="margin-top:16px"><div class="sm muted" style="margin:0 0 6px">Waiting longest${tO ? ' (overdue first)' : ''}</div>${wait}</div></div>`,
@@ -290,7 +293,7 @@ function cdTab(pid) {
     <div class="cdsec">2 · Lead sources${own ? '' : ': where leads come from and what each costs'}</div>${srcPerf}${share}
     ${own ? '' : `<div class="cdsec">3 · Marketing spend against budget</div>${spend}`}
     <div class="cdsec">${own ? 3 : 4} · Bookings and documents in process</div>${docs}
-    <p class="sm muted">${own ? 'Your leads only: leads assigned to you in the period chosen. ' : ''}New leads = every new person who enquired (a repeat enquiry is not a new lead), counted in the month they came in. Bookings = bookings made in these months, with their own source and sales person. ${own ? '' : 'Marketing spend responds to the month and source filters only (spend is not recorded per person or per lead); spend awaiting approval is not counted.'}</p></div>`;
+    <p class="sm muted">${own ? 'Your leads only: leads assigned to you in the period chosen. ' : ''}New leads = every new person who enquired (a repeat enquiry is not a new lead), counted in the month they came in. Lead → booking = of the new leads in these months, the share that has booked so far (the same group of leads, so never above 100%). Bookings made = bookings made in these months from leads of any month, with their own source and sales person. ${own ? '' : 'Marketing spend responds to the month and source filters only (spend is not recorded per person or per lead); spend awaiting approval is not counted.'}</p></div>`;
 }
 const cdAnd = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 function cdNice(max) { const m = Math.max(max, 1), raw = m / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), s = [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= raw); return { step: s, max: Math.ceil(m / s) * s }; }

@@ -1,6 +1,8 @@
 /* ================= status, WBS, RACI, procurement ================= */
 const wbsElOf = (pid, c) => S.wbs[pid] && c ? S.wbs[pid].els.find(x => x.c === c) : null;
-const fq = (v, u) => v == null ? '—' : (u === 'MT' ? (+v).toFixed(2) : Math.round(v).toLocaleString('en-IN'));
+/* usability review 13 Dec 2026: a part of a small quantity (a lump sum billed 10% = 0.10 LS) is shown with its decimals, not as 0 */
+/* quantities: whole numbers stay whole; a fraction is shown (2 places below 10, 1 place above) so a balance always equals the figures beside it (usability review: 1,536.5 was shown as 1,537) */
+const fq = (v, u) => v == null ? '—' : (u === 'MT' ? (+v).toFixed(2) : Math.abs(v - Math.round(v)) <= 0.004 ? Math.round(v).toLocaleString('en-IN') : Math.abs(v) < 10 ? String(+(+v).toFixed(2)) : (+v).toLocaleString('en-IN', { maximumFractionDigits: 1 }));
 const mmItem = (pid, item) => (S.mm[pid] || []).find(m => m.item === item);
 const grnQty = (pid, item) => S.grns.filter(g => g.pid === pid && g.item === item).reduce((s, g) => s + g.qr, 0);
 /* issued = DPR issue lines entered before issue slips + issued slips (store5.js); DPR lines filled from slips carry .slip and are not counted twice */
