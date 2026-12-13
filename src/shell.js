@@ -1,6 +1,6 @@
 /* ================= shell, routing, actions ================= */
 const NAV = [
-  ['Overview', '#3B82F6', [['dashboard', 'Dashboard'], ['attendance', 'Attendance & punch-in', 'GPS'], ['status', 'Status board'], ['approvals', 'Approvals'], ['alerts', 'Alerts & escalations'], ['activity', 'Activity log']]],
+  ['Overview', '#3B82F6', [['myprojects', 'My projects', 'Plan · Sales · Money'], ['dashboard', 'Dashboard'], ['attendance', 'Attendance & punch-in', 'GPS'], ['status', 'Status board'], ['approvals', 'Approvals'], ['alerts', 'Alerts & escalations'], ['activity', 'Activity log']]],
   ['Sales', '#E11D48', [['sales', 'Sales & CRM', 'Vardan']]],
   ['Planning', '#8B5CF6', [['projects', 'Projects'], ['precon', 'Pre-construction', 'D-01·02'], ['ratelib', 'Rate analysis library'], ['wbstemplates', 'WBS templates'], ['wbs', 'Project WBS'], ['tasks', 'Task manager'], ['raci', 'RACI matrix'], ['schedule', 'Schedule & look-ahead', 'D-05·06']]],
   ['Site execution', '#F97316', [['diary', 'Daily site diary', 'D-08'], ['mb', 'Work verification (MB)', 'D-29'], ['labour', 'Labour', 'D-09'], ['quality', 'Quality', 'D-25–28'], ['safety', 'Safety', 'S-01–09'], ['changes', 'Changes, RFIs & submittals', 'D-15–38'], ['equipment', 'Equipment & machinery', 'Plant']]],
