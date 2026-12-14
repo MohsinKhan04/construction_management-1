@@ -72,7 +72,7 @@ function plNew(pid) {
   const inds = plInds(p.id); if (inds.length < 2) { toast(inds.length ? 'Only one approved indent is waiting — use "Send RFQ" on it' : 'No approved indent is waiting for an RFQ on this project'); return; }
   const tr = [...new Set(inds.flatMap(i => itemTrades(i.item)))];
   const pool = S.vendors.filter(v => v.type === 'Supplier' && v.status !== 'Blacklisted' && v.status !== 'Inactive').sort((a, b) => (b.trades.some(t => tr.includes(t)) - a.trades.some(t => tr.includes(t))) || (a.status === 'Empanelled' ? -1 : 1) || vRate(b) - vRate(a));
-  modal(`RFQ for several items · ${e(p.short)}`, rule(`One request with all the items goes to every vendor you tick; each vendor may quote all or some of the items. The comparison then shows the lowest price (L1) and the <b>best value</b> — taking credit period, delivery against the need date and the vendor's record into account (Settings → Purchase rules).`) +
+  modal(`RFQ for several items · ${e(p.short)}`, rule(`One request with all the items goes to every vendor you tick; each vendor may quote all or some of the items. The comparison then shows the lowest price (L1) and the <b>best value</b> — taking credit period, delivery against the need date and the vendor's record into account (Setup › Approval rules).`) +
     `<div class="form"><div class="f w"><label>Items — approved indents waiting for an RFQ (${inds.length})</label><div class="pllist">${inds.map(i => `<label class="sm vpk"><input type="checkbox" name="ind" value="${e(i.id)}" checked> <b>${e(i.item)}</b> <span class="muted">· ${fq(i.qty, i.unit)} ${e(i.unit)} · need ${fds(i.need)} · ${e(i.id)}</span></label>`).join('')}</div></div>
     <div class="f w"><label>Send to (at least 3 vendors)</label><div class="pllist">${pool.map((v, k) => `<label class="sm vpk"><input type="checkbox" name="v" value="${e(v.name)}" ${k < 4 && v.trades.some(t => tr.includes(t)) ? 'checked' : ''}> <b>${e(v.name)}</b> <span class="muted">· ${v.trades.map(e).join(', ')} · ${vRate(v).toFixed(1)}★${v.status !== 'Empanelled' ? ' · ' + e(v.status) : ''}</span></label>`).join('')}</div></div></div>` +
     fields([{ k: 'due', l: 'Quotes due by', type: 'date', v: addWorkDays(TODAY, 2) }]),
@@ -131,7 +131,7 @@ function plSummary(r, C) {
     { t: 'Late items', num: 1, ml: 'Late', f: o => o.late ? `<b style="color:var(--bad)">${o.late}</b>` : '0' },
     { t: 'Valid till', f: o => o.valid ? `<span style="${o.valid < TODAY ? 'color:var(--bad)' : ''}">${fds(o.valid)}${o.valid < TODAY ? ' — expired' : ''}</span>` : '—' }],
     C.V.map(v => { const L = C.M[v].filter(Boolean), q = r.quotes[v], vd = plVend(v); return { v, n: L.length, p: L.reduce((s, x) => s + x.price, 0), cr: L.reduce((s, x) => s + x.cr, 0), cd: +q.credit || 0, lump: +q.lump || 0, late: L.filter(x => x.lateD > 0).length, valid: q.valid, rt: vd && vd.rating ? vRate(vd) : null }; })) +
-    `<p class="sm muted" style="margin:6px 0 0">Credit is valued at ${c.credRate}% a year. For ranking only: ${c.lateRate}% of the item value for each day later than the need date, and ${c.ratingW}% for each star below 5 in the vendor's record (Settings → Purchase rules).</p></div>`;
+    `<p class="sm muted" style="margin:6px 0 0">Credit is valued at ${c.credRate}% a year. For ranking only: ${c.lateRate}% of the item value for each day later than the need date, and ${c.ratingW}% for each star below 5 in the vendor's record (Setup › Approval rules).</p></div>`;
 }
 function plCmp(id) {
   const r = plOf(id); if (!r) return; const C = plCalc(r); const p = P(r.pid);
@@ -160,7 +160,7 @@ function plCmp(id) {
     r.cmp = { date: TODAY, by: whoNow(), award: Object.assign({}, award), opt, reason: f.reason || '', l1Tot, priceTot, valTot }; r.status = 'Comparative raised';
     const vs = [...new Set(award)];
     newApproval({ kind: 'csl', ref: r.id, pid: r.pid, t: `${r.id} · ${r.lines.length} items to ${vs.join(', ')} · ${plRs(priceTot)} with GST (L1 ${plRs(l1Tot)}; best-value cost ${plRs(valTot)})`, amt: Math.round(basic), role,
-      rule: `D-20: comparison of ${C.V.length} quotes for ${r.lines.length} items. Option: ${opt}.${notL1 ? ' Not L1 on every item: ' + f.reason : ''} Credit valued at ${plCfg().credRate}% a year; ${basic > purCfg().md ? 'above ' + inr(purCfg().md) + ' → MD' : 'approver per Settings → Purchase rules'}` });
+      rule: `D-20: comparison of ${C.V.length} quotes for ${r.lines.length} items. Option: ${opt}.${notL1 ? ' Not L1 on every item: ' + f.reason : ''} Credit valued at ${plCfg().credRate}% a year; ${basic > purCfg().md ? 'above ' + inr(purCfg().md) + ' → MD' : 'approver per Setup › Approval rules'}` });
     log(`${r.id}: comparison sent for approval — ${opt}, ${plRs(priceTot)} with GST`, r.pid, 'Procurement'); toast(`${r.id} sent to ${role} for approval`);
   }, 'Send for approval');
   const fm = document.getElementById('mform');
@@ -226,7 +226,7 @@ indStage = (o => i => { const g = o(i); if (g.k && (g.k.pos.length || g.k.r)) re
 indNext = (o => (i, g) => g.nx === 'pl' ? (canBuy() ? pBtn('Open list', 'plView', { id: g.pl }) : '') : o(i, g))(indNext);
 purPoView = (o => id => { o(id); const po = S.pos.find(x => x.id === id); if (!po || !po.grp) return; const box = [...document.querySelectorAll('.drawer .row')].pop(); if (box) box.insertAdjacentHTML('beforeend', `<button type="button" class="btn" data-act="plPdf" data-id="${e(po.grp)}">⬇ PO for all ${plGroup(po.grp).length} items of ${e(po.vendor)}</button>`); })(purPoView);
 
-/* ---------- Settings → Purchase rules ---------- */
+/* ---------- Setup › Approval rules ---------- */
 purSetCard = (o => () => { const h = o(); const c = plCfg(), dis = S.role === 'MD' ? '' : ' disabled';
   /* inputs carry data-pur, so the purchase-rules change listener in proc6.js saves them (MD only) */
   const x = `<div class="form" style="margin-top:12px"><div class="f w"><b>Best-value comparison (purchase lists)</b><span class="hint">Used to rank vendors when several items are compared together; the lowest price (L1) is always shown as well.</span></div>

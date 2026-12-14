@@ -75,7 +75,7 @@ const SOPX = {
   ['Project Manager', 'On approval', 'Adjustment entry with approval and reason.'],
   ['Project Manager', 'Monthly', 'Repeated variance → corrective action in the Issue & Escalation log.']] },
 'INH|6|Stage-wise Quality Checklist SOP': { r: ['quality', 'masters'], d: ['D-25', 'D-26'], k: ['No pour without a signed pour card', 'Checklist rework rate < 10%'], t: [], s: [
-  ['Quality Engineer', 'Before each stage', 'Quality → + Inspection checklist: pick the master checklist (Masters → Checklists).'],
+  ['Quality Engineer', 'Before each stage', 'Quality → + Inspection checklist: pick the master checklist (Setup › Project templates › Checklists).'],
   ['Quality Engineer', 'During inspection', 'Untick points that fail; they are recorded as not OK.'],
   ['Contractor', 'Before sign-off', 'Rectify; re-inspect.'],
   ['Quality Engineer', 'On pass', 'Checklist status Signed — next stage can proceed (pour card for RCC).'],
@@ -174,7 +174,7 @@ const SOPX = {
 'EPC|3|Costing & Margin Approval SOP': { r: ['precon', 'ratelib'], d: ['D-02', 'D-03'], k: ['Every item priced with a rate analysis', 'Margin ≥ DOA minimum or MD approval'], t: [], s: [
   ['PM – Commercial', 'After BOQ finalised', 'Rate analysis tab: standard analyses from the Rate analysis library (material, labour, lift, staging, PF/ESIC, wastage, profit).'],
   ['System', 'Live', 'Gross and net margin computed on the Quotation tab.'],
-  ['System', 'Live', 'Margin compared with Settings → DOA minimum.'],
+  ['System', 'Live', 'Margin compared with the minimum margin in Setup › Approval rules.'],
   ['PM – Commercial', 'If below minimum', 'Quotation approval routes to MD automatically with justification.'],
   ['Project Planning Head', 'Within 1 working day', 'Submit rate analysis for approval → approval locks the rates.']] },
 'EPC|4|Proposal Submission & Negotiation SOP': { r: ['precon', 'settings'], d: ['D-01'], k: ['Quote submitted by target date', 'Every revision recorded (R0, R1…)'], t: ['Discount beyond policy goes back through margin approval.'], s: [
@@ -272,7 +272,7 @@ SOPX['EPC|10A|RA Billing from Verified Quantities SOP'] = { r: ['billing', 'mb']
 /* module guide used by the assistant and the SOP pages */
 const APPGUIDE = {
   dashboard: 'Portfolio overview: order book, receivables, escalations, your approvals, open NCRs, DPRs received; project list and top escalations.',
-  approvals: 'Approvals inbox: every request with requested time, target date and days left; approve or return with remarks. Items route by the DOA in Settings / SOP library → Delegation of Authority.',
+  approvals: 'Approvals inbox: every request with requested time, target date and days left; approve or return with remarks. Items route by the approval limits in Setup › Approval rules (also shown in SOP library → Delegation of Authority).',
   alerts: 'Alerts & escalations raised automatically from SOP escalation clauses (who it goes to and why).',
   projects: 'Projects list and project page with tabs: Overview, Schedule, WBS & tasks, Contract & billing, Lifecycle & SOP, Team.',
   precon: 'Pre-construction: enquiry register and enquiry workspace — Documents & approvals, BOQ vs drawing check (items, trade take-off, AI check), Client queries & mail, Rate analysis, Quotation (versions, PDF/Excel), Project & WBS link.',

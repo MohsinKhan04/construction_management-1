@@ -71,7 +71,7 @@ V.dashboard = (...a) => {
     return `<a class="fw fwp" href="#project-${p.id.toLowerCase()}"><div class="fwt"><b>${e(p.short)}</b><div class="sm muted">${e(p.code)} · ${e(stg(p))}${d ? ' · last report ' + fds(d.date) : ''}</div></div>${p.stage >= 6 ? `<div class="fwbar">${bar(p.act, p.plan)}<div class="sm muted">${p.act}% done · plan ${p.plan}%</div></div>` : ''}</a>`; }).join('')}</div>`, '', true) : '';
   return head('Today', `${e(me)} · ${fd(TODAY)} · ${items.length ? items.length + (items.length === 1 ? ' thing' : ' things') + ' waiting for you' : 'nothing waiting for you'}`,
     `<button class="btn pri" data-act="newDpr">+ Daily report</button><button class="btn" data-act="newGrn">+ GRN</button><button class="btn" data-act="newMis">+ Issue slip</button>`) +
-    focWait(items, ps.length ? 'Nothing is waiting for you — the daily reports are filed and nothing is due.' : 'No project is assigned to you yet. Ask the administrator to tick your projects in Masters → Users.') +
+    focWait(items, ps.length ? 'Nothing is waiting for you — the daily reports are filed and nothing is due.' : 'No project is assigned to you yet. Ask the administrator to tick your projects in Setup › People & access.') +
     projCard + (rest ? focFoldHtml('dash', 'More — company overview, escalations, site today', rest) : '');
 };
 

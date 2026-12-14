@@ -19,7 +19,7 @@ const LANG_HI = {
   'Handover': 'Handover', 'Reports': 'Reports', 'Knowledge': 'Jaankari', 'Planning': 'Planning', 'Procurement': 'Kharidi', 'Admin': 'Admin',
   'Equipment & machinery': 'Machinery', 'Quality': 'Quality', 'Safety': 'Safety', 'Changes, RFIs & submittals': 'Badlav, RFI & submittals',
   'SOP library': 'SOP library', 'File library': 'File library', 'Support & issues': 'Madad & shikayat', 'Open all groups': 'Saare group kholein',
-  'Fold all groups': 'Saare group band karein', 'Show full menu': 'Poora menu dikhayein', 'Show my menu': 'Mera menu dikhayein', 'Take the tour': 'App ka tour lein',
+  'Fold all groups': 'Saare group band karein', 'Show full menu': 'Poora menu dikhayein', 'Show my menu': 'Mera menu dikhayein',
   'Change password': 'Password badlein', 'Sign out': 'Sign out', '⇄ Switch account': '⇄ Account badlein', 'Home': 'Home', 'Tasks': 'Tasks', 'More': 'Aur',
   'Ask': 'Poochein', 'Alerts & escalations': 'Alerts & escalations', 'My work': 'Mera kaam', 'Sales & CRM': 'Sales & CRM', 'Pre sales': 'Pre sales',
   'Post sales': 'Post sales', 'Projects & units': 'Projects & units', 'Sales reports': 'Sales reports', 'Setup': 'Setup', 'Marketing': 'Marketing',
@@ -137,8 +137,10 @@ const LANG_HI = {
   'Salaried – Private': 'Naukri – private', 'Salaried – Govt': 'Naukri – sarkari', 'Business': 'Business / dhanda', 'To fix a visit use': 'Visit fix karne ke liye',
   '; for Won or Lost use those buttons on the lead.': '; Won ya Lost ke liye lead par wahi button dabayein.', 'Revisit': 'Dobara visit',
   'New broker — name (only if not in the list)': 'Naya broker — naam (agar list mein nahi)', 'New broker — mobile': 'Naya broker — mobile', '— choose, or add a new broker below —': '— chunein, ya neeche naya broker jodein —',
-  'No project is assigned to you yet. Ask the administrator to tick your projects in Masters → Users.': 'Aapko abhi koi project nahi diya gaya. Administrator se kahein ki Masters → Users mein aapke projects tick karein.',
-  'No project is assigned to you yet. Ask the administrator to tick your projects in Settings → Users, or to name you as Site Engineer on the project.': 'Aapko abhi koi project nahi diya gaya. Administrator se kahein ki Settings → Users mein aapke projects tick karein, ya project par aapko Site Engineer banayein.',
+  'No project is assigned to you yet. Ask the administrator to tick your projects in Setup › People & access.': 'Aapko abhi koi project nahi diya gaya. Administrator se kahein ki Setup › People & access mein aapke projects tick karein.',
+  'No project is assigned to you yet. Ask the administrator to tick your projects in Setup › People & access, or to name you as Site Engineer on the project.': 'Aapko abhi koi project nahi diya gaya. Administrator se kahein ki Setup › People & access mein aapke projects tick karein, ya project par aapko Site Engineer banayein.',
+  /* My preferences (ux14.js): every person opens it from their name */
+  'My preferences': 'Meri pasand', 'Change my password': 'Apna password badlein', 'Take the tour': 'App ka tour lein', 'Account': 'Account', 'Phone notifications': 'Phone par suchna', 'Open my preferences': 'Meri pasand kholein', 'Light or dark': 'Light ya dark',
   'Units are sold from here. Prices, unit details and cost sheets are changed in': 'Units yahan se bechte hain. Price, unit ki jaankari aur cost sheet badalne ke liye:',
   'Show every unit with its price': 'Har unit ki price dikhayein', 'Area sq ft': 'Area sq ft', 'List price': 'List price', 'fixed by booking': 'booking se fix',
 

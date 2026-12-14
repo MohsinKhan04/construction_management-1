@@ -64,7 +64,7 @@ function syncUser() {
 }
 function userOpts() { return S.users.filter(u => u.active && (u.ents || []).includes(S.ent)).map(u => `<option value="${u.id}" ${u.id === S.uid ? 'selected' : ''}>${e(u.name)} · ${e(u.role)}</option>`).join(''); }
 function scopeText(u) { return u.scope === 'all' ? 'All projects' : u.scope === 'loc' ? 'Location: ' + (u.locs || []).join(', ') : 'Projects: ' + (u.pids || []).map(id => (P(id) || {}).code || id).join(', '); }
-function noAccess(k) { const rs = ROLES.filter(r => r === 'MD' || (S.roleAcc[r] || []).includes(k)); return head(TITLES[k] || 'No access', '') + card('No access to this module', `<div class="stack" style="padding:6px 0">${rule(`<b>${e(curUser().name)} (${e(S.role)})</b> is not allowed to open <b>${e(TITLES[k] || k)}</b>. Access is set by the administrator in Masters → Users / Roles & access.`)}<p class="sm">Roles with access: ${rs.map(e).join(', ')}.</p></div>`); }
+function noAccess(k) { const rs = ROLES.filter(r => r === 'MD' || (S.roleAcc[r] || []).includes(k)); return head(TITLES[k] || 'No access', '') + card('No access to this module', `<div class="stack" style="padding:6px 0">${rule(`<b>${e(curUser().name)} (${e(S.role)})</b> is not allowed to open <b>${e(TITLES[k] || k)}</b>. Access is set by the administrator in Setup › People & access.`)}<p class="sm">Roles with access: ${rs.map(e).join(', ')}.</p></div>`); }
 
 document.addEventListener('change', ev => {
   const t = ev.target; if (!t.dataset) return;
@@ -95,10 +95,10 @@ function mUsers() {
       return card('Users', table(C, act), '<span class="sm muted">Sign in as a user to see the app exactly as they will: only their modules and their projects.</span>', true) + (ina.length ? card(`Inactive users (${ina.length})`, table(C, ina), '<span class="sm muted">They cannot sign in. Edit a user to make them active again.</span>', true) : ''); })();
 }
 function modChecks(sel, prefix) {
-  return NAV.map(([g, col, items]) => `<fieldset class="modset"><legend style="color:${col}">${g}</legend>${items.map(([k, t]) => `<label><input type="checkbox" name="${prefix}${k}" ${sel.includes(k) ? 'checked' : ''}> ${e(t)}</label>`).join('')}</fieldset>`).join('');
+  return NAV.map(([g, col, items]) => `<fieldset class="modset"><legend style="color:${col}">${g}</legend>${items.filter(([k]) => k !== 'setup').map(([k, t]) => `<label><input type="checkbox" name="${prefix}${k}" ${sel.includes(k) ? 'checked' : ''}> ${e(t)}</label>`).join('')}</fieldset>`).join('');
 }
 function mRoles() {
-  const mods = NAV.flatMap(([g, col, items]) => items.map(([k, t]) => ({ g, col, k, t })));
+  const mods = NAV.flatMap(([g, col, items]) => items.filter(([k]) => k !== 'setup').map(([k, t]) => ({ g, col, k, t })));  /* Setup opens for whoever has one of its parts */
   return rule('Tick the modules each role can see. Users get their role’s modules unless a custom set is given on the user. MD always has full access. Project visibility is set per user (all projects, by location or by project).') +
     card('Role access matrix', `<div class="tbl"><table class="racc"><thead><tr><th>Module</th>${ROLES.map(r => `<th><span>${e(r)}</span><div class="sm muted">${S.users.filter(u => u.role === r && u.active).length} user(s)</div></th>`).join('')}</tr></thead><tbody>${mods.map((m, i) => `${i === 0 || mods[i - 1].g !== m.g ? `<tr class="grp"><td colspan="${ROLES.length + 1}" style="color:${m.col}"><span class="grpl">${e(m.g)}</span></td></tr>` : ''}<tr><td>${e(m.t)}</td>${ROLES.map(r => `<td><input type="checkbox" aria-label="${e(r)} – ${e(m.t)}" data-racc="${e(r)}|${m.k}" ${r === 'MD' || (S.roleAcc[r] || []).includes(m.k) ? 'checked' : ''} ${r === 'MD' ? 'disabled' : ''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>`, '', true);
 }
@@ -151,7 +151,7 @@ const ACT12 = {
   clDel: d => { const i = S.clMaster.findIndex(x => x.id === d.id); if (i >= 0) { S.clMaster.splice(i, 1); toast('Checklist removed'); rerender(); } },
   clUse: d => {
     const ps = projs().filter(p => p.stage >= 4 && p.stage <= 9); const cat = d.cat || 'Quality'; const list = S.clMaster.filter(c => cat === 'all' || c.cat === cat || c.cat === 'Handover');
-    if (!list.length) { toast('No checklist templates — add them in Masters → Checklists'); return; }
+    if (!list.length) { toast('No checklist templates — add them in Setup › Project templates › Checklists'); return; }
     const c0 = list[0];
     modal('Inspection checklist from master', fields([{ k: 'tpl', l: 'Checklist', type: 'select', o: list.map(c => [c.id, c.id + ' · ' + c.name]), v: c0.id }, { k: 'pid', l: 'Project', type: 'select', o: ps.map(p => [p.id, p.code + ' · ' + p.short]), v: S.pf !== 'ALL' ? S.pf : (ps[0] || {}).id }, { k: 'loc', l: 'Location / element', req: 1 }, { k: 'drg', l: 'Drawing ref.' }]) +
       `<div class="stack" style="margin-top:10px"><span class="sm muted">Tick the points that are OK (all points of the chosen checklist are listed when you save; unticked points are recorded as not OK).</span>${list.map(c => `<fieldset class="modset" data-cl="${c.id}"><legend>${e(c.id)} · ${e(c.name)}</legend>${c.items.map((it, i) => `<label><input type="checkbox" name="ck_${c.id}_${i}" checked> ${e(it)}</label>`).join('')}</fieldset>`).join('')}</div>`,

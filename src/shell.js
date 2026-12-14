@@ -10,7 +10,7 @@ const NAV = [  /* groups follow the job: win it → plan → buy → build → b
   ['Handover', '#06B6D4', [['handover', 'Handover & DLP', 'D-45·46']]],
   ['Reports', '#F59E0B', [['reports', 'Reports', 'Daily · Weekly · MIS'], ['builder', 'Report builder', 'Custom']]],
   ['Knowledge', '#6366F1', [['sops', 'SOP library'], ['documents', 'Document register', '56'], ['files', 'File library', 'Versions'], ['support', 'Support & issues', 'Help desk']]],
-  ['Admin', '#64748B', [['masters', 'Users & setup', 'Users · Roles'], ['settings', 'Settings', 'Logo · Format']]],
+  ['Admin', '#64748B', [['setup', 'Setup', 'Company · People · Rules'], ['masters', 'Setup · People & access', 'Users · Roles'], ['settings', 'Setup · Company & data', 'Logo · Format']]],  /* masters / settings: module ticks for Setup and old links; not shown in the menu (ux14.js) */
 ];
 const SECOF = Object.fromEntries(NAV.flatMap(g => g[2].map(([k]) => [k, [g[0], g[1]]])));
 const TITLES = Object.fromEntries(NAV.flatMap(g => g[2]).map(([k, t]) => [k, t]));
@@ -152,7 +152,7 @@ const ACT = window.ACT = {
   close: () => closeOv(), ovBack: () => ovBack(), menu: () => document.getElementById('app').classList.toggle('navopen'),
   /* demo copy only (Claude artifact / file on a computer): on the company server this would overwrite everyone's shared data */
   reset: () => { if (!demoCopy()) { toast('Not available here: the company data on the server cannot be reset.'); return; }
-    modal('Reset demo data', `<p>This replaces <b>all</b> data in this browser with the original demo data. Anything entered in this browser is lost.</p><p class="sm muted">To keep it, first use Settings → Export all data (JSON).</p>`, () => { S = seed(); save(); toast('Demo data reset'); location.hash = '#dashboard'; }, 'Reset'); },
+    modal('Reset demo data', `<p>This replaces <b>all</b> data in this browser with the original demo data. Anything entered in this browser is lost.</p><p class="sm muted">To keep it, first use Setup › Data &amp; backup → Export all data (JSON).</p>`, () => { S = seed(); save(); toast('Demo data reset'); location.hash = '#dashboard'; }, 'Reset'); },
   newDpr: d => dprForm(d.pid), newEnq: enqForm, newIndent: indentForm, newCr: crForm, newNcr: ncrForm, newRfi: rfiForm, newInc: incForm,
   approve: d => { decide(d.id, true); rerender(); }, reject: d => { decide(d.id, false); rerender(); },
   apTab: d => { S.apTab = d.v; rerender(); }, repTab: d => { S.repTab = d.v; rerender(); }, sopEnt: d => { S.sopEnt = d.v; S.sopEntSel = S.ent; rerender(); },

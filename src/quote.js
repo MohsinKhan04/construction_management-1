@@ -192,7 +192,7 @@ function versionsCard(q) {
     { t: 'Margin', num: 1, f: v => qvData(q, v).margin.toFixed(1) + '%' },
     { t: 'Status', f: v => { const [t, c] = qvStatus(q, v); return pill(t, c) + (v.subAt ? `<div class="sm muted">sent ${fdt(v.subAt)}</div>` : ''); } },
     { t: 'Documents', f: v => `<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-act="qvView" data-k="${k}" data-r="${v.rev}">View</button><button class="btn sm" data-act="qvXls" data-k="${k}" data-r="${v.rev}">Excel</button><button class="btn sm pri" data-act="qvPdf" data-k="${k}" data-r="${v.rev}">PDF</button></div>` },
-  ], vs.slice().reverse()), `<span class="sm muted">Each revision keeps its own number, values and downloads. The format, logo and terms come from <a href="#settings">Settings</a>.</span>${canRev ? `<button class="btn pri" data-act="quoteRev" data-k="${k}">Revise quotation → R${cur.rev + 1}</button>` : ''}`, true);
+  ], vs.slice().reverse()), `<span class="sm muted">Each revision keeps its own number, values and downloads. The format, logo and terms come from <a href="#setup?cfgTab=company">Setup › Company &amp; documents</a>.</span>${canRev ? `<button class="btn pri" data-act="quoteRev" data-k="${k}">Revise quotation → R${cur.rev + 1}</button>` : ''}`, true);
 }
 
 const ACT10 = {

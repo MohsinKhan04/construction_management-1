@@ -41,7 +41,7 @@ function projSync(only) {
 }
 window.projSync = projSync;
 /* sites created for new projects still carry the office location until set at the gate */
-ALERT_HOOKS.push(add => { (S.sites || []).filter(s => s.unset && s.pid && P(s.pid) && P(s.pid).stage >= 4 && P(s.pid).stage <= 8).forEach(s => add('medium', s.pid, `Site location for GPS punch-in not set — ${s.name}`, 'Set the site gate location (Attendance & punch-in → Sites & radius) before staff punch in', 'PM – Civil', 'D-09')); });
+ALERT_HOOKS.push(add => { (S.sites || []).filter(s => s.unset && s.pid && P(s.pid) && P(s.pid).stage >= 4 && P(s.pid).stage <= 8).forEach(s => add('medium', s.pid, `Site location for GPS punch-in not set — ${s.name}`, 'Set the site gate location (Setup › Sites & attendance) before staff punch in', 'PM – Civil', 'D-09')); });
 (() => { const st = ACT15.siteHere; ACT15.siteHere = async d => { const s = S.sites.find(x => x.id === d.id); await st(d); if (s) delete s.unset; }; })();
 document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && t.dataset.site) { const s = (S.sites || []).find(x => x.id === t.dataset.site.split('|')[0]); if (s) delete s.unset; } });
 

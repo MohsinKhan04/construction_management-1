@@ -16,7 +16,7 @@ scopeOk = function (p) {
 /* dashboard card shown to a Site Engineer in place of the cash position: his DPRs of the last 7 days */
 function seDprCard() {
   const ps = projs().filter(p => dprOk(p)); const days = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(TODAY, -k)).filter(x => dow(x) !== 0);
-  if (!projs().length) return card('Your projects', `<div class="empty">No project is assigned to you yet. Ask the administrator to tick your projects in Settings → Users, or to name you as Site Engineer on the project.</div>`);
+  if (!projs().length) return card('Your projects', `<div class="empty">No project is assigned to you yet. Ask the administrator to tick your projects in Setup › People & access, or to name you as Site Engineer on the project.</div>`);
   const rows = ps.map(p => { const ds = days.map(x => S.dprs.find(d => d.pid === p.id && d.date === x)); const miss = ds.filter(d => !d).length; const ret = ds.filter(d => d && dprSt(d) === 'Returned').length; const pend = ds.filter(d => d && dprSt(d) === 'Pending').length;
     return `<div class="spread"><div><b>${e(p.short)}</b><div class="sm muted">${days.length - miss} of ${days.length} working days reported${pend ? ' · ' + pend + ' awaiting approval' : ''}</div></div>${ret ? pill(ret + ' returned', 'bad') : miss ? pill(miss + ' missing', 'warn') : pill('Up to date', 'good')}</div>`; }).join('');
   return card('Your DPRs – last 7 days', `<div class="stack">${rows || '<div class="empty">None of your projects is in execution yet.</div>'}</div>`, `<button class="btn sm pri" data-act="newDpr">+ DPR</button>`);

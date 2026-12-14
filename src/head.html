@@ -1472,4 +1472,39 @@ body.erp.u13 :is(#work,.drawer) .tabs button{min-height:36px}
 /* vendor rating stars: a darker amber that can be read (the number is shown next to them) */
 @media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.mod .stars{color:var(--warn)}}
 :root[data-theme="light"] body.erp.mod .stars{color:var(--warn)}
+/* phase 1 (src/ux14.js): one Setup page under Admin (the rail and search are the Sales Setup's, .w9setup), and My preferences */
+.u14setup .cfghd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.u14setup .cfgacts{gap:8px;flex-wrap:wrap}
+.u14setup .cfgwho{margin:0;color:var(--muted);line-height:1.5}
+.u14setup .cfgwho .pill{margin-left:4px;vertical-align:1px}
+.u14setup .cfgbody{display:flex;flex-direction:column;gap:14px;min-width:0}
+.u14setup .cfgbody>.card,.u14setup .cfgbody>.grid,.u14setup .cfgbody>.rule{margin:0}
+.u14setup .cfgprog{padding:2px 10px 8px;color:var(--muted)}.u14setup .cfgprog b{color:var(--ink)}
+.u14setup .u14ok{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.u14setup .cfglinks .card{margin:0}
+.u14raci td.rcell{text-align:center}.u14raci td.rcell .muted{opacity:.6}
+.u14note{margin:8px 0 0}
+#top .u14who{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;font-size:13px;color:var(--muted);max-width:240px;min-width:0}
+#top .u14who>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#top .u14who .u14car{font-size:11px;flex:none}
+#top .u14who:hover{background:var(--sunk);color:var(--ink)}
+#top .u14who:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (max-width:1099px){#top .u14who{max-width:150px}}
+/* small laptops and tablets held sideways (821–1279 px): the section list and the chosen section one at a time, as on phones, so lists fit without a side scroll */
+@media (min-width:821px) and (max-width:1279px){
+  .u14setup{grid-template-columns:minmax(0,1fr)}.u14setup .w9rail{position:static}
+  .u14setup.pick .w9rail{display:none}.u14setup:not(.pick) .w9panel{display:none}.u14setup .w9back{display:inline-flex}
+}
+/* one action per row, the rest under ⋯ (ux14.js u14More / u14Fold) */
+.scrim .btn.pri.u13sel,body.erp .scrim .btn.pri.u13sel,body.erp.mod .scrim .btn.pri.u13sel{background:var(--ink);border-color:var(--ink);color:var(--surface);box-shadow:none;filter:none}
+.u14setup .u14acc{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap}
+.u14setup .u14uid{margin-top:4px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.u14setup .u14uid>div{margin:0}
+.u14more{display:inline-flex;vertical-align:middle}
+.u14mb{min-width:32px;justify-content:center;font-weight:700;letter-spacing:1px}
+@media (pointer:coarse){.u14mb{min-width:44px}}
+.u14mm{position:fixed;z-index:400;min-width:190px;max-width:280px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:6px;display:flex;flex-direction:column;gap:2px}
+.u14mm[hidden]{display:none}
+.u14mm>*{all:unset;box-sizing:border-box;display:block;padding:9px 12px;border-radius:7px;cursor:pointer;font:500 14px var(--f-body);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u14mm>*:hover,.u14mm>*:focus-visible{background:var(--sunk);outline:none}
+@media (pointer:coarse){.u14mm>*{min-height:44px;display:flex;align-items:center}}
 </style>

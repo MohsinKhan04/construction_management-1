@@ -5,7 +5,7 @@
    - Vendors are suggested by the material they supply (trade or past orders), empanelled first, with rating, last rate and on-time record.
    - A quote carries basic rate, discount, freight & loading, GST and validity; the comparative ranks the delivered cost with GST
      and shows it against the budget rate and the last purchase rate.
-   - Comparatives go to the approver set in Settings → Purchase rules (MD by default); above the DOA limit the MD always approves.
+   - Comparatives go to the approver set in Setup › Approval rules (MD by default); above the DOA limit the MD always approves.
    - Up to the single-quote limit (Settings, = DOA "compStmt") a PO can be placed on one quote, if Settings allow it.
    - The PO goes straight to the vendor: a PO document (PDF) and "Mark sent to vendor". An indent shows Received once its POs are fully received.
    Settings keys (shared, in S.doa): compStmt (limit), oneQuote ('1'/'0'), csAppr (role); PO terms per company in settingsOf().poTerms. ================= */
@@ -217,7 +217,7 @@ function csBench(pid, item, net, unit, notPo) {
 function purCsForm(id) {
   if (!canBuy()) return purNo(); const r = S.rfqs.find(x => x.id === id); if (!r) return; const p = P(r.pid);
   const qs = Object.entries(r.quotes).sort((a, b) => qGross(a[1]) - qGross(b[1])); if (qs.length < 3) { toast('3 quotes are needed for a comparative (D-20)'); return; }
-  const l1 = qs[0]; const apTxt = n => { const val = qNet(n[1]) * r.qty; return `Order value ${inr(val)} before GST → approval by <b>${e(csApprover(val))}</b>${val > purCfg().md ? ` (above ${inr(purCfg().md)})` : ' (Settings → Purchase rules)'}.`; };
+  const l1 = qs[0]; const apTxt = n => { const val = qNet(n[1]) * r.qty; return `Order value ${inr(val)} before GST → approval by <b>${e(csApprover(val))}</b>${val > purCfg().md ? ` (above ${inr(purCfg().md)})` : ' (Setup › Approval rules)'}.`; };
   modal(`Comparative statement · ${e(r.item)} ${fq(r.qty, r.unit)} ${e(r.unit)}`, csBench(r.pid, r.item, qNet(l1[1]), r.unit) + csTable(qs, r.qty, l1[0], l1[0]) +
     fields([{ k: 'rec', l: 'Recommended vendor', type: 'select', o: qs.map(q => q[0]), v: l1[0] }, { k: 'reason', l: 'Reason (needed if not L1)', w: 1, v: 'L1 on delivered cost with GST; delivery within the need date' }]) + `<p class="sm" id="csap">${apTxt(l1)}</p>`,
   f => { const rec = qs.find(q => q[0] === f.rec); if (rec !== l1 && String(f.reason || '').trim().length < 10) { toast('Give the reason for not choosing L1'); return false; }
@@ -226,7 +226,7 @@ function purCsForm(id) {
     S.cs.unshift({ id: cid, pid: r.pid, date: TODAY, item: r.item, qty: r.qty, unit: r.unit, quotes: top.map(q => [q[0], +qNet(q[1]).toFixed(2), +qGross(q[1]).toFixed(2)]), det: qs.map(q => [q[0], Object.assign({}, q[1])]), l1: l1[0], rec: rec[0], reason: f.reason, appr: 'Pending approval', rfq: r.id, by: whoNow() });
     r.cs = cid; r.status = 'Comparative raised';
     newApproval({ kind: 'cs', ref: cid, pid: r.pid, t: `${cid} · ${r.item} ${fq(r.qty, r.unit)} ${r.unit} · ${rec[0]} ${pRs(qNet(rec[1]))}/${r.unit} + GST ${rec[1].gst || 0}% · ${inr(qGross(rec[1]) * r.qty)} with GST`, amt: Math.round(val), role,
-      rule: `D-20: comparative of ${qs.length} quotes, L1 on delivered cost with GST${rec !== l1 ? ' — recommended vendor is not L1: ' + f.reason : ''}; ${val > purCfg().md ? 'above ' + inr(purCfg().md) + ' → MD' : 'approver per Settings → Purchase rules'}` });
+      rule: `D-20: comparative of ${qs.length} quotes, L1 on delivered cost with GST${rec !== l1 ? ' — recommended vendor is not L1: ' + f.reason : ''}; ${val > purCfg().md ? 'above ' + inr(purCfg().md) + ' → MD' : 'approver per Setup › Approval rules'}` });
     log(`${cid} raised from ${r.id} – recommended ${rec[0]}`, r.pid, 'Procurement'); toast(`${cid} sent to ${role} for approval`); }, 'Send for approval');
   const fm = document.getElementById('mform'); fm.rec.addEventListener('change', () => { document.getElementById('csap').innerHTML = apTxt(qs.find(q => q[0] === fm.rec.value)); });
 }
@@ -254,9 +254,9 @@ function purPoFromCs(rid) {
 }
 function purDirectForm(indId) {
   if (!canBuy()) return purNo(); const i = S.indents.find(x => x.id === indId); if (!i) return; const c = purCfg();
-  if (!c.one) { toast('POs on a single quote are switched off in Settings → Purchase rules'); return; }
+  if (!c.one) { toast('POs on a single quote are switched off in Setup › Approval rules'); return; }
   if (i.po) { purPoView(i.po); return; } const { fit, other } = vendFor(i.item);
-  modal(`Direct PO on one quote · ${e(i.id)}`, rule(`Orders up to <b>${inr(c.lim)}</b> before GST can be placed on one quote, without a comparative (Settings → Purchase rules). Above that, send an RFQ to 3 vendors.`) + `<p class="sm"><b>${e(i.item)}</b> · ${fq(i.qty, i.unit)} ${e(i.unit)} · need at site ${fds(i.need)}</p>` + fields([
+  modal(`Direct PO on one quote · ${e(i.id)}`, rule(`Orders up to <b>${inr(c.lim)}</b> before GST can be placed on one quote, without a comparative (Setup › Approval rules). Above that, send an RFQ to 3 vendors.`) + `<p class="sm"><b>${e(i.item)}</b> · ${fq(i.qty, i.unit)} ${e(i.unit)} · need at site ${fds(i.need)}</p>` + fields([
     { k: 'v', l: 'Vendor', type: 'select', o: fit.map(v => [v.name, `${v.name} · ${vRate(v).toFixed(1)}★${v.status !== 'Empanelled' ? ' · ' + v.status : ''}`]).concat(other.map(v => [v.name, v.name + ' (other trade)'])), v: (fit[0] || other[0] || {}).name, w: 1 },
     ...QFIELDS(i.unit), { k: 'due', l: 'Delivery at site by', type: 'date', v: i.need < TODAY ? addDays(TODAY, 3) : i.need }, { k: 'terms', l: 'Payment terms', v: '30 days credit' }]) + `<div class="rule" id="qcalc"></div>`,
   f => { const q = qFrom(f), bad = qBad(q); if (bad) { toast(bad); return false; } if (!f.v) { toast('Choose the vendor'); return false; }
@@ -332,7 +332,7 @@ function indTrack(id) {
   const apd = /Approved|RFQ sent|PO raised/.test(i.status) || k.pos.length;
   st(apd ? 'done' : /Returned/.test(i.status) ? 'bad' : 'now', apd ? 'Approved' : /Returned/.test(i.status) ? 'Returned' : 'Waiting for approval', k.ap ? (k.ap.status === 'Pending' ? 'with ' + e(approvalRole(k.ap)) : `${e(k.ap.by || '')}${k.ap.decAt ? ' · ' + fdt(k.ap.decAt) : ''}`) : '');
   const direct = k.pos.some(p => p.direct);
-  if (direct) st('done', 'Single quote — no comparative needed', `order value up to ${inr(purCfg().lim)} (Settings → Purchase rules)`);
+  if (direct) st('done', 'Single quote — no comparative needed', `order value up to ${inr(purCfg().lim)} (Setup › Approval rules)`);
   else {
     const n = k.r ? Object.keys(k.r.quotes).length : 0;
     st(k.r ? (n >= 3 || k.r.cs ? 'done' : 'now') : apd && !k.pos.length ? 'now' : '', k.r ? `RFQ ${e(k.r.id)} — ${n} of 3 quotes` : 'RFQ to at least 3 vendors', k.r ? `${fd(k.r.date)} · ${k.r.vendors.map(e).join(', ')} · due ${fds(k.r.due)}` : apd && !k.pos.length ? 'PM – Commercial, within 1 working day of approval' : '');

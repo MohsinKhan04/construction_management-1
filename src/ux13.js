@@ -42,7 +42,8 @@ const U13_INTRO = {
   sops: 'The company\'s working procedures, and who approves what.',
   documents: 'Every project document, who prepares it and when.',
   files: 'Drawings, contracts, approvals and reports, with every earlier version kept.',
-  masters: 'People who use the app, what each role can open, templates and checklists.'
+  masters: 'People who use the app, what each role can open, templates and checklists.',
+  setup: 'What the company sets once and changes rarely. Each section says who can change it.'
 };
 const u13Route = () => { try { return route; } catch (x) { return ''; } };
 const u13Title = r => { try { return TITLES[r] || ''; } catch (x) { return ''; } };
@@ -91,7 +92,7 @@ function u13OneOrange(w) {
   const P = all.filter(b => !b.classList.contains('u13sel')).concat(main && !all.includes(main) ? [main] : []); if (P.length < 2) return;
   const inRow = b => !!b.closest('td,li,.fw');
   const hdr = P.filter(b => b.closest('.ph .acts'));
-  const keep = P.find(b => b.closest('.nextbar')) || P.find(b => b.closest('.fwl')) || main || hdr[hdr.length - 1] || P.find(b => !inRow(b)) || null;
+  const keep = P.find(b => b.classList.contains('u13main')) || P.find(b => b.closest('.nextbar')) || P.find(b => b.closest('.fwl')) || main || hdr[hdr.length - 1] || P.find(b => !inRow(b)) || null;   /* u13main: a page part marks its own main action */
   P.forEach(b => { if (b !== keep) b.classList.add('dm'); });
 }
 function u13Post() {
