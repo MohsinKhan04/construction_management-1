@@ -34,7 +34,7 @@ const ragTone = { G: 'good', A: 'warn', R: 'bad' };
 function pfSelect(all = true) {
   return `<select data-bind="pf" aria-label="Project">${all ? `<option value="ALL" ${S.pf === 'ALL' ? 'selected' : ''}>All projects</option>` : ''}${projs().filter(p => p.stage >= 4 || !all).map(p => `<option value="${p.id}" ${S.pf === p.id ? 'selected' : ''}>${e(p.code + ' · ' + p.short)}</option>`).join('')}</select>`;
 }
-const head = (h, p, acts = '') => `<div class="ph"><div>${pgBackBtn()}<div class="eyebrow">${e(window.SECNAME || '')}</div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div><div class="acts">${acts}</div></div>`;
+let head = (h, p, acts = '') => `<div class="ph"><div>${pgBackBtn()}<div class="eyebrow">${e(window.SECNAME || '')}</div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div><div class="acts">${acts}</div></div>`;
 const rule = (txt) => `<div class="rule">${txt}</div>`;
 
 /* ================= calculations ================= */
@@ -435,8 +435,9 @@ function safetySheet(p) { const s = S.safety[p.id]; if (!s) return '<div class="
 }
 
 /* ---------- SOP library & documents ---------- */
+const sopEntCur = () => (S.sopEnt && S.sopEntSel === S.ent) ? S.sopEnt : (S.ent === 'INH' ? 'INH' : 'EPC');   /* the signed-in company, unless a tab was picked while signed in to it (UX review, 14 Dec 2026) */
 V.sops = () => {
-  const ent = S.sopEnt || 'EPC'; const q = (S.sopQ || '').toLowerCase();
+  const ent = sopEntCur(); const q = (S.sopQ || '').toLowerCase();
   const wfs = SOP.workflows.filter(w => w.ent === ent && (!q || JSON.stringify(w).toLowerCase().includes(q)));
   return head('SOP library', `${SOP.workflows.length} workflows and ${SOP.workflows.reduce((s, w) => s + w.sops.length, 0)} SOPs from the Construction Management Workflow & SOP Manual, plus the Delegation of Authority that drives every approval rule.`, `<input type="text" id="sopq" placeholder="Search SOPs…" value="${e(S.sopQ || '')}" data-bind="sopQ" style="width:200px">`) +
     `<div class="tabs"><button class="${ent === 'EPC' ? 'on' : ''}" data-act="sopEnt" data-v="EPC">Part B · Matri Globe Turnkey (EPC) · 12</button><button class="${ent === 'INH' ? 'on' : ''}" data-act="sopEnt" data-v="INH">Part A · Vardan Buildcon (In-house) · 11</button><button class="${ent === 'DOA' ? 'on' : ''}" data-act="sopEnt" data-v="DOA">Delegation of Authority</button></div>` +
@@ -444,7 +445,8 @@ V.sops = () => {
 };
 function doaView() {
   const f = [['minMargin', 'Minimum net margin on costing (%)', 'Below this → MD approval (Costing & Margin Approval SOP)'], ['contractMD', 'Contract / work order value needing MD (₹)', 'Contract award above threshold → MD'], ['raBillMD', 'Contractor RA bill payment needing MD (₹)', 'Accounts up to threshold, MD above'], ['apReason', 'Approval needing a written reason (₹)', 'Approving anything of this value or more asks the approver to write why (usability review)'], ['variationMD', 'Variation value needing MD (₹)', 'Project Planning Head up to threshold'], ['compStmt', 'Order value needing comparative statement (₹)', 'D-20: 3 quotes for every order above'], ['indentTol', 'Indent over BOQ balance tolerance (%)', 'Above → Project Planning Head'], ['scheduleSlipMD', 'Schedule slippage needing MD (%)', 'Execution Schedule (WBS) SOP'], ['stockTol', 'Stock difference tolerance (%)', 'D-23: over → PM – Civil investigates'], ['retention', 'Retention on contractor bills (%)', 'Released after DLP'], ['advRecovery', 'Mobilization advance recovery (%)', 'Per running bill'], ['tds', 'TDS on contractor bills (%)', 'As applicable']];
-  return card('Delegation of Authority – approval thresholds', `${rule('<b>Placeholder values.</b> The manual marks every threshold as a placeholder to be replaced with the company\'s actual DOA before go-live. Change a value here and every rule, alert and approval route in the demo updates.')}<div class="form" style="margin-top:14px">${f.map(([k, l, h]) => `<div class="f"><label for="doa-${k}">${l}</label><input id="doa-${k}" type="number" value="${S.doa[k] ?? DOA_DEFAULT[k]}" data-bind="doa.${k}"><span class="hint">${h}</span></div>`).join('')}</div>`);
+  const can = S.role === 'MD';   /* read-only for everyone except the MD (UX review, 14 Dec 2026); the company server also accepts a change only from the administrator */
+  return card('Delegation of Authority – approval thresholds', `${rule(can ? 'Only the MD can change these limits. A change applies at once to every rule, alert and approval route.' : 'Set by the MD. You can read the limits that apply to you here; only the MD can change them.')}<div class="form" style="margin-top:14px">${f.map(([k, l, h]) => `<div class="f"><label for="doa-${k}">${l}</label><input id="doa-${k}" type="number" value="${S.doa[k] ?? DOA_DEFAULT[k]}" ${can ? `data-bind="doa.${k}"` : 'disabled'}><span class="hint">${h}</span></div>`).join('')}</div>`);
 }
 V.documents = () => {
   const q = (S.docQ || '').toLowerCase(); const groups = {}; SOP.docs.filter(d => !q || (d.code + d.name + d.owner).toLowerCase().includes(q)).forEach(d => (groups[d.owner] = groups[d.owner] || []).push(d));

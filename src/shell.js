@@ -155,7 +155,7 @@ const ACT = window.ACT = {
     modal('Reset demo data', `<p>This replaces <b>all</b> data in this browser with the original demo data. Anything entered in this browser is lost.</p><p class="sm muted">To keep it, first use Settings → Export all data (JSON).</p>`, () => { S = seed(); save(); toast('Demo data reset'); location.hash = '#dashboard'; }, 'Reset'); },
   newDpr: d => dprForm(d.pid), newEnq: enqForm, newIndent: indentForm, newCr: crForm, newNcr: ncrForm, newRfi: rfiForm, newInc: incForm,
   approve: d => { decide(d.id, true); rerender(); }, reject: d => { decide(d.id, false); rerender(); },
-  apTab: d => { S.apTab = d.v; rerender(); }, repTab: d => { S.repTab = d.v; rerender(); }, sopEnt: d => { S.sopEnt = d.v; rerender(); },
+  apTab: d => { S.apTab = d.v; rerender(); }, repTab: d => { S.repTab = d.v; rerender(); }, sopEnt: d => { S.sopEnt = d.v; S.sopEntSel = S.ent; rerender(); },
   repFor: d => { S.pf = d.pid; S.repTab = 'weekly'; save(); },
   stage: d => { S.stageSel = S.stageSel || {}; S.stageSel[d.pid] = +d.i; rerender(); },
   advance: d => { const p = P(d.pid); if (p.stage >= 9) return; S.gates[p.id] = S.gates[p.id] || []; S.gates[p.id][p.stage] = { i: p.stage, date: TODAY, by: S.role }; S.stageSel = S.stageSel || {}; log('Passed gate "' + STAGES[p.stage].t + '" – ' + p.short); p.stage++; S.stageSel[p.id] = p.stage; toast(p.short + ' moved to ' + (p.ent === 'INH' ? STAGES[p.stage].inh : STAGES[p.stage].t)); rerender(); },

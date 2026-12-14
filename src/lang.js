@@ -143,7 +143,20 @@ const LANG_HI = {
   'Show every unit with its price': 'Har unit ki price dikhayein', 'Area sq ft': 'Area sq ft', 'List price': 'List price', 'fixed by booking': 'booking se fix',
 
   /* Hinglish switch */
-  'Hinglish': 'Hinglish', 'Language': 'Bhasha'
+  'Hinglish': 'Hinglish', 'Language': 'Bhasha',
+  /* construction screens: plain intros and the main buttons (UX pass, 14 Dec 2026) */
+  'How this works': 'Yeh kaise kaam karta hai', '+ DPR': '+ DPR (daily report)', 'Record receipt': 'Paisa aaya — darj karein', 'Review approvals': 'Approvals dekhein',
+  'Punch in and out from your phone at the site gate.': 'Site gate par apne phone se punch in aur punch out karein.',
+  'The daily progress report of each site, filled by the Site Engineer every evening.': 'Har site ki daily progress report, jo Site Engineer roz shaam bharta hai.',
+  'Workers on site each day, the work given to each gang and their wages.': 'Roz site par mazdoor, har gang ko diya gaya kaam aur unki mazdoori.',
+  'Buy material for site and follow it until it is used.': 'Site ke liye maal kharidein aur use hone tak uska hisaab rakhein.',
+  'Tasks for you and your team, each linked to the project work it belongs to.': 'Aapke aur aapki team ke kaam — har kaam apne project ke kaam se juda hai.',
+  'Inspections, material tests and quality problems (NCRs) on each site.': 'Har site ki jaanch, maal ke test aur quality ki problems (NCR).',
+  'Daily safety checks, toolbox talks, work permits and incidents on each site.': 'Har site ki roz ki safety jaanch, toolbox talk, work permit aur haadse.',
+  'Machines on each site: hours worked, idle time, fuel, servicing, breakdowns and hire charges.': 'Har site ki machines: kitne ghante chali, khali samay, diesel, servicing, kharabi aur kiraya.',
+  'Questions to the client (RFIs), change requests, submittals and drawings.': 'Client se sawaal (RFI), badlav ki maang, submittals aur drawings.',
+  'Check the quantities reported from site before they are billed.': 'Site se aayi quantity ko bill banne se pehle check karein.',
+  'Everything waiting for a decision. Open an item, then approve it or return it with a remark.': 'Faisle ke liye ruki har cheez. Kholein, phir approve karein ya remark ke saath wapas bhejein.'
 };
 /* words that mean an action on a button but a state elsewhere ("Open" button = Kholein, "Open" status = Khula) */
 const LANG_BTN = { 'Open': 'Kholein', 'Close': 'Band karein', 'Save': 'Save karein', 'Submit': 'Bhejein', 'Edit': 'Badlein', 'Delete': 'Hatayein', 'Change': 'Badlein',

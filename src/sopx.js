@@ -322,7 +322,7 @@ function sopPage(slug) {
 /* library cards and every other "sop" button open the full page */
 const sopHref = (ent, n, name) => '#sop-' + sopSlug(ent + '|' + n + '|' + name);
 const _vSopsX = V.sops;
-V.sops = () => { const ent = S.sopEnt || 'EPC'; const q = (S.sopQ || '').toLowerCase(); let s = _vSopsX();
+V.sops = () => { const ent = sopEntCur(); const q = (S.sopQ || '').toLowerCase(); let s = _vSopsX();
   ['EPC', 'INH'].forEach(en => { const n0 = SOP.workflows.filter(w => w.ent === en).length; s = s.replace(new RegExp('(\\(' + (en === 'EPC' ? 'EPC' : 'In-house') + '\\) · )' + n0), '$1' + (n0 + SOP_EXTRA.filter(w => w.ent === en).length)); });
   SOP_EXTRA.filter(w => w.ent === ent && (!q || JSON.stringify(w).toLowerCase().includes(q) || w.sops.some(x => JSON.stringify(SOPX[sopKey(w, x)] || {}).toLowerCase().includes(q)))).forEach(w => {
     s += card(`<span class="code">WF ${w.n}</span> ${e(w.title)} <span class="pill info">${e(w.tag || 'new')}</span>`, `<p class="muted" style="margin:0 0 10px">${e(w.purpose)}</p><div class="flow">${w.flow.map(f => `<span>${e(f)}</span>`).join('')}</div><dl class="kv" style="margin-top:12px"><dt>Responsibility</dt><dd>${e(w.resp)}</dd><dt>Approval</dt><dd>${e(w.approval)}</dd><dt>Key documents</dt><dd>${e(w.docs)}</dd></dl><div class="row" style="margin-top:12px">${w.sops.map(x => `<button class="btn sm" data-act="sop" data-ent="${w.ent}" data-n="${w.n}" data-s="${e(x.name)}">${e(x.name)} →</button>`).join('')}</div>`); });

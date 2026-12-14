@@ -1001,8 +1001,8 @@ body.erp .top .crumb .menu:hover{background:#2B4258}
 <style>
 /* ================= Modern look (owner's UI sample, 6 Dec 2026): body.erp.mod — warm cream page, white rounded cards, light menu and top bar,
    terracotta accent, pill buttons, status chips with a dot, segmented tabs. Professional (body.erp) and Colourful stay available. ================= */
-@media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.mod{--bg:#F6F1EA;--surface:#FFFFFF;--sunk:#FAF6F0;--hdr:#FAF6F0;--ink:#2A231D;--muted:#7A6E62;--line:#EAE1D5;--line2:#F1EAE0;--accent:#D0612D;--accent-soft:#FCEBDF;--accent-ink:#FFFFFF;--good:#2F8653;--good-soft:#E5F3EA;--warn:#B06F12;--warn-soft:#FBF0DA;--bad:#C0432F;--bad-soft:#FBE7E2;--hivis:#E3913A;--shell:#FBF8F3;--shell-ink:#2A231D;--shell-line:#EAE1D5;--shell-box:#FFFFFF;--side:#F8F3EC;--side-ink:#4A4037;--side-sel:#FFFFFF;--nav:#F8F3EC;--seg:#F0E8DD;--tbi:#5C5148;--tbi-h:#F1EAE0}}
-:root[data-theme="light"] body.erp.mod{--bg:#F6F1EA;--surface:#FFFFFF;--sunk:#FAF6F0;--hdr:#FAF6F0;--ink:#2A231D;--muted:#7A6E62;--line:#EAE1D5;--line2:#F1EAE0;--accent:#D0612D;--accent-soft:#FCEBDF;--accent-ink:#FFFFFF;--good:#2F8653;--good-soft:#E5F3EA;--warn:#B06F12;--warn-soft:#FBF0DA;--bad:#C0432F;--bad-soft:#FBE7E2;--hivis:#E3913A;--shell:#FBF8F3;--shell-ink:#2A231D;--shell-line:#EAE1D5;--shell-box:#FFFFFF;--side:#F8F3EC;--side-ink:#4A4037;--side-sel:#FFFFFF;--nav:#F8F3EC;--seg:#F0E8DD;--tbi:#5C5148;--tbi-h:#F1EAE0}
+@media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.mod{--bg:#F6F1EA;--surface:#FFFFFF;--sunk:#FAF6F0;--hdr:#FAF6F0;--ink:#2A231D;--muted:#655A50;--line:#EAE1D5;--line2:#F1EAE0;--accent:#B04A1C;--accent-soft:#FCEBDF;--accent-ink:#FFFFFF;--good:#24724A;--good-soft:#E5F3EA;--warn:#8A5608;--warn-soft:#FBF0DA;--bad:#A8361F;--bad-soft:#FBE7E2;--hivis:#E3913A;--shell:#FBF8F3;--shell-ink:#2A231D;--shell-line:#EAE1D5;--shell-box:#FFFFFF;--side:#F8F3EC;--side-ink:#4A4037;--side-sel:#FFFFFF;--nav:#F8F3EC;--seg:#F0E8DD;--tbi:#5C5148;--tbi-h:#F1EAE0}}
+:root[data-theme="light"] body.erp.mod{--bg:#F6F1EA;--surface:#FFFFFF;--sunk:#FAF6F0;--hdr:#FAF6F0;--ink:#2A231D;--muted:#655A50;--line:#EAE1D5;--line2:#F1EAE0;--accent:#B04A1C;--accent-soft:#FCEBDF;--accent-ink:#FFFFFF;--good:#24724A;--good-soft:#E5F3EA;--warn:#8A5608;--warn-soft:#FBF0DA;--bad:#A8361F;--bad-soft:#FBE7E2;--hivis:#E3913A;--shell:#FBF8F3;--shell-ink:#2A231D;--shell-line:#EAE1D5;--shell-box:#FFFFFF;--side:#F8F3EC;--side-ink:#4A4037;--side-sel:#FFFFFF;--nav:#F8F3EC;--seg:#F0E8DD;--tbi:#5C5148;--tbi-h:#F1EAE0}
 body.erp.mod{--r:14px;--f-body:"Figtree","Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,sans-serif;--f-display:var(--f-body);font-size:14px;--shadow:0 1px 2px rgba(70,45,20,.04),0 6px 18px rgba(70,45,20,.05)}
 /* top bar */
 body.erp.mod .top{background:var(--shell);color:var(--shell-ink);border-bottom:1px solid var(--shell-line);padding-block:12px}
@@ -1431,4 +1431,45 @@ tr.uxmiss td{color:var(--bad)}tr.uxmiss td .btn{color:inherit}tr.uxmiss td .mute
 .modal .bd>.plwrap{flex-shrink:0}
 .pllist{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
 .pllist .vpk{display:block;padding:4px 0}
+/* ================= Construction screens UI pass (owner: "Yes, do all the phases", 14 Dec 2026; src/ux13.js and later ux1x files).
+   body.u13 = every page except the Sales page of Vardan (body.w9, which has its own pass above). Same rules as Sales & CRM:
+   one orange button per page, the chosen option dark (never orange), type 12 · 14 · 16 · 20 · 28, buttons 36 px (small 32), 44 px on touch. ================= */
+#work .btn.pri.dm,body.erp #work .btn.pri.dm,body.erp.mod #work .btn.pri.dm{background:var(--surface);color:var(--ink);border-color:var(--line);box-shadow:none;filter:none}
+#work .btn.pri.dm:hover,body.erp #work .btn.pri.dm:hover,body.erp.mod #work .btn.pri.dm:hover{background:var(--sunk);color:var(--ink)}
+#work .btn.pri.u13sel,body.erp #work .btn.pri.u13sel,body.erp.mod #work .btn.pri.u13sel{background:var(--ink);border-color:var(--ink);color:var(--surface);box-shadow:none;filter:none}
+#work .btn.u13red,body.erp #work .btn.u13red,body.erp.mod #work .btn.u13red{background:var(--surface);color:var(--bad);border-color:var(--bad);box-shadow:none}
+#work .btn.u13red:hover,body.erp.mod #work .btn.u13red:hover{background:var(--bad-soft)}
+.u13dup{display:none!important}
+/* one plain sentence under the title; the SOP wording under "How this works" */
+.u13hwb{all:unset;box-sizing:border-box;cursor:pointer;color:var(--ink);font-weight:600;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.u13hwb::after{content:" ▾";font-size:.85em}.u13hwb[aria-expanded="true"]::after{content:" ▴"}
+.u13hwb:hover{text-decoration-color:currentColor}.u13hwb:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.ph .u13hw{margin-top:8px;padding:10px 14px;border-radius:10px;background:var(--sunk);border:1px solid var(--line);color:var(--ink);font-size:14px;line-height:1.5;max-width:90ch}
+.ph .u13hw[hidden]{display:none}
+@media (pointer:coarse){.u13hwb{display:inline-flex;align-items:center;min-height:44px}}
+/* "Ask" sits in the top bar on a laptop; nothing floats over the rows */
+body.erp #askfab,body.u13ask #askfab{display:none!important}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){#top .u13ask{display:none}}
+#top .tbi.tbask{width:auto;display:inline-flex;align-items:center;gap:6px;padding:0 12px;font:600 14px var(--f-body);white-space:nowrap}
+#top .tbi.tbask .spark{font-size:15px;color:var(--accent)}
+@media (max-width:1099px){#top .tbi.tbask{padding:0 9px}#top .tbi.tbask b{display:none}}
+/* type scale (12 labels · 14 body and tables · 16 card titles · 20 figures · 28 titles) and button sizes; document previews (.qwrap) keep their own */
+body.erp.u13 :is(#work,.drawer,.modal) :is(.sm,th,.pill,.code,.hint,small):not(.qwrap *),body.erp.u13 #work .kpi :is(.l,.s){font-size:12px}
+body.erp.u13 :is(#work,.drawer,.modal) :is(td,.btn,.tabs button):not(.qwrap *){font-size:14px}
+body.erp.u13 :is(#work,.drawer,.modal) .btn.sm:not(.qwrap *){font-size:12px}
+body.erp.u13 :is(#work,.drawer) .card>header h3{font-size:16px}
+body.erp.u13 #work .kpi .v{font-size:20px}
+body.erp.u13 :is(#work,.drawer,.modal) .btn{min-height:36px;box-sizing:border-box}
+body.erp.u13 :is(#work,.drawer,.modal) .btn.sm{min-height:32px}
+body.erp.u13 :is(#work,.drawer) .tabs button{min-height:36px}
+@media (pointer:coarse){body.erp.u13 :is(#work,.drawer,.modal) :is(.btn,.btn.sm),body.erp.u13 :is(#work,.drawer) .tabs button{min-height:44px}body.erp.u13 :is(#work,.drawer,.modal) .btn.sm:not(.qwrap *){font-size:14px}}
+/* the procurement strip with its 8 steps (RFQ added) stays on one row at 1366 and 1440 px */
+.chain.c8{grid-template-columns:repeat(8,minmax(0,1fr))}
+.chain.c8 .lnk{min-width:0;padding-left:14px;padding-right:8px}
+.chain.c8 .lnk b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1100px){.chain.c8{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){.chain.c8{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* vendor rating stars: a darker amber that can be read (the number is shown next to them) */
+@media not all and (prefers-color-scheme: dark){:root:not([data-theme="dark"]) body.erp.mod .stars{color:var(--warn)}}
+:root[data-theme="light"] body.erp.mod .stars{color:var(--warn)}
 </style>

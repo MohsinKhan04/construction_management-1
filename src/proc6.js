@@ -348,7 +348,7 @@ function indTrack(id) {
 const _vProc7 = V.procurement;
 V.procurement = (...a) => {
   vendInit(); let s = _vProc7(...a); if (typeof s !== 'string') return s; const tab = S.procTab || 'flow', pid = S.pf; if (!P(pid)) return s;
-  const ci = s.indexOf('<div class="chain">'); if (ci >= 0) { const pi = s.indexOf('data-v="po"', ci), bi = pi > 0 ? s.lastIndexOf('<button', pi) : -1; if (bi > ci) s = s.slice(0, bi) + `<button class="lnk ${tab === 'rfq' ? 'on' : ''}" data-act="procTab" data-v="rfq"><span class="code">RFQ</span><b>Quotes</b><span>${S.rfqs.filter(r => r.pid === pid).length}</span></button>` + s.slice(bi); }
+  const ci = s.indexOf('<div class="chain">'); if (ci >= 0) { const pi = s.indexOf('data-v="po"', ci), bi = pi > 0 ? s.lastIndexOf('<button', pi) : -1; if (bi > ci) s = s.slice(0, bi) + `<button class="lnk ${tab === 'rfq' ? 'on' : ''}" data-act="procTab" data-v="rfq"><span class="code">RFQ</span><b>Quotes</b><span>${S.rfqs.filter(r => r.pid === pid).length}</span></button>` + s.slice(bi); s = s.replace('<div class="chain">', '<div class="chain c8">'); }
   const rb = s.match(/<button class="[^"]*" data-act="procTab" data-v="rfq">RFQs<\/button>/), ib = s.match(/<button class="[^"]*" data-act="procTab" data-v="indents">Indents<\/button>/);
   if (rb && ib) { s = s.replace(rb[0], ''); s = s.replace(ib[0], ib[0] + rb[0]); }
   const ti = s.indexOf('<div class="tabs">'), tj = ti >= 0 ? s.indexOf('</div>', ti) + 6 : -1;

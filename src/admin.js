@@ -76,7 +76,7 @@ document.addEventListener('change', ev => {
 const MTABS = [['users', 'Users'], ['roles', 'Roles & access'], ['templates', 'Templates'], ['checklists', 'Checklists']];
 V.masters = () => {
   seedAdmin(); const tab = S.mTab || 'users';
-  return head('Users & setup', 'Users and their access, role permissions, templates and checklists — maintained by the administrator. (Formerly "Masters".)', tab === 'users' ? '<button class="btn pri" data-act="userEdit">+ Add user</button>' : tab === 'checklists' ? '<button class="btn pri" data-act="clEdit">+ New checklist</button>' : '') +
+  return head('Users & setup', 'Users and their access, role permissions, templates and checklists — maintained by the administrator.', tab === 'users' ? '<button class="btn pri" data-act="userEdit">+ Add user</button>' : tab === 'checklists' ? '<button class="btn pri" data-act="clEdit">+ New checklist</button>' : '') +
     `<div class="tabs">${MTABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-act="mTab" data-v="${k}">${t}</button>`).join('')}</div>` + (tab === 'users' ? mUsers() : tab === 'roles' ? mRoles() : tab === 'templates' ? mTemplates() : mChecklists());
 };
 function mUsers() {
