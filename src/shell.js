@@ -1,6 +1,6 @@
 /* ================= shell, routing, actions ================= */
 const NAV = [  /* groups follow the job: win it → plan → buy → build → bill → hand over (owner, 13 Dec 2026) */
-  ['Overview', '#3B82F6', [['myprojects', 'My projects', 'Plan · Sales · Money'], ['dashboard', 'Dashboard'], ['approvals', 'Approvals'], ['alerts', 'Alerts & escalations'], ['status', 'Status board'], ['activity', 'Activity log']]],
+  ['Overview', '#3B82F6', [['myprojects', 'My projects', 'Plan · Sales · Money'], ['dashboard', 'Dashboard'], ['approvals', 'Approvals'], ['alerts', 'Alerts & escalations'], ['status', 'Status board']]],  /* status: a view inside Dashboard since 14 Dec 2026 (ux16.js), kept as a module tick */
   ['Sales', '#E11D48', [['sales', 'Sales & CRM', 'Vardan']]],
   ['Before work starts', '#0EA5E9', [['precon', 'Pre-construction', 'D-01·02'], ['ratelib', 'Rate analysis library']]],
   ['Planning', '#8B5CF6', [['projects', 'Projects'], ['wbstemplates', 'WBS templates'], ['wbs', 'Project WBS'], ['schedule', 'Schedule & look-ahead', 'D-05·06'], ['raci', 'RACI matrix'], ['tasks', 'Task manager']]],
@@ -9,8 +9,8 @@ const NAV = [  /* groups follow the job: win it → plan → buy → build → b
   ['Billing & money', '#EC4899', [['mb', 'Work verification (MB)', 'D-29'], ['billing', 'Billing & collections', 'D-30–35'], ['cost', 'Cost control', 'D-03·04'], ['ledger', 'Accounts & Tally', 'Vouchers']]],
   ['Handover', '#06B6D4', [['handover', 'Handover & DLP', 'D-45·46']]],
   ['Reports', '#F59E0B', [['reports', 'Reports', 'Daily · Weekly · MIS'], ['builder', 'Report builder', 'Custom']]],
-  ['Knowledge', '#6366F1', [['sops', 'SOP library'], ['documents', 'Document register', '56'], ['files', 'File library', 'Versions'], ['support', 'Support & issues', 'Help desk']]],
-  ['Admin', '#64748B', [['setup', 'Setup', 'Company · People · Rules'], ['masters', 'Setup · People & access', 'Users · Roles'], ['settings', 'Setup · Company & data', 'Logo · Format']]],  /* masters / settings: module ticks for Setup and old links; not shown in the menu (ux14.js) */
+  ['Knowledge', '#6366F1', [['sops', 'SOP library'], ['documents', 'Document register', '56'], ['files', 'File library', 'Versions'], ['support', 'Support & issues', 'Help desk'], ['glossary', 'Glossary', 'Words explained']]],
+  ['Admin', '#64748B', [['setup', 'Setup', 'Company · People · Rules'], ['activity', 'Activity log'], ['masters', 'Setup · People & access', 'Users · Roles'], ['settings', 'Setup · Company & data', 'Logo · Format']]],  /* masters / settings: module ticks for Setup and old links; not shown in the menu (ux14.js). Activity log moved here from Overview (14 Dec 2026) */
 ];
 const SECOF = Object.fromEntries(NAV.flatMap(g => g[2].map(([k]) => [k, [g[0], g[1]]])));
 const TITLES = Object.fromEntries(NAV.flatMap(g => g[2]).map(([k, t]) => [k, t]));

@@ -1,0 +1,438 @@
+/* ================= Construction screens UI/UX pass — phase 3: page by page =================
+   Owner: "Yes, do all the phases" (review "Construction modules UX review", 14 Dec 2026). Loaded after ux16.js, before lang.js.
+   Each page keeps its records, rules and figures; only how they are shown changes. Sales & CRM is untouched. */
+
+/* ---------- A. Approvals: chips by kind, one compact row per request (what · project · amount · waiting since · approve/return) ---------- */
+const U17_APK = [
+  ['bills', 'Bills', ['cbill', 'rabill']],
+  ['buy', 'Purchases', ['indent', 'cs', 'csl', 'direct', 'npo', 'vendor', 'mis']],
+  ['chg', 'Changes', ['cr', 'chg', 'qv', 'rebase', 'resched', 'baseline']],
+  ['site', 'Site & tasks', ['task', 'hind', 'dpr', 'over', 'pour', 'ncr', 'ncrc', 'sir']],
+  ['quote', 'Quotes & estimates', ['quote', 'margin', 'rates', 'boqfinal']],
+  ['sales', 'Sales', []],
+  ['other', 'Other', []]
+];
+const u17ApG = a => { const k = (a && a.kind) || ''; if (/^crm/.test(k)) return 'sales'; const g = U17_APK.find(x => x[2].includes(k)); return g ? g[0] : 'other'; };
+const u17Chips = (key, opts, sel, act) => `<div class="row u17chips" role="group" aria-label="Filter">${opts.map(([k, l, n]) => `<button type="button" class="chip ${sel === k ? 'on' : ''}" aria-pressed="${sel === k}" data-act="${act || 'u17Chip'}" data-k="${e(key)}" data-v="${e(k)}">${e(l)}${n != null ? ` <span class="u17n">${n}</span>` : ''}</button>`).join('')}</div>`;
+V.approvals = () => {
+  const tab = S.apTab || 'mine'; const all = S.approvals.filter(a => entOk(a.pid ? P(a.pid) : null));
+  const list0 = tab === 'mine' ? all.filter(a => a.status === 'Pending' && approvalRole(a) === S.role) : tab === 'all' ? all.filter(a => a.status === 'Pending') : all.filter(a => a.status !== 'Pending');
+  const gs = U17_APK.map(([k, l]) => [k, l, list0.filter(a => u17ApG(a) === k).length]).filter(x => x[2]);
+  const sel = gs.some(x => x[0] === S.apKindSel) ? S.apKindSel : '';
+  const list = sel ? list0.filter(a => u17ApG(a) === sel) : list0;
+  const pend = tab !== 'done', mine = tab === 'mine';
+  const cols = [
+    { t: 'What', f: a => `<b>${e(a.t)}</b><div class="sm muted">${e(a.id)}${a.ref ? ' · ' + e(a.ref) : ''} · from ${e(a.from)}</div>${a.rule ? `<div class="sm muted u17rule">${e(a.rule)}</div>` : ''}${a.kind === 'margin' ? `<div class="sm" style="margin-top:4px">Net margin now <b>${boqCalc().net.toFixed(1)}%</b> vs policy ${S.doa.minMargin}%</div>` : ''}${apActs(a, 'page')}` },
+    { t: 'Project', f: a => a.pid && P(a.pid) ? e(P(a.pid).short || pname(a.pid)) : '<span class="muted">—</span>' },
+    { t: 'Amount', num: 1, f: a => apAmt(a) ? inr(apAmt(a)) : '<span class="muted">—</span>' },
+    { t: pend ? 'Waiting since' : 'Decided', f: a => pend ? `<span class="code">${fdt(apAt(a))}</span><div style="margin-top:3px">${dueChip(apDue(a))}</div><div class="sm muted">target ${fds(apDue(a))}</div>` : `<span class="code">${a.decAt ? fdt(a.decAt) : '—'}</span><div style="margin-top:3px">${a.decAt && a.decAt.slice(0, 10) > apDue(a) ? pill('Decided late', 'warn') : pill('Within target', 'good')}</div>` }
+  ];
+  if (!mine) cols.push({ t: 'Approver', f: a => pill(approvalRole(a), approvalRole(a) === 'MD' ? 'warn' : 'info') });
+  cols.push({ t: '', f: a => a.status === 'Pending' ? (approvalRole(a) === S.role ? `<div class="row" style="flex-wrap:nowrap"><button type="button" class="btn sm good" data-act="approve" data-id="${a.id}">Approve</button><button type="button" class="btn sm bad" data-act="reject" data-id="${a.id}">Return</button></div>` : `<span class="sm muted">With ${e(approvalRole(a))}</span>`) : pill(a.status + (a.by ? ' · ' + a.by : ''), a.status === 'Approved' ? 'good' : 'bad') });
+  return head('Approvals inbox', `Every gate in the SOPs routes here to the approver named in the Delegation of Authority. You are signed in as <b>${e(S.role)}</b>.`) +
+    `<div class="tabs"><button class="${tab === 'mine' ? 'on' : ''}" data-act="apTab" data-v="mine">My queue (${pendingFor(S.role).length})</button><button class="${tab === 'all' ? 'on' : ''}" data-act="apTab" data-v="all">All pending (${all.filter(a => a.status === 'Pending').length})</button><button class="${tab === 'done' ? 'on' : ''}" data-act="apTab" data-v="done">Decided</button></div>` +
+    (gs.length > 1 ? u17Chips('apKindSel', [['', 'All', list0.length]].concat(gs), sel) : '') +
+    card(mine ? 'Waiting for ' + e(S.role) : tab === 'all' ? 'All pending approvals' : 'Decided', table(cols, list, { empty: mine ? 'Nothing is waiting for you.' : 'Nothing here.' }), '', true) +
+    card('Audit trail', table([{ t: 'When', k: 't' }, { t: 'Who', k: 'who' }, { t: 'Action', k: 'what' }], S.audit.filter(uxAudOk).slice(0, 12)), '<a class="btn sm" href="#activity">Activity log</a>', true);
+};
+
+Object.assign(ACT15, {
+  u17Chip: d => { if (!/^[a-zA-Z0-9]+$/.test(d.k || '')) return; S[d.k] = d.v || ''; rerender(); }
+});
+
+/* ---------- B. Alerts: one line per alert with one button, grouped by how urgent it is, "Addressed to me" or "All";
+              the rules and SOP codes are under "How this works" ---------- */
+const U17_ALGO = [   /* [test on the SOP code or the message, button, page] — the first match wins */
+  [/service due|hour meter|breakdown/i, 'Open equipment', '#equipment'],
+  [/^D-08$/, 'Open diary', '#diary'], [/^D-2[78]$/, 'Open in Quality', '#quality'], [/^D-3[45]$/, 'Open bill', '#billing'],
+  [/^D-37$/, 'Open variation', '#billing'], [/^D-1[5-8]$/, 'Open in Changes', '#changes'], [/^D-0[56]$/, 'Open schedule', '#schedule'],
+  [/^D-(19|2[0-4])$/, 'Open in Procurement', '#procurement'], [/^D-41$/, 'Open approval', '#approvals'], [/^(TASK|D-13)$/, 'Open task', '#tasks'],
+  [/^S-10$/, 'Open labour', '#labour'], [/^S-/, 'Open in Safety', '#safety'], [/^D-4[5-7]$/, 'Open handover', '#handover'],
+  [/^D-0[1-4]$/, 'Open enquiry', '#precon'], [/^D-29$/, 'Open MB', '#mb'], [/^D-3[0-3]$/, 'Open bill', '#billing'], [/punch|attendance/i, 'Open attendance', '#attendance'],
+  [/site location|GPS/i, 'Open sites', '#setup?cfgTab=sites'], [/^(CRM|VB|SAL)|lead|booking|demand|receipt/i, 'Open in Sales', '#sales'], [/issue|support/i, 'Open issue', '#support']
+];
+const u17AlTo = a => { for (const [re, l, h] of U17_ALGO) if (re.test(a.doc || '') || (re.source.length > 12 && re.test(a.m || ''))) return [l, h]; return null; };
+const U17_ALG = [['critical', 'Act today', 'Same-day attention'], ['high', 'Late — escalated', 'Past the time the SOP allows; now with the next level'], ['medium', 'Follow up', 'Coming due or needs a follow-up']];
+V.alerts = () => {
+  const al = alerts(), mineL = al.filter(a => a.to === S.role);
+  const who = S.alWhoSel === 'all' || (S.alWhoSel !== 'mine' && !mineL.length) ? 'all' : 'mine', L = who === 'mine' ? mineL : al;
+  const rules = [...new Map(al.map(a => [(a.doc || '') + '|' + (a.r || ''), a])).values()].sort((x, y) => String(x.doc).localeCompare(String(y.doc)));
+  const how = `Generated automatically from the escalation clauses of each SOP; each alert names the rule and who it goes to (Issue & Escalation Log, D-41). Rules behind the alerts open now:<ul class="u17rules">${rules.map(a => `<li>${a.doc ? docLink(a.doc) + ' ' : ''}${e(a.r || '')} <span class="muted">→ ${e(a.to)}</span></li>`).join('')}</ul>`;
+  const row = a => { const go = u17AlTo(a), p = a.pid && P(a.pid);
+    return `<div class="u17al" title="${e(a.r || '')}"><span class="sev ${a.sev}"></span><div class="u17alm">${e(a.m)}</div><span class="u17alp">${p ? e(p.short || p.name) : ''}</span><span class="u17alt">→ ${e(a.to)}</span>${go && (go[1].startsWith('#setup') ? canSee('setup') : canSee(go[1].slice(1))) ? `<button type="button" class="btn sm" data-act="u17AlGo" data-h="${go[1]}" data-pid="${e(a.pid || '')}">${go[0]}</button>` : '<span></span>'}</div>`; };
+  const N = 8, open = S.alMoreOpen || {};   /* screen-only: which groups show every line */
+  const groups = U17_ALG.map(([s, t, sub]) => { const g = L.filter(a => a.sev === s), all = open[s] || g.length <= N + 2, shown = all ? g : g.slice(0, N);
+    return g.length ? card(`${t} <span class="u17n">${g.length}</span>`, `<div class="u17als">${shown.map(row).join('')}</div>${g.length > N + 2 ? `<div class="u17more"><button type="button" class="u16km" data-act="u17AlMore" data-v="${s}">${all ? 'Show fewer' : `Show ${g.length - N} more`}</button></div>` : ''}`, `<span class="sm muted">${sub}</span>`, true) : ''; }).join('');
+  return head('Alerts & escalations', how) +
+    u17Chips('alWhoSel', [['mine', 'Addressed to me', mineL.length], ['all', 'All', al.length]], who) +
+    (groups || card('Alerts', `<div class="empty">${who === 'mine' ? 'Nothing is addressed to you. Choose “All” to see every open alert.' : 'No open alerts.'}</div>`, '', true));
+};
+Object.assign(ACT15, {
+  u17AlGo: d => { if (d.pid && P(d.pid) && entOk(P(d.pid))) S.pf = d.pid; location.hash = d.h; },
+  u17AlMore: d => { S.alMoreOpen = Object.assign({}, S.alMoreOpen); S.alMoreOpen[d.v] = !S.alMoreOpen[d.v]; rerender(); }
+});
+
+/* ---------- C. Activity log: newest 25 with "Show more"; chips for the kind of entry and the period, a person picker (the six tabs went) ---------- */
+const U17_ACT_T = [['all', 'All'], ['later', 'Added later & late entries'], ['WBS', 'WBS changes'], ['Task', 'Tasks'], ['Approval', 'Approvals'], ['DPR', 'DPR']];
+const U17_ACT_W = [['', 'Any time'], ['0', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days']];
+V.activity = () => {
+  const f = U17_ACT_T.some(x => x[0] === S.actTypeSel) ? S.actTypeSel : (S.actF && U17_ACT_T.some(x => x[0] === S.actF) ? S.actF : 'all');
+  let rows = S.audit.map(a => ({ at: a.t, pid: a.pid, ent: a.ent, type: a.type || 'Update', what: a.what, by: a.who, flag: '' }))
+    .concat((S.wbsLog || []).map(r => ({ at: r.at, pid: r.pid, type: 'WBS · ' + r.type, what: r.what + (r.reason ? ' — ' + r.reason : ''), by: r.by, flag: r.type === 'Added later' ? 'Added later' : '' })))
+    .concat((S.tasks || []).flatMap(t => (t.log || []).map(l => ({ at: l.at, pid: t.pid, type: 'Task', what: `${t.id} ${t.t}: ${l.what}`, by: l.who === 'Created' ? (t.by || '') : roleName(l.who), flag: '' }))))   /* older task notes carry a role code or "Created" */
+    .concat(S.dprs.filter(d => d.late).map(d => ({ at: d.late.at, pid: d.pid, type: 'DPR', what: `DPR for ${fd(d.date)} entered on ${fdt(d.late.at)}`, by: d.late.by, flag: 'Late entry' })))
+    .concat(S.approvals.filter(a => a.decAt).map(a => ({ at: a.decAt, pid: a.pid, ent: a.ent || (/^crm/.test(a.kind || '') ? 'INH' : ''), type: 'Approval', what: `${a.id} ${a.status.toLowerCase()} – ${a.t} (requested ${fdt(apAt(a))}, target ${fds(apDue(a))})`, by: a.by, flag: a.decAt.slice(0, 10) > apDue(a) ? 'Decided late' : '' })));
+  rows = rows.filter(r => uxAudOk(r) && (S.pf === 'ALL' || r.pid === S.pf || !r.pid));
+  const typeN = k => k === 'all' ? rows.length : k === 'later' ? rows.filter(r => r.flag).length : rows.filter(r => r.type.startsWith(k)).length;
+  if (f === 'later') rows = rows.filter(r => r.flag); else if (f !== 'all') rows = rows.filter(r => r.type.startsWith(f));
+  const people = [...new Set(rows.map(r => r.by).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const by = people.includes(S.actBySel) ? S.actBySel : ''; if (by) rows = rows.filter(r => r.by === by);
+  const w = U17_ACT_W.some(x => x[0] === S.actWhenSel) ? S.actWhenSel : '';
+  if (w !== '') { const from = addDays(TODAY, -(+w)); rows = rows.filter(r => String(r.at || '').slice(0, 10) >= from); }
+  rows.sort((a, b) => a.at < b.at ? 1 : -1);
+  const n = 25 * (1 + (+S.actMoreOpen || 0)), shown = rows.slice(0, n);
+  const filt = u17Chips('actTypeSel', U17_ACT_T.map(([k, l]) => [k, l, typeN(k)]).filter(x => x[0] === 'all' || x[2] || x[0] === f), f) +
+    `<div class="row u17chips">${u17Chips('actWhenSel', U17_ACT_W, w).replace(/^<div class="row u17chips" role="group" aria-label="Filter">|<\/div>$/g, '')}<label class="u17by"><span class="sm muted">Person</span><select data-bind="actBySel" aria-label="Person"><option value="">Everyone</option>${people.map(p => `<option ${p === by ? 'selected' : ''}>${e(p)}</option>`).join('')}</select></label></div>`;
+  return head('Activity log', 'Every entry and change with date, time and person — including activities added after the baseline, DPRs entered late and approvals decided after their target date.', pfSelect()) + filt +
+    card(`${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}${rows.length > shown.length ? ` · newest ${shown.length} shown` : ''}`, table([{ t: 'Date & time', f: r => `<span class="code">${fdt(r.at)}</span>` }, { t: 'Project', f: r => r.pid ? e(pname(r.pid)) : '<span class="muted">—</span>' }, { t: 'Type', f: r => pill(r.type, r.type.startsWith('WBS') ? 'info' : r.type === 'Task' ? '' : r.type === 'Approval' ? 'good' : '') }, { t: 'Activity', f: r => `<span class="sm">${e(r.what)}</span>` }, { t: 'By', f: r => `<span class="sm">${e(r.by || '—')}</span>` }, { t: '', f: r => r.flag ? pill(r.flag, 'warn') : '' }], shown, { empty: 'Nothing matches. Choose “All” or “Any time”.' }) +
+      (rows.length > shown.length ? `<div class="u17more"><button type="button" class="u16km" data-act="u17ActMore">Show ${Math.min(25, rows.length - shown.length)} more</button> <span class="sm muted">${rows.length - shown.length} older</span></div>` : ''), '', true);
+};
+Object.assign(ACT15, {
+  u17ActMore: () => { S.actMoreOpen = (+S.actMoreOpen || 0) + 1; rerender(); }
+});
+/* a new filter starts from the newest 25 again */
+ACT15.u17Chip = (o => d => { if (/^act/.test(d.k || '')) S.actMoreOpen = 0; o(d); })(ACT15.u17Chip);
+document.addEventListener('change', ev => { const t = ev.target; if (t && t.dataset && t.dataset.bind === 'actBySel') S.actMoreOpen = 0; }, true);
+
+/* ---------- D. Pre-construction (Matri Globe): a click on a step shows only the enquiries at that step; the register shows the
+              step and who has the enquiry now ("With": the owner of the step, or the approver while an approval is pending) ---------- */
+V.precon = (o => () => {
+  if (S.ent === 'INH') return o();
+  const qs = S.enquiries.map(enqInit); const won = qs.filter(x => x.won).length, lost = qs.filter(x => x.lost).length;
+  const quoted = qs.filter(x => x.stg >= 7 && !x.lost);
+  const sel = /^[0-8]$/.test(String(S.enqStepSel)) ? +S.enqStepSel : -1, list = sel < 0 ? qs : qs.filter(x => x.stg === sel && !x.lost);
+  const withOf = x => { if (x.lost || (x.won && x.stg >= 8 && x.pid)) return null; const ap = S.approvals.find(a => a.ref === x.id && a.status === 'Pending'); const nx = enqNextAction(x, ap); const own = nx.owner || STG_OWNER[x.stg]; return { own, appr: !!nx.appr, t: nx.appr ? 'approval pending' : nx.t }; };
+  return head('Pre-construction', 'Enquiry → BOQ & drawings → BOQ vs drawing check → client queries → BOQ finalised → rate analysis → quotation approval → submission → won, then the project and its WBS are created and the quoted BOQ is linked to the WBS for billing.', `<button class="btn pri" data-act="newEnq">+ New enquiry</button>`) +
+    `<div class="chain u17ch" style="grid-template-columns:repeat(9,minmax(0,1fr))">${ENQ_STAGES.map((s, i) => `<button type="button" class="lnk ${sel === i ? 'on' : ''}" aria-pressed="${sel === i}" data-act="u17EnqStep" data-v="${i}" title="${sel === i ? 'Show every enquiry' : 'Show only enquiries at this step'}"><span class="code">${String(i + 1).padStart(2, '0')}</span><b>${e(s)}</b><span>${qs.filter(x => x.stg === i && !x.lost).length}</span></button>`).join('')}</div>` +
+    `<div class="kpis">${kpi('Enquiries this year', qs.filter(x => String(x.id).startsWith('ENQ/' + fyOf(TODAY) + '/')).length, 'ENQ/' + fyOf(TODAY) + ' series')}${kpi('Quoted value', inr(quoted.reduce((s, x) => s + quoteCalc(x).value, 0)), quoted.length + ' quotations')}${kpi('Win rate', pct(won / ((won + lost) || 1) * 100), won + ' won · ' + lost + ' lost')}${kpi('Open client queries', qs.reduce((s, x) => s + x.queries.filter(y => y.status !== 'Answered').length, 0), 'awaiting reply', 'warn')}${kpi('Past target quote date', qs.filter(x => x.stg < 7 && !x.lost && x.target < TODAY).length, 'shown in red', 'bad')}</div>` +
+    card('Enquiry & Quotation Register ' + code('D-01'), (sel >= 0 ? `<div class="u17flt"><span class="sm">Step ${String(sel + 1).padStart(2, '0')} · ${e(ENQ_STAGES[sel])} — ${list.length} enquir${list.length === 1 ? 'y' : 'ies'}</span><button type="button" class="u16km" data-act="u17EnqStep" data-v="${sel}">Show all ${qs.length}</button></div>` : '') + table([
+      { t: 'Enquiry', f: x => `<span class="code">${x.id}</span><div class="sm muted">${fds(x.date)} · ${e(x.source)}</div>` },
+      { t: 'Client / work', f: x => `<b>${e(x.client)}</b><div class="sm muted">${e(x.work)} · ${e(x.loc)}</div>` },
+      { t: 'Step', f: x => `${enqMini(x)}<div class="sm" style="margin-top:3px">${x.lost ? pill('Lost', 'bad') : x.won ? pill('Won ' + x.won.wo, 'good') : String(x.stg + 1).padStart(2, '0') + ' ' + e(enqStatus(x))}</div>` },
+      { t: 'With', f: x => { const w = withOf(x); return w ? `<b class="sm">${e(w.own)}</b>${PEOPLE[w.own] ? `<span class="sm muted"> · ${e(PEOPLE[w.own])}</span>` : ''}<div class="sm muted">${w.appr ? pill('Approval pending', 'warn') : e(w.t)}</div>` : '<span class="muted">—</span>'; } },
+      { t: 'BOQ check', f: x => x.items.length ? `<span class="sm">${x.items.filter(i => i.chk === 'OK' || i.chk === 'OK (revised)').length}/${x.items.length} OK${x.items.some(i => !/OK|Pending/.test(i.chk)) ? ' · <b style="color:var(--warn)">' + x.items.filter(i => !/OK|Pending/.test(i.chk)).length + ' exceptions</b>' : ''}</span>` : '<span class="muted sm">No BOQ yet</span>' },
+      { t: 'Queries', f: x => x.queries.length ? `${x.queries.filter(y => y.status !== 'Answered').length} open / ${x.queries.length}` : '—' },
+      { t: 'Target quote', f: x => `<span style="${x.stg < 7 && !x.lost && x.target < TODAY ? 'color:var(--bad);font-weight:600' : ''}">${fds(x.target)}</span>` },
+      { t: 'Quotation', num: 1, f: x => x.stg >= 6 && x.items.length ? inr(quoteCalc(x).value) + `<div class="sm muted">margin ${quoteCalc(x).margin.toFixed(1)}%</div>` : inr(x.value) + '<div class="sm muted">indicative</div>' }
+    ], list, { click: x => `data-href="#enq-${enqKey(x)}"`, empty: 'No enquiry is at this step.' }), '<span class="sm muted">Click an enquiry to open its workspace</span>', true);
+})(V.precon);
+Object.assign(ACT15, {
+  u17EnqStep: d => { S.enqStepSel = String(S.enqStepSel) === String(d.v) ? '' : String(d.v); rerender(); }
+});
+
+/* ---------- E. Rate analysis library: the enquiries' rate approvals become the first tab; their row buttons are plain links ---------- */
+const u17RlTab = () => ['enq', 'lib', 'master', 'proj', 'trend'].includes(S.rlTab) ? S.rlTab : (rateGatePanel() ? 'enq' : 'lib');
+rlTabs = (o => function () {
+  const s = o.apply(this, arguments), t = u17RlTab();
+  if (t !== 'enq' && S.ent === 'INH' && !rateGatePanel()) return s;   /* Vardan has no enquiries to price */
+  const out = s.replace('<div class="tabs">', `<div class="tabs"><button class="${t === 'enq' ? 'on' : ''}" data-act="rlTab" data-v="enq">Enquiries</button>`);
+  return t === 'enq' ? out.replace(/<button class="on" data-act="rlTab" data-v="lib">/, '<button class="" data-act="rlTab" data-v="lib">') : out;
+})(rlTabs);
+V.ratelib = (o => () => {
+  const t = u17RlTab(), keep = S.rlTab; if (t === 'enq') S.rlTab = 'lib';
+  let s; try { s = o(); } finally { S.rlTab = keep; }
+  try {
+    const panel = rateGatePanel(); if (panel) s = s.replace(panel, '');
+    const R = u15Dom(s), tabs = u15Kid(R, x => x.classList.contains('tabs')); if (!tabs) return s;
+    if (t === 'enq') {
+      tabs.querySelectorAll('button').forEach(b => { const on = b.dataset.v === 'enq'; b.classList.toggle('on', on); });
+      while (tabs.nextSibling) tabs.nextSibling.remove();
+      const kp = u15Kid(R, x => x.classList.contains('kpis')); if (kp) kp.remove();
+      tabs.after(u15Dom(panel ? panel.replace(/<a class="btn sm pri" (href="#enq-[^"]*" data-tabto="rate")>Open rate analysis →<\/a>/g, '<a class="u17lnk" $1>Open rate analysis</a>') : card('Enquiry rate analyses', '<div class="empty">No enquiry is waiting for rates. Enquiries appear here from the BOQ check until the quotation is sent.</div>', '', true)));
+    }
+    return u15Html(R);
+  } catch (x) { console.error('ux17 ratelib', x); return s; }
+})(V.ratelib);
+
+/* ---------- F. Projects: the same cards as My projects (figures only for people who may see them), a click opens the project;
+              Matri Globe's button says what really happens — a new project starts as an enquiry ---------- */
+V.projects = (o => () => {
+  const s = o(); if (typeof s !== 'string') return s;
+  try {
+    const R = u15Dom(s), grid = R.querySelector('.grid.g3'); if (!grid) return s;
+    const ent = S.ent, ok = k => S.role === 'MD' || (k === 'fin' ? canSee('cost') : k === 'pay' ? canSee('billing') : (k === 'sales' || k === 'coll') ? canSee(ent === 'INH' ? 'sales' : 'billing') : true);
+    const C = u15Dom(projs().map(mypCard).join(''));
+    C.querySelectorAll('.mypm').forEach(m => { const l = ((m.querySelector('.l') || {}).textContent || '').trim(), k = /^(Sold|Billed)$/.test(l) ? 'sales' : /^(Received|Collected|To collect)$/.test(l) ? 'coll' : l === 'To pay' ? 'pay' : ''; if (k && !ok(k)) m.remove(); });
+    grid.innerHTML = ''; grid.classList.add('mypg');
+    [...C.children].forEach(b => { const a = document.createElement('a'); a.className = b.className; a.href = '#project-' + String(b.dataset.pid || '').toLowerCase(); a.setAttribute('aria-label', b.getAttribute('aria-label') || ''); a.innerHTML = b.innerHTML; grid.appendChild(a); });
+    const nb = R.querySelector('.ph .acts [data-act="newEnq"]');
+    if (nb) { nb.textContent = '+ New project'; nb.title = 'A new project starts as an enquiry in Pre-construction'; const ph = R.querySelector('.ph'); if (ph) ph.insertAdjacentHTML('afterend', '<p class="sm muted u17help">A new project starts as an enquiry: it is priced and quoted in Pre-construction and becomes a project here when the client confirms the order.</p>'); }
+    return u15Html(R);
+  } catch (x) { console.error('ux17 projects', x); return s; }
+})(V.projects);
+
+/* ---------- G. Project page: six tabs — Overview · Plan (schedule, WBS and tasks) · Site (the latest daily reports and what is
+              open on site) · Money (contract and bills, the margin for people who see Cost control) · Handover (the handover
+              steps and every stage to handover) · Team (with the RACI). Each person sees the tabs they can use (Money: Billing or
+              Cost control). The old tab names (Schedule, WBS & tasks, Contract & billing, Lifecycle & SOP) open the tab that now
+              holds them. Overview starts with a "Next step" box: the stage, what the app sees still missing before its gate, who
+              acts, and — for the MD and the Project Planning Head, who may edit a project — "Pass gate". Passing a gate now asks
+              for a confirmation first; who may pass it is unchanged. ---------- */
+const U17_PT = [['overview', 'Overview'], ['plan', 'Plan'], ['site', 'Site'], ['money', 'Money'], ['handover', 'Handover'], ['team', 'Team']];
+const U17_PTA = { schedule: 'plan', wbs: 'plan', commercial: 'money', lifecycle: 'handover' };
+PTABS.splice(0, PTABS.length, ...U17_PT, ...Object.keys(U17_PTA).map(k => [k, U17_PT.find(x => x[0] === U17_PTA[k])[1]]));   /* "Open the … tab" buttons name the new tab */
+const u17PtOk = k => k !== 'money' || canSee('billing') || canSee('cost');
+function u17PtOf(p) { let k = (S.pTab || {})[p.id] || 'overview'; k = U17_PTA[k] || k; return U17_PT.some(x => x[0] === k) && u17PtOk(k) ? k : 'overview'; }
+const u17Re = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/* the roles named before the first " — " or " · " of a row's second line ("Site Engineer with PM – Civil · …") */
+const u17Who = s => { const h = String(s || '').replace(/<[^>]*>/g, '').split(/ — | · /)[0]; return ROLES.filter(r => new RegExp('(^|[^A-Za-z])' + u17Re(r) + '([^A-Za-z]|$)').test(h)); };
+const u17StgName = (p, st) => st ? (p.ent === 'INH' ? st.inh : st.t) : '';
+/* during execution: the work still to do, change requests not yet decided (variations are approved before the work) and open NCRs */
+function u17ExecRows(p) {
+  const pid = p.id, out = [], spi = p.plan ? p.act / p.plan : 1;
+  if (p.act < 100) out.push({ t: `Work done ${p.act}% — plan ${p.plan}% by today`, s: `PM – Civil (${e(p.pm || '')}) · handover forecast ${u15Fdy(p.fend)}${p.fend > p.end ? ` — baseline ${u15Fdy(p.end)}` : ''}`, tone: spi < 0.8 ? 'bad' : spi < 0.95 ? 'warn' : '' });
+  const crA = S.approvals.filter(a => a.kind === 'cr' && a.status === 'Pending' && a.pid === pid), cr = (S.crs || []).filter(c => c.pid === pid && !/Approved|Closed|Returned/.test(c.status || ''));
+  if (cr.length) { const who = [...new Set(crA.map(approvalRole).filter(Boolean))];
+    out.push({ t: `${cr.length} change request${cr.length > 1 ? 's' : ''} not yet decided`, s: `${who.length ? e(who.join(', ')) + ' · ' : ''}variations are approved before the work is done`, tone: crA.some(a => apDue(a) < TODAY) ? 'bad' : 'warn', btn: canSee('changes') ? 'Open Changes' : '', href: '#changes', act: 'pfTo', d: { pid }, who }); }
+  const nc = (S.ncrs || []).filter(n => n.pid === pid && !n.closed), ncL = nc.filter(n => n.target && n.target < TODAY).length;
+  if (nc.length) out.push({ t: `${nc.length} NCR${nc.length > 1 ? 's' : ''} open`, s: `Quality Engineer · closed once the rework is verified${ncL ? ` · ${ncL} past the target date` : ''}`, tone: ncL ? 'bad' : 'warn', btn: canSee('quality') ? 'Open Quality' : '', href: '#quality', act: 'pfTo', d: { pid } });
+  return out;
+}
+function u17PjNext(p) {
+  const st = STAGES[p.stage], nx = STAGES[p.stage + 1], gate = p.ent === 'INH' ? st.inhGate : st.gate;
+  let rows = [];
+  if (p.stage >= 8) rows = u15HoLeft(p).filter(x => !(x.d && x.d.v === 'lifecycle'));   /* "ready — pass the gate" is the gate line below */
+  else if (p.stage >= 4) { const L = u15StartSteps(p); rows = L.every(x => x.done) ? (p.stage === 7 ? u17ExecRows(p) : []) : u15StartItems(L); }
+  const key = 'pj:' + p.id, open = S.u15nxOpen === key, max = 3, list = open ? rows : rows.slice(0, max);
+  let first = true; const mine = it => !!it.btn && (it.who || u17Who(it.s)).includes(S.role);   /* the orange button only on a row for the signed-in person */
+  const rowsH = list.map(it => { const f = first && mine(it); if (f) first = false; return u15Row(it, f); }).join('');
+  const gateBtn = p.stage < 9 && projCanEdit() ? `<button type="button" class="btn sm${!rows.length ? ' pri u13main' : ''}" data-act="u17Gate" data-pid="${e(p.id)}">Pass gate → ${e(u17StgName(p, nx))}</button>` : '';
+  const body = (rows.length ? `<div class="fwl">${rowsH}</div>${rows.length > max ? `<button type="button" class="u15all" data-act="u15All" data-k="${e(key)}" aria-expanded="${open}">${open ? 'Show fewer' : `Show all ${rows.length}`}</button>` : ''}`
+    : `<div class="u17none"><span aria-hidden="true">✓</span> ${p.stage >= 9 ? 'Nothing is open in the defect liability period.' : 'Nothing the app keeps track of is missing for this stage.'}</div>`) +
+    `<div class="u17gate"><div class="sm"><b>${p.stage >= 9 ? 'To close the project' : 'Gate to ' + e(u17StgName(p, nx))}:</b> ${e(gate)}</div><div class="row">${gateBtn}<button type="button" class="u17lnk" data-act="pTab" data-pid="${e(p.id)}" data-v="handover">See every stage</button></div></div>`;
+  return card('Next step' + (rows.length ? ' ' + pill(String(rows.length), rows.some(x => x.tone === 'bad') ? 'bad' : 'warn') : ''), body, `<span class="u17stg">Stage ${p.stage + 1} of ${STAGES.length} · ${e(u17StgName(p, st))}</span>`, true).replace('<section class="card">', '<section class="card u15nx u17pnx">');
+}
+/* Site: the latest daily reports, and what is open on site, each with a link to its page for this project */
+function u17PjSite(p) {
+  const pid = p.id, N = 7, D = S.dprs.filter(d => d.pid === pid).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+  const wk = d => (d.lab || []).reduce((a, l) => a + (+l.pres || 0), 0), ph = d => (d.imgs || []).length || (+d.photos || 0), dn = d => (d.acts || []).filter(a => +a.act > 0).length;
+  const go = (h, t) => canSee(h.slice(1)) ? `<a class="btn sm" href="${h}" data-act="pfTo" data-pid="${e(pid)}">${t}</a>` : '';
+  const dprs = card(`Latest daily reports${D.length > N ? ` <span class="sm muted">· ${N} of ${D.length}</span>` : ''}`, table([
+    { t: 'Date', f: d => `<b>${u15Fdy(d.date)}</b>` }, { t: 'Status', f: d => dprStPill(d) }, { t: 'Workers', num: 1, f: d => wk(d) },
+    { t: 'Activities done', num: 1, f: d => dn(d) }, { t: 'Photos', num: 1, f: d => ph(d) },
+    { t: '', f: d => `<button type="button" class="btn sm" data-act="viewDpr" data-id="${e(d.id)}">View</button>` }
+  ], D.slice(0, N), { empty: dprOk(p) ? 'No daily report yet — the Site Engineer files one every working day.' : 'Daily reports start when the site is mobilised.' }), go('#diary', 'Open site diary'), true);
+  const hi = (S.hindrances || []).filter(h => h.pid === pid && !h.to), nc = (S.ncrs || []).filter(n => n.pid === pid && !n.closed), inc = (S.incidents || []).filter(i => i.pid === pid && !i.closed);
+  const rf = (S.rfis || []).filter(r => r.pid === pid && r.status === 'Open'), cr = (S.crs || []).filter(c => c.pid === pid && !/Approved|Closed|Returned/.test(c.status || ''));
+  const pl = typeof pendLines === 'function' ? pendLines(pid).filter(x => x.d && x.d.pid === pid) : [], lt = (S.tasks || []).filter(t => t.pid === pid && t.status !== 'Done' && t.due && t.due < TODAY);
+  const R = [['Hindrances open', hi.length, '#diary'], ['DPR lines to verify', pl.length, '#mb'], ['NCRs open', nc.length, '#quality'], ['Safety incidents open', inc.length, '#safety'], ['RFIs waiting for a reply', rf.length, '#changes'], ['Change requests not decided', cr.length, '#changes'], ['Tasks past their due date', lt.length, '#tasks']];
+  const row = ([l, n, h]) => `<div class="snap-r"><span>${l}</span><b${n ? ' class="u17n0"' : ''}>${n || 'None'}</b>${n && canSee(h.slice(1)) ? `<a class="lnk sm" href="${h}" data-act="pfTo" data-pid="${e(pid)}">open</a>` : ''}</div>`;
+  return `<div class="grid g21">${dprs}${card('Open on site', `<div class="snap">${R.map(row).join('')}</div>`).replace('<section class="card">', '<section class="card u17site">')}</div>`;
+}
+/* Handover: the handover steps once the project reaches completion (each opens Handover & DLP for this project) */
+function u17PjHo(p) {
+  if (p.stage < 8) return `<p class="sm muted u17help">The handover steps — snag list, handover documents, handover and the defect liability period — start at stage 9, ${e(u17StgName(p, STAGES[8]))}.</p>`;
+  const ok = canSee('handover'), L = u15HoSteps(p).map(x => x.act === 'u15Go' ? Object.assign({}, x, { act: 'pfTo', d: { pid: p.id }, href: '#handover', noLink: x.noLink || !ok }) : x);
+  return u15Bar(L, { label: 'Handover steps', cls: 'u15ho' }) + (ok ? `<p class="sm u17help"><a class="u17lnk" href="#handover" data-act="pfTo" data-pid="${e(p.id)}">Open Handover &amp; DLP for ${e(p.short)}</a></p>` : '');
+}
+projPage = (o => function (p, P_) {
+  try {
+    S.pTab = S.pTab || {}; const tab = u17PtOf(p), self = this;
+    const part = k => { S.pTab[p.id] = k; const b = u15Dom(o.call(self, p, P_)).querySelector('.ptab-body'); return b ? b.innerHTML : ''; };
+    let body;
+    try {
+      body = tab === 'plan' ? part('schedule') + part('wbs') : tab === 'money' ? part('commercial') : tab === 'team' ? part('team') : tab === 'site' ? u17PjSite(p)
+        : tab === 'handover' ? u17PjHo(p) + part('lifecycle').replace(/data-act="advance"/g, 'data-act="u17Gate"') : u17PjNext(p) + part('overview');
+    } finally { S.pTab[p.id] = tab; }
+    const esc = alerts().filter(a => a.pid === p.id).length, late = (S.tasks || []).filter(t => t.pid === p.id && t.status !== 'Done' && t.due && t.due < TODAY).length;
+    const badge = k => k === 'overview' && esc ? `<i>${esc}</i>` : k === 'plan' && late ? `<i>${late}</i>` : '';
+    const tabs = `<div class="ptabs" role="tablist">${U17_PT.filter(([k]) => u17PtOk(k)).map(([k, t]) => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="pTab" data-pid="${e(p.id)}" data-v="${k}">${t}${badge(k)}</button>`).join('')}</div>`;
+    return P_.H + tabs + `<div class="ptab-body">${body}</div>`;
+  } catch (x) { console.error('ux17 project', x); return o.apply(this, arguments); }
+})(projPage);
+/* a figure pop-up's "Open the Money tab" goes only to someone who has that tab */
+pjKp = (o => function (pid, k) { const r = o.apply(this, arguments); try { if (!u17PtOk('money')) document.querySelectorAll('.drawer [data-act="pjTabGo"][data-v="commercial"]').forEach(b => b.remove()); } catch (x) { } return r; })(pjKp);
+Object.assign(ACT15, {
+  pTab: (o => d => o(Object.assign({}, d, { v: U17_PTA[d.v] || d.v })))(ACT15.pTab),
+  u17Gate: d => { const p = P(d.pid); if (!p || p.stage >= 9) return; const st = STAGES[p.stage], nx = STAGES[p.stage + 1];
+    if (!confirm(`Move ${p.short} from “${u17StgName(p, st)}” to “${u17StgName(p, nx)}”?\n\nThe gate: ${p.ent === 'INH' ? st.inhGate : st.gate}\n\nThis is recorded in the project's history.`)) return;
+    window.ACT.advance({ pid: p.id }); }
+});
+
+/* ---------- H. Project WBS: the rare, far-reaching actions — rebuild from the quotation, re-plan the timeline once it is planned,
+              re-assign the template — sit under "More ▾" (each still opens its own window that explains what happens and asks
+              before it changes anything); the warning banner says where the rebuild now is ---------- */
+V.wbs = (o => (...a) => {
+  const s = o(...a); if (typeof s !== 'string') return s;
+  try {
+    const R = u15Dom(s), acts = R.querySelector('.ph .acts'); if (!acts) return s;
+    const p = P(S.pf), w = p && (S.wbs || {})[p.id], l2 = w ? w.els.filter(x => x.lvl === 2) : [], planned = l2.length > 0 && l2.every(x => x.ts);
+    const mv = [], rb = R.querySelector('.signoff [data-act="wbsqRebuild"]');
+    if (rb) { const so = rb.closest('.signoff'), row = rb.parentElement, t = so && so.querySelector('.sm'); rb.classList.remove('pri'); rb.textContent = 'Rebuild WBS from quotation'; mv.push(rb);
+      if (t) t.insertAdjacentHTML('beforeend', ' Rebuild it from <b>More ▾</b> at the top.'); if (row) row.dataset.u17 = 'rb'; }
+    const rp = planned ? R.querySelector('.signoff [data-act="tlReplan"]') : null;
+    if (rp) { rp.classList.remove('pri'); rp.textContent = 'Re-plan the timeline'; mv.push(rp); }
+    const ra = acts.querySelector('[data-act="assignTpl"]');
+    mv.forEach(b => acts.appendChild(b)); if (ra) acts.appendChild(ra);
+    R.querySelectorAll('[data-u17="rb"]').forEach(r => { if (!r.children.length) r.remove(); });
+    return u15Html(R);
+  } catch (x) { console.error('ux17 wbs', x); return s; }
+})(V.wbs);
+
+/* ---------- I. Schedule & look-ahead: opens on the look-ahead (the 2-week plan of the SOP, D-06); the full Gantt with the
+              milestone tracker is the second tab, resources & S-curve the third. The look-ahead's title names this week and
+              next from today's date (it named fixed dates). ---------- */
+const U17_SCH = [['look', 'Look-ahead'], ['gantt', 'Gantt & milestones'], ['res', 'Resources & S-curve']];
+V.schedule = (o => (...a) => {
+  const t0 = S.schTab, tab = U17_SCH.some(x => x[0] === t0) ? t0 : 'look';
+  let s; if (tab === 'look') S.schTab = 'gantt'; try { s = o(...a); } finally { S.schTab = t0; }
+  if (typeof s !== 'string') return s;
+  try {
+    const R = u15Dom(s), tb = u15Kid(R, x => x.classList.contains('tabs')); if (!tb) return s;   /* no project with a schedule yet */
+    tb.replaceWith(u15Dom(tabsHtml(tab, U17_SCH, 'schTab')));
+    if (tab !== 'res') { const cs = [...R.children].filter(x => x.matches('section.card')), la = cs.find(c => /Look-ahead/i.test(u15H3(c)));
+      cs.forEach(c => { if ((tab === 'look') !== (c === la)) c.remove(); }); }
+    const h = R.querySelector('section.card header h3');
+    if (h && /Look-ahead/i.test(h.textContent)) { const wd = (new Date(TODAY + 'T00:00:00').getDay() + 6) % 7, m1 = addDays(TODAY, -wd), m2 = addDays(m1, 7);
+      [...h.childNodes].forEach(n => { if (n.nodeType === 3 && / · weeks of /.test(n.textContent)) n.textContent = n.textContent.replace(/ · weeks of .*$/, ` · weeks of ${fds(m1)} and ${fds(m2)}`); }); }
+    return u15Html(R);
+  } catch (x) { console.error('ux17 schedule', x); return s; }
+})(V.schedule);
+
+/* ---------- J. Task manager: a figure tile may lead to another page with a tab named in the link ("#reports?repTab=late") ---------- */
+tlOk = (o => t => o(String(t || '').replace(/^go:#([a-z0-9-]+)\?[^|]*/i, 'go:#$1')))(tlOk);
+
+/* ---------- K. Reports: a gallery — one card per report saying who it is for, when it is due and which is the latest. A report
+              opens under "‹ All reports" with the same header every time: the project, then the date, week or month, then one
+              "Share" (the phone's share sheet on a phone, otherwise the report text is copied for email or WhatsApp). The Task
+              manager's late-stage register and Billing's reports (Matri Globe) are reports here too. The side menu opens the
+              gallery; a link that names a report ("#reports?repTab=weekly") opens that report. ---------- */
+const U17_RG = [['site', 'Site and progress'], ['month', 'Every month'], ['task', 'Tasks'], ['bill', 'Billing']];
+const U17_RHOW = 'Each card says who the report is for, when it is due and which is the latest. Open one, choose the project and the date, week or month at the top, then Share copies the report text (on a phone it opens the share sheet). The reports follow the SOP forms: daily progress D-08, receipt log D-14, weekly progress D-11, monthly MIS D-40, KRA scorecard D-44, monthly safety S-09.';
+function u17Reps() {
+  const epc = S.ent === 'EPC';
+  const L = [
+    ['daily', 'site', 'Daily progress report (DPR)', 'PM – Civil, MD and PMC', 'Every day by 6:30 pm · Site Engineer'],
+    ['receipt', 'site', 'Daily report receipt log', 'PM – Civil and MD', 'Next morning by 10 am · PMC'],
+    ['weekly', 'site', 'Weekly progress report', epc ? 'the client and MD' : 'MD', 'Mondays by 11 am · PM – Civil'],
+    ['monthly', 'month', 'Monthly MIS', 'MD — monthly review on the 7th', 'By the 5th · PM – Commercial'],
+    ['portfolio', 'month', 'Portfolio MIS', 'MD', 'Every month · PMC'],
+    ['kra', 'month', 'KRA scorecard', 'MD — monthly review on the 7th', 'Scores by the 5th · PMC'],
+    ['safetym', 'month', 'Monthly safety report', 'PM – Civil and MD', 'By the 3rd of the next month · Safety Officer']
+  ].map(([k, g, t, who, when]) => ({ k, g, t, who, when }));
+  if (canSee('tasks')) L.push({ k: 'late', g: 'task', t: 'Late-stage tasks', who: 'MD and Project Planning Head', when: 'Any time · from the Task manager' });
+  if (epc && canSee('billing') && typeof REPS !== 'undefined') REPS.forEach(([x, t, f]) => L.push({ k: 'bill-' + x, g: 'bill', x, t, who: 'PM – Commercial and MD', when: f + ' · from the billing records' }));
+  return L;
+}
+/* the projects the daily, weekly and monthly reports offer (the same list as the report page itself) */
+const u17RepEx = () => projs().filter(p => S.acts[p.id] && p.stage === 7 || p.id === 'P4' && entOk(p) || p.stage >= 4 && p.stage <= 8 && (S.wbs[p.id] || S.dprs.some(d => d.pid === p.id)));
+/* the receipt log opens two days back; a Sunday is not in its list of days, so it opens on the Saturday before */
+const u17RecDate = () => { const d = S.recDate || addDays(TODAY, -2); return dow(d) === 0 ? addDays(d, -1) : d; };
+function u17RepLatest(r, p) {
+  const mo = monthName(TODAY.slice(0, 7));
+  if (r.k === 'daily') { const d = p && S.dprs.filter(x => x.pid === p.id).map(x => x.date).sort().pop(); return d ? 'Latest: ' + fds(d) : 'No DPR yet for this project'; }
+  if (r.k === 'receipt') { const d = u17RecDate(), ps = S.projects.filter(x => x.stage === 7 || x.id === 'P4' || S.dprs.some(y => y.pid === x.id)).filter(entOk); return `${fds(d)}: ${ps.filter(x => S.dprs.some(y => y.pid === x.id && y.date === d)).length} of ${ps.length} received`; }
+  if (r.k === 'weekly') return 'Latest: week ending ' + fds(repWeeks()[0]);
+  if (r.k === 'monthly') return 'Latest: ' + monthName(repMonths()[1]);
+  if (r.k === 'safetym') return p && S.safety[p.id] ? mo + ' so far' : 'No safety data for this project';
+  if (r.k === 'portfolio' || r.k === 'kra') return mo + ' so far';
+  if (r.k === 'late') { const n = S.tasks.filter(t => P(t.pid) && entOk(P(t.pid)) && scopeOk(P(t.pid)) && (tSt(t) !== 'Draft' || tIsAssigner(t)) && (t.post || tPost(t))).length; return n ? `${n} task${n > 1 ? 's' : ''} after the baseline` : 'No task after the baseline'; }
+  return r.x === 'cost' ? 'For the dates you choose' : 'Up to today';
+}
+function u17RepGallery(L, p) {
+  return U17_RG.map(([g, gt]) => { const R = L.filter(r => r.g === g); if (!R.length) return '';
+    return `<div class="u17rg" role="group" aria-label="${e(gt)}"><h2 class="u17rgh">${e(gt)}</h2><div class="u17rgg">${R.map(r => `<button type="button" class="u17rc" data-act="repTab" data-v="${e(r.k)}"><span class="u17rct">${e(r.t)}</span><span class="u17rcm"><i>For</i>${e(r.who)}</span><span class="u17rcm"><i>When</i>${e(r.when)}</span><span class="u17rcl">${e(u17RepLatest(r, p))}</span></button>`).join('')}</div></div>`; }).join('');
+}
+const u17RepBar = r => `<div class="u17rbar"><button type="button" class="u17lnk" data-act="repTab" data-v="all">‹ All reports</button><div class="u17rbt"><b>${e(r.t)}</b><span>For ${e(r.who)} · ${e(r.when)}</span></div></div>`;
+const U17_SHARE = '<button type="button" class="btn pri" data-act="u17Share" title="On a phone: share the report. On a computer: copy the report text to paste into email or WhatsApp.">Share</button>';
+const u17Psel = (ps, cur, all) => `<select data-bind="pf" aria-label="Project">${all ? `<option value="ALL" ${cur === 'ALL' ? 'selected' : ''}>All projects</option>` : ''}${ps.map(p => `<option value="${p.id}" ${cur === p.id ? 'selected' : ''}>${e(p.code + ' · ' + p.short)}</option>`).join('')}</select>`;
+/* a billing report (Matri Globe): its project, dates and Excel move into the page header; the project follows the project switch */
+function u17BillRep(r) {
+  b3Init(); S.repK = r.x;
+  const ps = projs().filter(p => S.contracts[p.id]), allP = r.x === 'age' || r.x === 'recv';
+  if (ps.some(p => p.id === S.pf)) S.billP = S.pf;
+  const R = u15Dom(reportsTab()); [...R.children].filter(x => x.classList.contains('secnav')).forEach(x => x.remove());
+  const bb = u15Kid(R, x => x.classList.contains('billbar')); let ctl = '';
+  if (bb) {
+    if (!allP && ps.length) ctl += u17Psel(ps, S.billP);
+    bb.querySelectorAll('input[data-rp]').forEach(i => { const lb = bb.querySelector(`label[for="${i.id}"]`), t = lb ? lb.textContent.trim() : ''; ctl += `<label class="u17dl"><span>${e(t)}</span><input type="date" data-rp="${e(i.dataset.rp)}" value="${e(i.value)}"></label>`; });
+    ctl += '<button type="button" class="btn" data-act="repXls">⬇ Excel</button>'; bb.remove();
+  }
+  return head('Reports', U17_RHOW, ctl + U17_SHARE) + u17RepBar(r) + `<div class="u17rbody">${u15Html(R)}</div>`;
+}
+V.reports = (o => (...a) => {
+  const L = u17Reps(), r = L.find(x => x.k === S.repTab);
+  try {
+    if (!r) {   /* the gallery */
+      const ex = u17RepEx(); if (!ex.find(p => p.id === S.pf)) S.pf = ex[0] ? ex[0].id : firstP();
+      return head('Reports', U17_RHOW, ex.length ? u17Psel(ex, S.pf) : '') + u17RepGallery(L, P(S.pf));
+    }
+    if (r.k === 'late') {
+      const ps = projs().filter(p => S.tasks.some(t => t.pid === p.id)); if (S.pf !== 'ALL' && !ps.some(p => p.id === S.pf)) S.pf = 'ALL';
+      return head('Reports', U17_RHOW, u17Psel(ps, S.pf, true) + U17_SHARE) + u17RepBar(r) + `<div class="u17rbody">${taskLateHtml()}</div>`;
+    }
+    if (r.g === 'bill') return u17BillRep(r);
+  } catch (x) { console.error('ux17 reports', x); }
+  if (!r) return o(...a);
+  const rd = S.recDate; if (r.k === 'receipt') S.recDate = u17RecDate();
+  let s; try { s = o(...a); } finally { if (r.k === 'receipt') { if (rd === undefined) delete S.recDate; else S.recDate = rd; } }
+  if (typeof s !== 'string') return s;
+  try {
+    const R = u15Dom(s), ph = u15Kid(R, x => x.classList.contains('ph')); if (!ph) return s;
+    const tb = u15Kid(R, x => x.classList.contains('tabs')); if (tb) tb.remove();
+    const cp = ph.querySelector('[data-act="copyRep"]'); if (cp) cp.replaceWith(u15Dom(U17_SHARE));
+    const body = document.createElement('div'); body.className = 'u17rbody'; while (ph.nextSibling) body.appendChild(ph.nextSibling);
+    R.appendChild(u15Dom(u17RepBar(r))); R.appendChild(body);
+    return u15Html(R);
+  } catch (x) { console.error('ux17 reports', x); return s; }
+})(V.reports);
+/* "where am I": Reports / the report's name */
+function u17RepCrumb() {
+  if (route !== 'reports') return; const r = u17Reps().find(x => x.k === S.repTab), ey = document.querySelector('#work .ph .eyebrow'); if (!r || !ey || ey.querySelector('.u17rcb')) return;
+  const b = ey.querySelector('b'); if (b) b.outerHTML = `<a href="#" class="u17rcb" data-act="repTab" data-v="all">${e(b.textContent)}</a><span>/</span><b>${e(r.t)}</b>`;
+}
+/* the side menu and the phone bar open the gallery */
+document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('#nav a[href="#reports"], #tabbar a[href="#reports"]')) S.repTab = 'all'; }, true);
+Object.assign(ACT15, {
+  u17Share: () => {
+    const el = document.getElementById('sheet') || document.querySelector('#work .u17rbody'); if (!el) return;
+    const r = u17Reps().find(x => x.k === S.repTab), txt = el.innerText;
+    const sel = () => { selectEl(el); toast('Text selected — press Ctrl/Cmd + C'); };
+    const copy = () => { try { navigator.clipboard.writeText(txt).then(() => toast('Report text copied — paste it into email or WhatsApp'), sel); } catch (x) { sel(); } };
+    if (navigator.share && window.matchMedia && matchMedia(PHONE_MQ).matches) { navigator.share({ title: r ? r.t : 'Report', text: txt }).catch(err => { if (!err || err.name !== 'AbortError') copy(); }); return; }
+    copy();
+  }
+});
+
+/* ---------- L. Billing (Matri Globe): two groups and the contract — Client bills (the steps Work done · RA bill · Approved ·
+              Sent to client · Collected are its tabs) · Subcontractor bills · Contract (baseline and variations). Billing
+              reports are in Reports; an old link to them opens the report there. ---------- */
+const U17_BG = [['client', 'Client bills', ['ra', 'work', 'bills']], ['subs', 'Subcontractor bills', ['subs']], ['contract', 'Contract', ['baseline', 'vos']]];
+u15RaSteps = (o => function (pid, tab) {
+  const L = o.apply(this, arguments), sel = tab === 'work' ? 'ver' : tab === 'bills' ? 'paid' : (['appr', 'sent'].includes(S.raStepSel) ? S.raStepSel : 'draft');
+  return L.map(x => Object.assign(x, x.k === 'ver' ? { l: 'Work done', act: 'billTab', d: { v: 'work' } } : x.k === 'draft' ? { l: 'RA bill', act: 'u15Ra', d: { v: '' } } : {}, { on: x.k === sel }));
+})(u15RaSteps);
+V.billing = (o => (...a) => {
+  if (S.ent !== 'EPC') return o(...a);
+  if (S.billTab === 'reports') S.billTab = 'ra';
+  if (S.raStepSel === 'draft' || S.raStepSel === 'ver') S.raStepSel = '';
+  const s = o(...a); if (typeof s !== 'string') return s;
+  try {
+    const tab = S.billTab || 'ra', R = u15Dom(s), tb = u15Kid(R, x => x.classList.contains('tabs')); if (!tb) return s;
+    const vos = tb.querySelector('[data-v="vos"]'), vosTxt = vos ? vos.textContent.trim() : 'Variations', vn = (/\((\d+)\)/.exec(vosTxt) || [])[1];
+    const g = U17_BG.find(x => x[2].includes(tab)) || U17_BG[0];
+    let h = `<div class="tabs" role="tablist" aria-label="Billing">${U17_BG.map(([k, l, ts]) => `<button type="button" role="tab" aria-selected="${g[0] === k}" class="${g[0] === k ? 'on' : ''}" data-act="billTab" data-v="${ts[0]}">${l}${k === 'contract' && vn ? ` <span class="u17n">${vn}</span>` : ''}</button>`).join('')}</div>`;
+    if (g[0] === 'contract') h += `<div class="tabs u17show" role="group" aria-label="Contract">${[['baseline', 'Contract baseline'], ['vos', vosTxt]].map(([k, l]) => `<button type="button" aria-pressed="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="billTab" data-v="${k}">${e(l)}</button>`).join('')}</div>`;
+    const pid = S.billP;
+    if (tab === 'work' && P(pid) && (S.contracts || {})[pid]) h += u15Bar(u15RaSteps(pid, 'work'), { label: 'Client bill steps', cls: 'u15bill' }) + u15Next('ra:' + pid, u15RaWait(pid), false);
+    tb.replaceWith(u15Dom(h));
+    return u15Html(R);
+  } catch (x) { console.error('ux17 billing', x); return s; }
+})(V.billing);
+parseRoute = (o => function () {
+  const r0 = o.apply(this, arguments);
+  try { if (route === 'billing' && S.ent === 'EPC' && S.billTab === 'reports') { S.billTab = 'ra'; S.repTab = 'bill-' + (S.repK || 'wip'); if (canSee('reports')) { route = 'reports'; u16Rep('#reports'); } } } catch (x) { console.error('ux17 route', x); }
+  return r0;
+})(parseRoute);
+
+window.erpPost = (o => () => { if (o) o(); try { u17RepCrumb(); } catch (x) { console.error('ux17 crumb', x); } })(window.erpPost);

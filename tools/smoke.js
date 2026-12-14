@@ -18,6 +18,8 @@ const { chromium } = require('playwright'); const path = require('path');
   }
   /* key flow: won quotation → Create project with this WBS → edit → delete → restore */
   const fails = [];
+  /* a page-header button: in view, or under "More ▾" when the header has three or more buttons (opened first, as a person would) */
+  const hd = async a => { if (!(await pg.isVisible(`main .acts [data-act=${a}]`))) await pg.click('main .acts .u16mb'); await pg.click(`[data-act=${a}]:visible`); };
   await pg.evaluate(() => { S.ent = 'EPC'; S.role = 'MD'; const q = S.enquiries.find(x => x.won && !x.pid); S.enqTab = { [enqKey(q)]: 'contract' }; save(); location.hash = '#enq-' + enqKey(q); }); await pg.waitForTimeout(400);
   await pg.click('button[data-act=createProj]'); await pg.waitForTimeout(300);
   if (await pg.evaluate(() => S.enquiries.some(x => x.won && x.pid))) fails.push('Create project worked without a project name');
@@ -27,10 +29,10 @@ const { chromium } = require('playwright'); const path = require('path');
   if (!pid) fails.push('Create project with this WBS did not create a project');
   else {
     await pg.evaluate(pid => { location.hash = '#project-' + pid.toLowerCase(); }, pid); await pg.waitForTimeout(400);
-    await pg.click('main .acts [data-act=projEdit]'); await pg.fill('#f-short', 'Smoke test edit'); await pg.click('#mform footer .btn.pri'); await pg.waitForTimeout(200);
+    await hd('projEdit'); await pg.fill('#f-short', 'Smoke test edit'); await pg.click('#mform footer .btn.pri'); await pg.waitForTimeout(200);
     if (await pg.evaluate(pid => P(pid).short, pid) !== 'Smoke test edit') fails.push('Edit project did not save');
     const code = await pg.evaluate(pid => P(pid).code, pid);
-    await pg.click('main .acts [data-act=projDel]'); await pg.fill('#f-code', code); await pg.fill('#f-why', 'smoke test'); await pg.click('#mform footer .btn.pri'); await pg.waitForTimeout(300);
+    await hd('projDel'); await pg.fill('#f-code', code); await pg.fill('#f-why', 'smoke test'); await pg.click('#mform footer .btn.pri'); await pg.waitForTimeout(300);
     if (await pg.evaluate(pid => !!P(pid), pid)) fails.push('Delete project did not delete');
     await pg.evaluate(() => { location.hash = '#projects'; }); await pg.waitForTimeout(300);
     await pg.click('[data-act=projRestore]'); await pg.click('#mform footer .btn.pri'); await pg.waitForTimeout(300);

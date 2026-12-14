@@ -204,14 +204,16 @@ function u15StartSteps(p) {
   if (!canSee('diary')) L.filter(x => x.k === 'site').forEach(x => { x.noLink = true; });
   return L;
 }
+/* the start steps still open, as "Next step" rows (shown in the project's Next step box, ux17.js) */
+const u15StartItems = L => L.filter(x => !x.done && x.nx).map(x => ({ t: x.nx.t, s: x.nx.s, tone: x.nx.tone || (x.st === 'cur' ? 'warn' : ''), btn: x.noLink ? '' : x.nx.btn, href: x.href, act: x.act, d: x.d }));
 V.project = (o => id => {
   const s = o(id); if (typeof s !== 'string') return s;
   try {
     const p = P(String(id).toUpperCase()); if (!p || !entOk(p) || p.stage >= 8 || ((S.pTab || {})[p.id] || 'overview') !== 'overview') return s;
     const L = u15StartSteps(p); if (L.every(x => x.done)) return s;
     const R = u15Dom(s), body = R.querySelector('.ptab-body'); if (!body) return s;
-    const items = L.filter(x => !x.done && x.nx).map(x => ({ t: x.nx.t, s: x.nx.s, tone: x.nx.tone || (x.st === 'cur' ? 'warn' : ''), btn: x.noLink ? '' : x.nx.btn, href: x.href, act: x.act, d: x.d }));
-    body.insertBefore(u15Dom(u15Bar(L, { label: 'Before site starts', cls: 'u15start' }) + u15Next('start:' + p.id, items, false, 'Before site can start')), body.firstChild);
+    /* phase 3: what is missing is listed in the project's "Next step" box (ux17.js), so only the bar is added here */
+    body.insertBefore(u15Dom(u15Bar(L, { label: 'Before site starts', cls: 'u15start' })), body.firstChild);
     return u15Html(R);
   } catch (x) { console.error('ux15 project', x); return s; }
 })(V.project);
@@ -532,7 +534,7 @@ function u15HoLeft(p) {
     Object.entries(by).forEach(([k, L]) => { const t0 = L.map(s => s.target).filter(Boolean).sort()[0], late = t0 && t0 < TODAY;
       out.push({ tone: late ? 'bad' : 'warn', t: `${L.length} snag${L.length > 1 ? 's' : ''} open — ${e(k)}`, s: `Site Engineer re-inspects and closes each one${t0 ? ` · ${late ? 'past the target' : 'target'} ${fds(t0)}` : ''}`, btn: 'Show the snags', act: 'u15Go', d: { to: 'snag' } }); });
     if (miss.length) out.push({ tone: 'warn', t: `${miss.length} handover document${miss.length > 1 ? 's' : ''} to collect`, s: `PM – Civil · ${miss.slice(0, 3).map(x => e(x.d)).join(', ')}${miss.length > 3 ? ' …' : ''} — a missing statutory document goes to the MD`, btn: 'Open the handover file', act: 'u15Go', d: { to: 'hf' } });
-    if (!out.length) out.push({ tone: 'warn', t: 'Ready for handover — pass the handover gate', s: 'Project Planning Head or MD · on the project’s Lifecycle tab', btn: canSee('projects') ? 'Open lifecycle' : '', href: '#project/' + pid, act: 'pTab', d: { pid, v: 'lifecycle' } });
+    if (!out.length) out.push({ tone: 'warn', t: 'Ready for handover — pass the handover gate', s: 'Project Planning Head or MD · on the project page', btn: canSee('projects') ? 'Open the project' : '', href: '#project/' + pid, act: 'pTab', d: { pid, v: 'lifecycle' } });
   } else {
     (S.dlp || []).filter(x => x.pid === pid && !x.closed).forEach(x => out.push({ tone: x.target && x.target < TODAY ? 'bad' : 'warn', t: `${e(x.id)} — ${e(String(x.d || '').slice(0, 80))}`, s: `PM – Civil${x.target ? ` · target ${fds(x.target)}${x.target < TODAY ? ' — overdue' : ''}` : ''}`, btn: 'Show', act: 'u15Go', d: { to: 'dlp' } }));
     if (open.length) out.push({ tone: 'warn', t: `${open.length} snag${open.length > 1 ? 's' : ''} from handover still open`, s: 'Site Engineer re-inspects and closes each one', btn: 'Show the snags', act: 'u15Go', d: { to: 'snag' } });

@@ -9,7 +9,7 @@ const TL_MAP = {
     [/^Projects in pre-construction/, 'go:#projects'], [/^Budget under approval/, 'go:#approvals'], [/^Comparative statements/, 'card:Comparative statements'], [/^Open pre-construction tasks/, 'go:#tasks']],
   ratelib: [[/^(Standard analyses|Match the chart|Chart sheets to review)/, 'tab:rlTab:lib|card:Library'], [/^Used in enquiries/, 'tab:rlTab:lib|card:Enquiry rate analyses']],
   wbs: [[/^(WBS progress|Elements|Complete|In progress|Linked to DPR)/, 'tab:wbsTab:struct']],
-  tasks: [[/^(Open tasks|Overdue|Completed on time|Due in 7 days|Beyond WBS finish)/, 'tab:taskView:list'], [/^Waiting for approval/, 'tab:taskView:approve'], [/^Waiting for verification/, 'tab:taskView:verify'], [/^Post-baseline cost impact/, 'tab:taskView:late']],
+  tasks: [[/^(Open tasks|Overdue|Completed on time|Due in 7 days|Beyond WBS finish)/, 'tab:taskView:list'], [/^Waiting for approval/, 'tab:taskShow:approve'], [/^Waiting for verification/, 'tab:taskShow:verify'], [/^Post-baseline cost impact/, 'go:#reports?repTab=late']],
   mb: [[/^Waiting verification/, 'tab:mbTab:queue'], [/^Verified (this week|with change)/, 'tab:mbTab:book'], [/^Returned to site/, 'tab:mbTab:returned']],
   labour: [[/^(Present|Attendance)/, 'tab:labTab:att'], [/^Man-days/, 'tab:labTab:ts'], [/^Contractors on site/, 'tab:labTab:att|card:Contract Labour']],
   quality: [[/^(Open NCRs|Rework cost)/, 'card:Non-Conformance Register'], [/^28-day cube/, 'card:Test Register'], [/^Checklists awaiting/, 'card:Inspection checklists']],

@@ -95,10 +95,10 @@ function mUsers() {
       return card('Users', table(C, act), '<span class="sm muted">Sign in as a user to see the app exactly as they will: only their modules and their projects.</span>', true) + (ina.length ? card(`Inactive users (${ina.length})`, table(C, ina), '<span class="sm muted">They cannot sign in. Edit a user to make them active again.</span>', true) : ''); })();
 }
 function modChecks(sel, prefix) {
-  return NAV.map(([g, col, items]) => `<fieldset class="modset"><legend style="color:${col}">${g}</legend>${items.filter(([k]) => k !== 'setup').map(([k, t]) => `<label><input type="checkbox" name="${prefix}${k}" ${sel.includes(k) ? 'checked' : ''}> ${e(t)}</label>`).join('')}</fieldset>`).join('');
+  return NAV.map(([g, col, items]) => `<fieldset class="modset"><legend style="color:${col}">${g}</legend>${items.filter(([k]) => k !== 'setup' && k !== 'glossary').map(([k, t]) => `<label><input type="checkbox" name="${prefix}${k}" ${sel.includes(k) ? 'checked' : ''}> ${e(t)}</label>`).join('')}</fieldset>`).join('');
 }
 function mRoles() {
-  const mods = NAV.flatMap(([g, col, items]) => items.filter(([k]) => k !== 'setup').map(([k, t]) => ({ g, col, k, t })));  /* Setup opens for whoever has one of its parts */
+  const mods = NAV.flatMap(([g, col, items]) => items.filter(([k]) => k !== 'setup' && k !== 'glossary').map(([k, t]) => ({ g, col, k, t })));  /* Setup opens for whoever has one of its parts */
   return rule('Tick the modules each role can see. Users get their role’s modules unless a custom set is given on the user. MD always has full access. Project visibility is set per user (all projects, by location or by project).') +
     card('Role access matrix', `<div class="tbl"><table class="racc"><thead><tr><th>Module</th>${ROLES.map(r => `<th><span>${e(r)}</span><div class="sm muted">${S.users.filter(u => u.role === r && u.active).length} user(s)</div></th>`).join('')}</tr></thead><tbody>${mods.map((m, i) => `${i === 0 || mods[i - 1].g !== m.g ? `<tr class="grp"><td colspan="${ROLES.length + 1}" style="color:${m.col}"><span class="grpl">${e(m.g)}</span></td></tr>` : ''}<tr><td>${e(m.t)}</td>${ROLES.map(r => `<td><input type="checkbox" aria-label="${e(r)} – ${e(m.t)}" data-racc="${e(r)}|${m.k}" ${r === 'MD' || (S.roleAcc[r] || []).includes(m.k) ? 'checked' : ''} ${r === 'MD' ? 'disabled' : ''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>`, '', true);
 }
