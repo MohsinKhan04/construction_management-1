@@ -174,11 +174,24 @@ const LANG_HI = {
   'Handed over': 'Handover ho gaya', 'Retention released': 'Retention release', 'recorded': 'record hue', 'none recorded': 'koi record nahi',
   'walk the site with the client': 'client ke saath site par ghoomein', 're-verified': 'dobara check hue', 'all available': 'sab mil gaye', 'not ready': 'taiyaar nahi',
   'starts at handover': 'handover ke baad shuru', 'after the DLP': 'DLP ke baad', 'handover gate passed': 'handover gate paar', 'Show the snags': 'Snags dikhayein',
-  'Open the handover file': 'Handover file kholein'
+  'Open the handover file': 'Handover file kholein',
+
+  /* menu and page layout (construction screens, phase 3) */
+  'More ▾': 'Aur ▾', 'More actions': 'Aur options', 'Show fewer figures': 'Kam aankde dikhayein', 'Show more': 'Aur dikhayein', 'Show': 'Dikhayein',
+  'Glossary': 'Shabdkosh (Glossary)', 'Words explained': 'Shabdon ka matlab', 'All tasks': 'Saare tasks', 'Money': 'Paisa',
+  'Open on site': 'Site par baaki', 'See every stage': 'Saare stage dekhein', 'Act today': 'Aaj karein', 'Same-day attention': 'Aaj hi dekhna hai',
+  'Late — escalated': 'Der — upar bheja gaya', 'Past the time the SOP allows; now with the next level': 'SOP ke samay se der; ab agle level ke paas',
+  'Follow up': 'Follow up karein', 'Coming due or needs a follow-up': 'Jaldi karna hai ya follow-up chahiye', 'Addressed to me': 'Mere liye',
+  'No open alerts.': 'Koi khula alert nahi.', 'Submitted': 'Bhej diya', 'Verified': 'Verify hua',
+  'Last 14 days': 'Pichhle 14 din', 'all filed': 'sab bhari', 'due': 'aaj', 'approved': 'approve hui', 'waiting for approval': 'approval ka intezaar',
+  'returned': 'wapas aayi', 'no DPR': 'DPR nahi', 'Click a day to open its DPR or to enter a missing one.': 'Din par click karein — uski DPR khulegi, ya chhooti DPR bharein.',
+  'Latest daily reports': 'Haal ki daily reports', 'Show only the latest 7': 'Sirf latest 7 dikhayein', 'Days without a DPR — last 30 days': 'Pichhle 30 din — jin dinon DPR nahi bhari',
+  'Daily reports': 'Roz ki reports', 'Incidents': 'Incidents (durghatna)', 'Report incident': 'Incident report karein', 'Points OK': 'Points theek', 'Result': 'Natija', 'Signed': 'Sign hua',
+  'Daily log': 'Roz ka log', 'Breakdown / service': 'Kharabi / service', '+ Breakdown / service': '+ Kharabi / service', '+ Log entry': '+ Entry likhein'
 };
 /* words that mean an action on a button but a state elsewhere ("Open" button = Kholein, "Open" status = Khula) */
 const LANG_BTN = { 'Open': 'Kholein', 'Close': 'Band karein', 'Save': 'Save karein', 'Submit': 'Bhejein', 'Edit': 'Badlein', 'Delete': 'Hatayein', 'Change': 'Badlein',
-  'View': 'Dekhein', 'Schedule': 'Fix karein', 'Clear': 'Clear', 'Call': 'Call karein', 'Done': 'Ho gaya', 'Reschedule': 'Tareekh badlein' };
+  'View': 'Dekhein', 'Schedule': 'Fix karein', 'Clear': 'Clear', 'Call': 'Call karein', 'Done': 'Ho gaya', 'Reschedule': 'Tareekh badlein', 'Log': 'Likhein' };
 /* patterns for text with a number or a name in it — the number / name is kept as it is */
 const LANG_RX = [
   [/^Today's daily report — (.+)$/, 'Aaj ki daily report — $1'],
@@ -212,6 +225,9 @@ const LANG_RX = [
   [/^(\d+) with the QE$/, '$1 QE ke paas'], [/^(\d+) concession with the MD$/, '$1 concession MD ke paas'], [/^(\d+) for the Planning Head$/, '$1 Planning Head ke paas'],
   [/^(\d+) open · (\d+) over (\d+) days$/, '$1 baaki · $2 ko $3 din se zyada'], [/^(\d+) with the client$/, '$1 client ke paas'], [/^(\d+) reply overdue$/, '$1 ka jawab der se'], [/^(\d+) to acknowledge$/, '$1 ko acknowledge karna hai'],
   [/^with (PM – Civil|MD|Project Planning Head|PM – Commercial|Quality Engineer)$/, '$1 ke paas'],
+  /* menu and page layout (construction screens, phase 3) */
+  [/^(\d+) days? missing$/, '$1 din ki DPR nahi'], [/^Show (\d+) more$/, '$1 aur dikhayein'], [/^Show (\d+) more figures?$/, '$1 aur aankde dikhayein'],
+  [/^(\d+) of (\d+) · click a row to open$/, '$2 mein se $1 · kholne ke liye line par click karein'],
   [/^(.+?) · (\d+)$/, (m, a, n) => Object.prototype.hasOwnProperty.call(LANG_HI, a) ? LANG_HI[a] + ' · ' + n : m],
 ];
 

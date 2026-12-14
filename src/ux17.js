@@ -436,3 +436,293 @@ parseRoute = (o => function () {
 })(parseRoute);
 
 window.erpPost = (o => () => { if (o) o(); try { u17RepCrumb(); } catch (x) { console.error('ux17 crumb', x); } })(window.erpPost);
+
+/* ---------- M. Daily site diary: a 14-day strip on top (filed or missing, per project on site), then the latest 7 DPRs with
+              "Show 7 more" (review: "A 14-day strip on top (filled or missing), then the latest 7 DPRs with 'Show more'").
+              Same projects and days as "Days without a DPR" below: stages 6–8, from the project start, Sundays count
+              (owner, 6 Dec 2026: the DPR date list includes Sundays). A missing day can be entered while the DPR form allows
+              it (not locked by the 48-hour rule — PM – Civil unlocks older days on Work verification). ---------- */
+const U17_DSTEP = 7;
+function u17Strip() {
+  const ps = projs().filter(p => p.stage >= 6 && p.stage <= 8 && (S.pf === 'ALL' || S.pf === p.id)); if (!ps.length) return '';
+  const days = []; for (let k = 13; k >= 0; k--) days.push(addDays(TODAY, -k));
+  const can = canSee('diary') && typeof dprForm === 'function';
+  const hd = `<div class="u17sr u17sh" aria-hidden="true"><span class="u17sp"></span>${days.map(d => `<span class="u17sd${d === TODAY ? ' u17st' : ''}"><i>${WDAY[dow(d)].slice(0, 2)}</i><b>${+d.slice(8)}</b></span>`).join('')}</div>`;
+  const rows = ps.map(p => {
+    const by = {}; S.dprs.forEach(d => { if (d.pid === p.id) by[d.date] = d; }); let miss = 0;
+    const cells = days.map(d => { const x = by[d], lab = `${fds(d)}, ${WDAY[dow(d)]}`, sm = `<small>${WDAY[dow(d)].slice(0, 2)} ${+d.slice(8)}</small>`;   /* the day, shown in the cell on phones */
+      if (x) { const st = dprSt(x), cls = st === 'Approved' ? 'ok' : st === 'Returned' ? 'ret' : 'wait', w = st === 'Approved' ? 'approved' : st === 'Returned' ? 'returned' : 'waiting for approval';
+        return `<button type="button" class="u17sc ${cls}" data-act="viewDpr" data-id="${e(x.id)}" title="DPR of ${lab} — ${w}" aria-label="DPR of ${lab}, ${w}">${sm}✓</button>`; }
+      if (p.start && d < p.start) return `<span class="u17sc na" title="${lab} — before the site started">${sm}</span>`;
+      if (d === TODAY) return can ? `<button type="button" class="u17sc due" data-act="uxDprDay" data-pid="${p.id}" data-date="${d}" title="Today's DPR is due by 6:30 pm — click to fill it" aria-label="Today's DPR, due by 6:30 pm">${sm}due</button>` : `<span class="u17sc due" title="Today's DPR is due by 6:30 pm">${sm}due</span>`;
+      miss++;
+      return can && !dprLocked(p.id, d) ? `<button type="button" class="u17sc miss" data-act="uxDprDay" data-pid="${p.id}" data-date="${d}" title="No DPR for ${lab} — click to enter it" aria-label="No DPR for ${lab}, enter it">${sm}✗</button>`
+        : `<span class="u17sc miss" title="No DPR for ${lab} — locked after 48 hours; PM – Civil can unlock it">${sm}✗</span>`; });
+    return `<div class="u17sr"><span class="u17sp"><b title="${e(p.short)}">${e(p.short)}</b><span class="u17sm${miss ? '' : ' ok'}">${miss ? `${miss} day${miss > 1 ? 's' : ''} missing` : 'all filed'}</span></span>${cells.join('')}</div>`; }).join('');
+  return card('Last 14 days', `<div class="u17strip" role="group" aria-label="Daily reports of the last 14 days">${hd}${rows}</div>` +
+    `<p class="u17slg"><span><i class="u17sc ok">✓</i>approved</span><span><i class="u17sc wait">✓</i>waiting for approval</span><span><i class="u17sc ret">✓</i>returned</span><span><i class="u17sc miss">✗</i>no DPR</span><span class="muted">Click a day to open its DPR or to enter a missing one.</span></p>`);
+}
+V.diary = (o => (...a) => {
+  const s = o(...a); if (typeof s !== 'string') return s;
+  try {
+    const R = u15Dom(s), ls = [...R.children].find(x => x.matches('section.card') && x.querySelector('.dprlist')); if (!ls) return s;
+    const st = u17Strip(); if (st) ls.before(u15Dom(st));
+    const trs = [...ls.querySelectorAll('.dprlist tbody > tr')], n = Math.max(U17_DSTEP, +S.diaryOpen || 0), tot = inPf(S.dprs).length;
+    trs.slice(n).forEach(x => x.remove());
+    const sh = Math.min(n, trs.length), more = tot > sh;   /* the base list follows S.diaryOpen (app.js), so the next rows are there */
+    const h3 = ls.querySelector(':scope > header h3'); if (h3) h3.textContent = 'Latest daily reports';
+    const nt = ls.querySelector(':scope > header .row'); if (nt) nt.innerHTML = `<span class="sm muted">${sh} of ${tot} · click a row to open</span>`;
+    if (more || n > U17_DSTEP) ls.querySelector(':scope > .bd').insertAdjacentHTML('beforeend', `<div class="u17lm">${more ? `<button type="button" class="btn sm" data-act="u17DiaryMore">Show ${Math.min(U17_DSTEP, tot - sh)} more</button>` : ''}${n > U17_DSTEP ? '<button type="button" class="u17lnk" data-act="u17DiaryMore" data-v="0">Show only the latest 7</button>' : ''}</div>`);
+    return u15Html(R);
+  } catch (x) { console.error('ux17 diary', x); return s; }
+})(V.diary);
+ACT15.u17DiaryMore = d => { S.diaryOpen = d.v === '0' ? 0 : Math.max(U17_DSTEP, +S.diaryOpen || 0) + U17_DSTEP; rerender(); };
+
+/* ---------- N. Equipment & machinery: one orange button per tab (Register: + Equipment, Daily log: + Log entry, Maintenance:
+              + Breakdown / service), one action per register row (Log; "Breakdown / service" under ⋯), and the 4 figures
+              that belong to the tab first (the other two under "Show 2 more figures"). Figures unchanged. ---------- */
+const U17_EQK = { reg: ['On site', 'Breakdowns', 'Utilisation', 'Hire'], log: ['Utilisation', 'Idle', 'Fuel', 'On site'], maint: ['Breakdowns', 'On site', 'Utilisation', 'Idle'], hire: ['Hire', 'Utilisation', 'Idle', 'Fuel'] };
+U13_MAIN.equipment = () => ({ reg: 'eqNew', log: 'eqLogNew', maint: 'eqMaintNew' })[S.eqTab || 'reg'] || '';
+V.equipment = (o => (...a) => {
+  const s = o(...a); if (typeof s !== 'string') return s;
+  try {
+    const tab = S.eqTab || 'reg', R = u15Dom(s), ph = u15Kid(R, x => x.classList.contains('ph')), kp = u15Kid(R, x => x.classList.contains('kpis'));
+    if (tab === 'maint' && ph) { const ac = ph.querySelector('.acts'); if (ac && !ac.querySelector('[data-act="eqMaintNew"]')) ac.insertAdjacentHTML('beforeend', '<button class="btn" data-act="eqMaintNew">+ Breakdown / service</button>'); }
+    if (kp) { const ks = [...kp.children].filter(x => x.matches('.kpi')), lab = x => ((x.querySelector('.l') || {}).textContent || '').trim(), ord = U17_EQK[tab] || [];
+      const rank = x => { const i = ord.findIndex(w => lab(x).startsWith(w)); return i < 0 ? 99 : i; };
+      ks.map((x, i) => [x, i]).sort((p, q) => rank(p[0]) - rank(q[0]) || p[1] - q[1]).forEach(([x]) => kp.appendChild(x)); }
+    if (tab === 'reg') u14Fold(R, 'td > .row', '[data-act="eqLogNew"]');
+    return u15Html(R);
+  } catch (x) { console.error('ux17 equipment', x); return s; }
+})(V.equipment);
+
+/* ---------- O. Safety: tabs Daily reports · Checklists · Incidents (review). Orange "+ Daily safety report" (on Checklists:
+              "+ Safety checklist"); "Report incident" (was "+ Incident report") stays in view as a red outline button on
+              every tab. The Checklists tab lists the checklists made from Safety templates (Setup › Project templates ›
+              Checklists) — the same records as before, nothing new is stored. Open tab: screen-only S.safTab. ---------- */
+const U17_SAFK = { daily: ['Toolbox talks', 'Active permits', 'Man-days', 'Lost-time'], chk: ['Toolbox talks', 'Active permits', 'Man-days', 'Lost-time'], inc: ['Lost-time', 'Near-misses', 'First-aid', 'Man-days'] };
+const u17SafTab = () => ['daily', 'chk', 'inc'].includes(S.safTab) ? S.safTab : 'daily';
+const u17SafChk = () => { const cat = id => (S.clMaster || []).find(m => m.id === id); return inPf(S.checklists || []).filter(x => (cat(x.tpl) || {}).cat === 'Safety'); };
+const u17IncOpen = i => { const st = typeof sirSt === 'function' ? sirSt(i) : (i.closed ? 'Closed' : 'Open'); return st !== 'Closed' && st !== 'Cancelled'; };
+U13_MAIN.safety = () => u17SafTab() === 'chk' ? 'clUse' : 'newSafRep';
+V.safety = (o => (...a) => {
+  const s = o(...a); if (typeof s !== 'string') return s;
+  try {
+    const tab = u17SafTab(), R = u15Dom(s), ph = u15Kid(R, x => x.classList.contains('ph')), kp = u15Kid(R, x => x.classList.contains('kpis'));
+    const h3 = x => ((x.querySelector(':scope > header h3') || {}).textContent || '').trim();
+    const kids = [...R.children], g2 = kids.find(x => x.matches('.grid.g2')), reg = kids.find(x => x.matches('section.card') && /^Incident register/.test(h3(x))), dr = kids.find(x => x.matches('section.card') && /^Daily safety reports/.test(h3(x)));
+    R.querySelectorAll('[data-act="newSir"]').forEach(b => { b.textContent = 'Report incident'; if (b.closest('.ph')) b.classList.add('u16keep'); });
+    if (kp) { const ks = [...kp.children].filter(x => x.matches('.kpi')), lab = x => ((x.querySelector('.l') || {}).textContent || '').trim(), ord = U17_SAFK[tab];
+      const rank = x => { const i = ord.findIndex(w => lab(x).startsWith(w)); return i < 0 ? 99 : i; };
+      ks.map((x, i) => [x, i]).sort((p, q) => rank(p[0]) - rank(q[0]) || p[1] - q[1]).forEach(([x]) => kp.appendChild(x)); }
+    const CL = u17SafChk(), nOpen = inPf(S.incidents || []).filter(u17IncOpen).length;
+    const tabs = `<div class="tabs" role="tablist" aria-label="Safety">${[['daily', 'Daily reports', 0, ''], ['chk', 'Checklists', CL.length, ''], ['inc', 'Incidents', nOpen, `${nOpen} open`]].map(([k, l, n, t]) => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="safTab" data-v="${k}"${t ? ` title="${t}"` : ''}>${l}${n ? ` <span class="u17n">${n}</span>` : ''}</button>`).join('')}</div>`;
+    [g2, reg, dr].forEach(x => { if (x) x.remove(); });
+    let body = '';
+    if (tab === 'daily') body = (dr ? dr.outerHTML : '') + (g2 ? g2.outerHTML : '');
+    else if (tab === 'inc') body = reg ? reg.outerHTML : '';
+    else body = card('Safety checklists ' + code('S-04'), table([
+      { t: 'Date', f: x => `<b>${fds(x.date)}</b><div class="sm muted">${code(x.id)}</div>` },
+      { t: 'Checklist', f: x => `<b>${e(x.type)}</b><div class="sm muted">${e(pname(x.pid))} · ${e(x.loc || '')}</div>` },
+      { t: 'Points OK', f: x => e(x.items || '') },
+      { t: 'Result', f: x => x.status === 'Signed' ? pill('Signed', 'good') : pill(x.status || 'Rework', 'bad') + (x.hold ? `<div class="sm" style="color:var(--bad);white-space:normal;max-width:320px">Not OK: ${e(x.hold)}</div>` : '') },
+    ], CL.slice(0, 100), { empty: 'No safety checklist yet — use “+ Safety checklist” for the daily inspection (S-04).' }), `<span class="sm muted">${CL.length} checklist${CL.length === 1 ? '' : 's'}${CL.length > 100 ? ' · latest 100 shown' : ''}</span>`, true);
+    const at = kp || ph; if (at) at.after(u15Dom(tabs + body)); else R.appendChild(u15Dom(tabs + body));
+    const ac = ph && ph.querySelector('.acts'), sir = ac && ac.querySelector(':scope > [data-act="newSir"]'), mn = ac && ac.querySelector(`:scope > [data-act="${U13_MAIN.safety()}"]`);
+    if (sir) ac.appendChild(sir); if (mn) ac.appendChild(mn);   /* … · Report incident · main (orange) at the right, as on every page */
+    return u15Html(R);
+  } catch (x) { console.error('ux17 safety', x); return s; }
+})(V.safety);
+ACT15.safTab = d => { S.safTab = d.v; rerender(); };
+
+/* ---------- P. Work verification (Measurement Book): one "Verify" per queue row (Verify with change / Reject under ⋯), tick
+              several lines and "Verify selected" (each line verified exactly as its own Verify button does), and the
+              Measurement Book grouped by WBS item with its BOQ item numbers — latest 3 entries per item, "Show all N
+              entries", 20 items at a time. The project picker and "Unlock a back-dated DPR" move into the page header.
+              Screen-only: S.mbgOpen (items shown), S.mbxOpen (items opened). ---------- */
+const U17_MBG = 20, U17_MBE = 3;
+function u17MbBook(pf) {
+  const ver = allLines(pf).filter(x => VOK(vsOf(x.a))), G = {};
+  ver.forEach(x => { const k = x.d.pid + '|' + (x.el ? x.el.c : '~' + (x.a.n || x.a.a || '')); (G[k] = G[k] || { k, pid: x.d.pid, el: x.el, n: x.a.n || x.a.a || '', L: [] }).L.push(x); });
+  const gs = Object.values(G); gs.forEach(g => { g.L.sort((a, b) => b.d.date.localeCompare(a.d.date) || String(b.a.vat || '').localeCompare(String(a.a.vat || ''))); g.last = g.L[0].d.date; });
+  gs.sort((a, b) => b.last.localeCompare(a.last) || String(a.el ? a.el.c : a.n).localeCompare(String(b.el ? b.el.c : b.n), undefined, { numeric: true }));
+  const nG = Math.max(U17_MBG, +S.mbgOpen || 0), open = S.mbxOpen || {};
+  const cols = [
+    { t: 'Date', f: x => `<b>${fds(x.d.date)}</b><div class="sm muted">${WDAY[dow(x.d.date)]}</div>` },
+    { t: 'Location', f: x => `<span class="sm">${e(x.a.loc || '—')}</span>` },
+    { t: 'Submitted', num: 1, f: x => fq(+x.a.q0 || +x.a.act, x.a.u) },
+    { t: 'Verified', num: 1, f: x => `<b>${fq(+x.a.act, x.a.u)}</b> ${e(x.a.u || '')}` },
+    { t: 'Change reason', f: x => vsOf(x.a) === 'Verified with change' ? `<span class="sm">${e(x.a.vr || '')}</span>` : '' },
+    { t: 'Verified by', f: x => `<span class="sm">${e(x.a.vby || '')}</span><div class="code">${fdt(x.a.vat)}</div>` },
+    { t: '', f: x => `<button class="btn sm" data-act="mbRev" data-k="${lkey(x)}">Reverse</button>` }];
+  const body = gs.slice(0, nG).map(g => { const c = (S.contracts || {})[g.pid], nos = g.el && c ? c.items.filter(it => it.wbs === g.el.c).map(it => it.no) : [], all = !!open[g.k];
+    return `<div class="u17mbg"><div class="u17mbh"><b>${g.el ? `${code(g.el.c)} ${e(g.el.n)}` : e(g.n)}</b><span class="sm muted">${e(pname(g.pid))}${nos.length ? ` · BOQ item${nos.length > 1 ? 's' : ''} ${e(nos.join(', '))}` : g.el ? '' : ' · not linked to a WBS item'} · ${g.L.length} entr${g.L.length === 1 ? 'y' : 'ies'} · latest ${fds(g.last)}</span></div>` +
+      table(cols, all ? g.L : g.L.slice(0, U17_MBE)) +
+      (g.L.length > U17_MBE ? `<div class="u17lm"><button type="button" class="u17lnk" data-act="u17MbOpen" data-g="${e(g.k)}">${all ? 'Show the latest ' + U17_MBE : `Show all ${g.L.length} entries`}</button></div>` : '') + '</div>'; }).join('');
+  const more = gs.length > nG ? `<div class="u17lm"><button type="button" class="btn sm" data-act="u17MbMore">Show ${Math.min(U17_MBG, gs.length - nG)} more items</button><span class="sm muted">${nG} of ${gs.length} items</span></div>` : '';
+  return card('Measurement Book — verified quantities by item', ver.length ? body + more : '<div class="empty">No verified quantities yet.</div>',
+    `<span class="sm muted">${ver.length} verified line${ver.length === 1 ? '' : 's'} in ${gs.length} item${gs.length === 1 ? '' : 's'} · totals per BOQ item: “MB abstract by BOQ item”. Corrections are made by PM – Civil with a reason; the original stays in the record.</span>`, true);
+}
+V.mb = (o => (...a) => {
+  const s = o(...a); if (typeof s !== 'string') return s;
+  try {
+    const tab = S.mbTab || 'queue', pf = S.pf && S.pf !== 'ALL' ? S.pf : null, R = u15Dom(s), ph = u15Kid(R, x => x.classList.contains('ph')), ac = ph && ph.querySelector('.acts');
+    const sel = u15Kid(R, x => x.matches('select[data-bind="pf"]')), un = u15Kid(R, x => x.matches('.row') && !!x.querySelector('[data-act="dprUnlock"]'));
+    if (ac) { if (sel) ac.appendChild(sel);
+      if (un) { const b = un.querySelector('[data-act="dprUnlock"]'); b.classList.remove('sm'); b.type = 'button'; b.textContent = 'Unlock a back-dated DPR'; b.title = 'DPRs older than 48 hours are filed only after PM – Civil unlocks them (SOP-BIL-001 §5)'; ac.appendChild(b); un.remove(); } }
+    const tb = u15Kid(R, x => x.classList.contains('tabs')), kp = u15Kid(R, x => x.classList.contains('kpis'));
+    if (tb && kp) kp.before(tb);   /* header · Site day to bill · Next step · tabs · figures · list */
+    const cd = [...R.children].find(x => x.matches('section.card') && /^(DPR lines waiting|Measurement Book)/.test(((x.querySelector(':scope > header h3') || {}).textContent || '').trim()));
+    if (tab === 'queue' && cd) {
+      const trs = [...cd.querySelectorAll('tbody > tr')].filter(r => r.querySelector('[data-act="mbV"]'));
+      if (trs.length) {
+        trs.forEach(r => { const k = r.querySelector('[data-act="mbV"]').dataset.k; r.insertAdjacentHTML('afterbegin', `<td class="u17ckc"><input type="checkbox" class="u17ck" data-k="${e(k)}" aria-label="Select this line"></td>`); });
+        const hr = cd.querySelector('thead > tr'); if (hr) hr.insertAdjacentHTML('afterbegin', '<th class="u17ckc" data-ml="Select"><input type="checkbox" class="u17cka" aria-label="Select every line shown"></th>');
+        u14Fold(cd, 'td > .row', '[data-act="mbV"]');
+        const all = cd.querySelector(':scope > header [data-act="mbVAll"]');
+        const vs = '<button type="button" class="btn sm" data-act="u17VSel" disabled>✓ Verify selected</button>';
+        if (all) all.insertAdjacentHTML('beforebegin', vs); else { const hrow = cd.querySelector(':scope > header .row'); if (hrow) hrow.insertAdjacentHTML('afterbegin', vs); }
+      }
+    }
+    if (tab === 'book' && cd) cd.replaceWith(u15Dom(u17MbBook(pf)));
+    return u15Html(R);
+  } catch (x) { console.error('ux17 mb', x); return s; }
+})(V.mb);
+function u17VSelSync(root) {
+  const bs = [...root.querySelectorAll('.u17ck')], n = bs.filter(b => b.checked).length, b = root.querySelector('[data-act="u17VSel"]'), a = root.querySelector('.u17cka');
+  if (b) { b.disabled = !n; b.textContent = n ? `✓ Verify selected (${n})` : '✓ Verify selected'; }
+  if (a) { a.checked = !!n && n === bs.length; a.indeterminate = !!n && n < bs.length; }
+}
+document.addEventListener('change', ev => {
+  const t = ev.target; if (!t || !t.classList || !(t.classList.contains('u17ck') || t.classList.contains('u17cka'))) return;
+  const root = t.closest('section.card') || document;
+  if (t.classList.contains('u17cka')) root.querySelectorAll('.u17ck').forEach(b => { b.checked = t.checked; });
+  u17VSelSync(root);
+});
+Object.assign(ACT15, {
+  u17VSel: () => {
+    const ks = [...document.querySelectorAll('#work .u17ck:checked')].map(b => b.dataset.k), L = ks.map(findLine).filter(x => x && vsOf(x.a) === 'Submitted'); if (!L.length) { toast('Tick the lines to verify first'); return; }
+    asCivil(); L.forEach(x => { verifyLine(x); log(`Verified DPR ${fds(x.d.date)} · ${x.a.n || x.a.a}: ${x.a.act} ${x.a.u}`, x.d.pid, 'Verification'); });
+    toast(`${L.length} line${L.length > 1 ? 's' : ''} verified → Measurement Book`); rerender();
+  },
+  u17MbOpen: d => { S.mbxOpen = Object.assign({}, S.mbxOpen); if (S.mbxOpen[d.g]) delete S.mbxOpen[d.g]; else S.mbxOpen[d.g] = 1; rerender(); },
+  u17MbMore: () => { S.mbgOpen = Math.max(U17_MBG, +S.mbgOpen || 0) + U17_MBG; rerender(); },
+});
+
+/* ---------- Q. Accounts & Tally: one Day book table (date, voucher, project, particulars, amount) with a period row —
+              Today · This week · This month · or From–To —, 20 vouchers at a time ("Show 20 more"), and the voucher's
+              ledger lines in a side panel. "Tally XML" only on the Tally export tab (its own Masters / Vouchers buttons).
+              Vouchers, trial balance and figures are unchanged (same vouchers() for the same period). ---------- */
+const U17_LGN = 20, U17_LG0 = '2026-10-01';   /* U17_LG0: the page's own default start (acct.js), kept so the figures open as before */
+const u17LgPer = () => { const f = S.lgFrom || U17_LG0, t = S.lgTo || TODAY, mon = addDays(TODAY, -((dow(TODAY) + 6) % 7)), m1 = TODAY.slice(0, 8) + '01';
+  const R = { today: TODAY, week: mon, month: m1 }, c = S.lgPerSel;   /* the chip clicked wins when two give the same dates (a Monday, the 1st) */
+  return { f, t, on: t !== TODAY ? '' : c && R[c] === f ? c : f === TODAY ? 'today' : f === mon ? 'week' : f === m1 ? 'month' : '' }; };
+V.ledger = (o => (...a) => {
+  const s = o(...a); if (typeof s !== 'string') return s;
+  try {
+    const tab = S.lgTab || 'day', R = u15Dom(s), ph = u15Kid(R, x => x.classList.contains('ph')), ac = ph && ph.querySelector('.acts');
+    if (ac) { ac.querySelectorAll(':scope > label, :scope > input').forEach(x => x.remove()); const tx = ac.querySelector(':scope > [data-act="tallyX"]'); if (tx) tx.remove(); }
+    const pr = u17LgPer(), tb = u15Kid(R, x => x.classList.contains('tabs'));
+    const per = `<div class="tabs u17show u17per" role="group" aria-label="Period"><span class="u17showl">Period</span>${[['today', 'Today'], ['week', 'This week'], ['month', 'This month']].map(([k, l]) => `<button type="button" aria-pressed="${pr.on === k}" class="${pr.on === k ? 'on' : ''}" data-act="u17LgPer" data-v="${k}">${l}</button>`).join('')}` +
+      `<label class="u17dl" for="lgf">From</label><input type="date" id="lgf" value="${pr.f}" max="${TODAY}" data-bind="lgFrom"><label class="u17dl" for="lgt">to</label><input type="date" id="lgt" value="${pr.t}" data-bind="lgTo"></div>`;
+    const kp = u15Kid(R, x => x.classList.contains('kpis')); if (tb && kp) kp.before(tb);   /* tabs · period · figures of that period · list */
+    if (tb) tb.after(u15Dom(per));
+    if (tab === 'day') {
+      const cd = [...R.children].find(x => x.matches('section.card') && x.querySelector('.vlist'));
+      const VS = vouchers(pr.f, pr.t).slice().reverse(), n = Math.max(U17_LGN, +S.lgOpen || 0), sh = VS.slice(0, n);
+      const amt = v => v.lines.reduce((t, l) => t + l.dr, 0);
+      const h = card(`Day book · ${VS.length} voucher${VS.length === 1 ? '' : 's'}`, table([
+        { t: 'Date', f: v => `<b>${fds(v.date)}</b><div class="sm muted">${WDAY[dow(v.date)]}</div>` },
+        { t: 'Voucher', f: v => `${code(v.no)}<div class="sm muted">${e(v.type)}</div>` },
+        { t: 'Project', f: v => `<span class="sm">${e(pname(v.pid))}</span>` },
+        { t: 'Particulars', f: v => `<span class="sm">${e(v.narr)}</span>` },
+        { t: 'Amount', num: 1, f: v => `<b>${inr(amt(v))}</b>` },
+      ], sh, { empty: 'No vouchers in this period — pick another period above.', click: v => `data-act="u17Vch" data-no="${e(v.no)}" data-d="${v.date}"` }) +
+        (VS.length > n ? `<div class="u17lm"><button type="button" class="btn sm" data-act="u17LgMore">Show ${Math.min(U17_LGN, VS.length - n)} more</button><span class="sm muted">${n} of ${VS.length} · Excel has every voucher</span></div>` : ''),
+        `<span class="sm muted">${VS.length ? 'Newest first · click a voucher to see its entries' : ''}</span>`, true);
+      if (cd) cd.replaceWith(u15Dom(h)); else R.appendChild(u15Dom(h));
+    }
+    return u15Html(R);
+  } catch (x) { console.error('ux17 ledger', x); return s; }
+})(V.ledger);
+Object.assign(ACT15, {
+  u17LgPer: d => { const mon = addDays(TODAY, -((dow(TODAY) + 6) % 7)); S.lgFrom = d.v === 'today' ? TODAY : d.v === 'week' ? mon : TODAY.slice(0, 8) + '01'; S.lgTo = TODAY; S.lgPerSel = d.v; S.lgOpen = 0; rerender(); },
+  u17LgMore: () => { S.lgOpen = Math.max(U17_LGN, +S.lgOpen || 0) + U17_LGN; rerender(); },
+  u17Vch: d => {
+    const pr = u17LgPer(), v = vouchers(pr.f, pr.t).find(x => x.no === d.no && x.date === d.d); if (!v) { toast('This voucher is no longer in the period'); return; }
+    const dr = v.lines.reduce((t, l) => t + l.dr, 0), cr = v.lines.reduce((t, l) => t + l.cr, 0), rs = n => n ? '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+    drawer(`${e(v.type)} voucher ${code(v.no)}`, `<div class="u17vh"><div><span class="sm muted">Date</span><b>${fd(v.date)}</b></div><div><span class="sm muted">Project</span><b>${e(pname(v.pid))}</b></div><div class="u17vhw"><span class="sm muted">Narration</span><span>${e(v.narr)}</span></div></div>` +
+      `<div class="tbl"><table><thead><tr><th>Ledger</th><th>Group</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>${v.lines.map(l => `<tr><td>${l.dr ? '' : '<span class="muted">To </span>'}${e(l.led)}${(S.tallyMap || {})[l.led] && S.tallyMap[l.led].as ? `<div class="sm muted">Tally: ${e(S.tallyMap[l.led].as)}</div>` : ''}</td><td><span class="sm muted">${e(LGRP[l.g] || '')}</span></td><td class="num">${rs(l.dr)}</td><td class="num">${rs(l.cr)}</td></tr>`).join('')}</tbody>` +
+      `<tfoot><tr><th>Total</th><th></th><th class="num">${rs(dr)}</th><th class="num">${rs(cr)}</th></tr></tfoot></table></div>` +
+      `<p class="sm muted" style="margin:12px 0 0">Made from the project record — change the bill, receipt or GRN it comes from, not the voucher. It goes to Tally with the vouchers file (Tally export tab).</p>`);
+  },
+});
+
+/* ---------- R. SOP library: only the signed-in company's SOPs (the other company's SOPs are read after "Switch account"),
+              with the search box; "Approval limits" is read only here — they are changed in Setup › Approval rules (MD). ---------- */
+V.sops = (o => (...a) => {
+  const mine = S.ent === 'INH' ? 'INH' : 'EPC', cur = sopEntCur();
+  if (cur !== 'DOA' && cur !== mine) { S.sopEnt = mine; S.sopEntSel = S.ent; }   /* a stale pick of the other company (screen-only) */
+  const s = o(...a); if (typeof s !== 'string') return s;
+  try {
+    const R = u15Dom(s), tb = u15Kid(R, x => x.classList.contains('tabs'));
+    if (tb) tb.querySelectorAll('[data-act="sopEnt"]').forEach(b => { const v = b.dataset.v;
+      if (v === 'DOA') b.textContent = 'Approval limits';
+      else if (v !== mine) b.remove();
+      else { const n = (/·\s*(\d+)\s*$/.exec(b.textContent.trim()) || [])[1]; b.innerHTML = `${e(ACCT[mine].n)} SOPs${n ? ` <span class="u17n">${n}</span>` : ''}`; } });
+    if (sopEntCur() === 'DOA') {
+      const cd = [...R.children].find(x => x.matches('section.card') && x.querySelector('input[id^="doa-"]'));
+      if (cd) { cd.querySelectorAll('input[id^="doa-"]').forEach(i => { i.removeAttribute('data-bind'); i.disabled = true; });
+        const can = S.role === 'MD', r = cd.querySelector('.rule');
+        if (r) r.innerHTML = can ? 'Read only here. The MD changes these limits in <b>Setup › Approval rules</b>; a change applies at once to every rule, alert and approval route.' : 'Set by the MD in Setup › Approval rules. Here you can read the limits that apply to you.';
+        const hr = cd.querySelector(':scope > header .row'); if (can && hr) hr.insertAdjacentHTML('beforeend', '<a class="btn sm" href="#setup?cfgTab=rules">Change in Setup ›</a>'); }
+    }
+    return u15Html(R);
+  } catch (x) { console.error('ux17 sops', x); return s; }
+})(V.sops);
+
+/* ---------- S. Document register: one searchable table (code as a column) with filters for stage (the menu group of the
+              screen the document lives on), owner and how often (from the SOP's frequency text). Screen-only filters:
+              S.docStageSel, S.docOwnSel, S.docFreqSel; the search stays S.docQ. ---------- */
+const U17_DFQ = [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['start', 'At project start'], ['each', 'Each time it happens'], ['handover', 'At handover']];
+const u17DocFreq1 = f => /\bdaily\b/i.test(f) ? 'daily' : /\bweekly\b/i.test(f) ? 'weekly' : /\bmonthly\b/i.test(f) ? 'monthly'
+  : /\baward\b|project start|\bat start\b/i.test(f) ? 'start' : /^\s*(per|each|every|within|same day|at once|\d+ days? before)/i.test(f) ? 'each'
+  : /\bby \d+(st|nd|rd|th)\b/i.test(f) ? 'monthly' : /handover/i.test(f) ? 'handover' : '';
+const u17DocFreq = f => { f = String(f || ''); return u17DocFreq1(f.split(/[;,]/)[0]) || u17DocFreq1(f) || 'each'; };   /* the first phrase decides ("Each order; reviewed monthly" = each time) */
+const u17DocStage = d => { const r = DOCROUTE[String(d.code).slice(0, 4)], g = r && NAV.find(x => x[2].some(y => y[0] === r)); return g ? g[0] : 'Other'; };
+V.documents = (o => (...a) => {
+  const s = o(...a); if (typeof s !== 'string') return s;
+  try {
+    const R = u15Dom(s), q = (S.docQ || '').toLowerCase();
+    const stages = NAV.map(g => g[0]).filter(g => SOP.docs.some(d => u17DocStage(d) === g)).concat(SOP.docs.some(d => u17DocStage(d) === 'Other') ? ['Other'] : []);
+    const owners = [...new Set(SOP.docs.map(d => d.owner))].sort();
+    const st = stages.includes(S.docStageSel) ? S.docStageSel : '', ow = owners.includes(S.docOwnSel) ? S.docOwnSel : '', fq_ = U17_DFQ.some(x => x[0] === S.docFreqSel) ? S.docFreqSel : '';
+    const L = SOP.docs.filter(d => (!q || (d.code + ' ' + d.name + ' ' + d.owner + ' ' + d.purpose).toLowerCase().includes(q)) && (!st || u17DocStage(d) === st) && (!ow || d.owner === ow) && (!fq_ || u17DocFreq(d.freq) === fq_));
+    const sel = (k, lab, all, opts, v) => `<label class="u17dl" for="u17-${k}">${lab}</label><select id="u17-${k}" data-bind="${k}"><option value="">${all}</option>${opts.map(([x, l]) => `<option value="${e(x)}" ${x === v ? 'selected' : ''}>${e(l)}</option>`).join('')}</select>`;
+    const filt = `<div class="u17df" role="group" aria-label="Filter documents">${sel('docStageSel', 'Stage', 'All stages', stages.map(x => [x, x]), st)}${sel('docOwnSel', 'Owner', 'Everyone', owners.map(x => [x, x]), ow)}${sel('docFreqSel', 'How often', 'Any', U17_DFQ, fq_)}${st || ow || fq_ ? '<button type="button" class="u17lnk" data-act="u17DocClr">Clear filters</button>' : ''}</div>`;
+    const h = card(`${L.length} of ${SOP.docs.length} documents`, filt + table([
+      { t: 'Code', f: d => docLink(d.code) },
+      { t: 'Document', f: d => `<b>${e(d.name)}</b><div class="sm muted">${e(d.purpose)}</div>` },
+      { t: 'Owner', f: d => `<span class="sm">${e(d.owner)}</span>` },
+      { t: 'Checked by', f: d => `<span class="sm">${e(d.checker || '')}</span>` },
+      { t: 'How often', f: d => `<span class="sm">${e(d.freq || '')}</span>` },
+      { t: 'In this system', f: d => { const r = DOCROUTE[d.code.slice(0, 4)]; return r ? `<a class="btn sm" href="#${r}">${e(TITLES[r] || r)}</a>` : ''; } },
+    ], L, { click: d => `data-act="doc" data-code="${d.code}"`, empty: 'No document matches — clear the filters or the search.' }), '<span class="sm muted">click a row for its step-by-step SOP</span>', true);
+    [...R.children].filter(x => x.matches('section.card')).forEach((x, i) => { if (i === 0) x.replaceWith(u15Dom(h)); else x.remove(); });
+    if (!R.querySelector('.u17df')) R.appendChild(u15Dom(h));
+    return u15Html(R);
+  } catch (x) { console.error('ux17 documents', x); return s; }
+})(V.documents);
+ACT15.u17DocClr = () => { S.docStageSel = S.docOwnSel = S.docFreqSel = ''; rerender(); };
+
+/* ---------- T. File library: the kinds of file are filter chips, and a kind with no file is left out (the chosen one stays). ---------- */
+V.files = (o => (...a) => {
+  const s = o(...a); if (typeof s !== 'string') return s;
+  try {
+    const R = u15Dom(s), tb = u15Kid(R, x => x.classList.contains('tabs')); if (!tb) return s;
+    const cat = S.fileCat || 'All', all = inPf(S.files || []), n = c => c === 'All' ? all.length : all.filter(f => f.cat === c).length;
+    const cs = ['All', ...FILE_CATS].filter(c => c === 'All' || c === cat || n(c) > 0);
+    tb.replaceWith(u15Dom(`<div class="tabs u17show" role="group" aria-label="Kind of file"><span class="u17showl">Show</span>${cs.map(c => `<button type="button" aria-pressed="${cat === c}" class="${cat === c ? 'on' : ''}" data-act="fileCat" data-v="${e(c)}">${e(c === 'All' ? 'All files' : c)} <span class="u17n">${n(c)}</span></button>`).join('')}</div>`));
+    return u15Html(R);
+  } catch (x) { console.error('ux17 files', x); return s; }
+})(V.files);

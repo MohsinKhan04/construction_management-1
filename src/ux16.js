@@ -97,7 +97,8 @@ function u16Head(ph) {
   const keep = bs.find(b => b.classList.contains('u13main')) || bs.find(b => b.classList.contains('pri') && !b.classList.contains('dm')) || bs.find(b => b.classList.contains('pri')) || bs[bs.length - 1];
   const rest = bs.filter(b => b !== keep && !b.classList.contains('u16keep')); if (!rest.length) return;   /* u16keep: stays in view (Safety's "Report incident") */
   rest.forEach(b => { b.classList.remove('btn', 'sm', 'pri', 'dm', 'u13dup'); b.setAttribute('role', 'menuitem'); if (b.tagName === 'BUTTON') b.type = 'button'; b.remove(); });
-  keep.insertAdjacentHTML('beforebegin', `<span class="u14more u16more"><button type="button" class="btn u14mb u16mb" aria-haspopup="menu" aria-expanded="false" title="More actions">More ▾</button><span class="u14mm" role="menu" hidden>${rest.map(b => b.outerHTML).join('')}</span></span>`);
+  const first = bs.find(b => b === keep || b.classList.contains('u16keep'));   /* "More ▾" before the buttons that stay in view */
+  first.insertAdjacentHTML('beforebegin', `<span class="u14more u16more"><button type="button" class="btn u14mb u16mb" aria-haspopup="menu" aria-expanded="false" title="More actions">More ▾</button><span class="u14mm" role="menu" hidden>${rest.map(b => b.outerHTML).join('')}</span></span>`);
 }
 function u16Layout() {
   if (document.body.classList.contains('w9')) return;

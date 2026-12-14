@@ -13,7 +13,7 @@ const TL_MAP = {
   mb: [[/^Waiting verification/, 'tab:mbTab:queue'], [/^Verified (this week|with change)/, 'tab:mbTab:book'], [/^Returned to site/, 'tab:mbTab:returned']],
   labour: [[/^(Present|Attendance)/, 'tab:labTab:att'], [/^Man-days/, 'tab:labTab:ts'], [/^Contractors on site/, 'tab:labTab:att|card:Contract Labour']],
   quality: [[/^(Open NCRs|Rework cost)/, 'card:Non-Conformance Register'], [/^28-day cube/, 'card:Test Register'], [/^Checklists awaiting/, 'card:Inspection checklists']],
-  safety: [[/^(Lost-time|Near-misses|First-aid)/, 'card:Incident register'], [/^(Man-days|Toolbox talks)/, 'card:Daily safety reports'], [/^Active permits/, 'card:Permits to work']],
+  safety: [[/^(Lost-time|Near-misses|First-aid)/, 'tab:safTab:inc'], [/^(Man-days|Toolbox talks|Active permits)/, 'tab:safTab:daily']],   /* Safety has tabs since phase 3 (ux17 O) */
   equipment: [[/^On site/, 'tab:eqTab:reg'], [/^(Utilisation|Hire charges)/, 'tab:eqTab:hire'], [/^(Idle hours|Fuel)/, 'tab:eqTab:log'], [/^Breakdowns/, 'tab:eqTab:maint']],
   procurement: [[/^Materials tracked/, 'tab:procTab:flow'], [/^Below re-order/, 'tab:procTab:issue'], [/^Open PO value/, 'tab:procTab:po'], [/^GRNs/, 'tab:procTab:grn'], [/^Issued vs theoretical/, 'tab:procTab:recon']],
   cost: [[/^(Budget|Actual to date|Committed|Forecast at completion|Forecast margin|Cost \/ progress)/, 'card:Budget vs Actual']],

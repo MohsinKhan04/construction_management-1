@@ -249,7 +249,7 @@ V.diary = () => {
       { t: 'Received', f: d => d.late ? pill('Late entry', 'warn') + `<div class="sm muted" style="margin-top:4px">${fdt(d.late.at)}</div>` : `<span class="code" style="color:${d.sub > '18:30' ? 'var(--bad)' : 'inherit'}">${e(d.sub)}</span>` },
       { t: 'Approval', f: d => dprStPill(d) + (dprSt(d) === 'Approved' && d.apBy ? `<div class="sm muted">${e(d.apBy)}</div>` : dprSt(d) === 'Returned' && d.retRem ? `<div class="sm" style="color:var(--bad);max-width:180px;white-space:normal">${e(d.retRem)}</div>` : '') },
       { t: 'PDF', f: d => `<button class="btn sm" data-act="dprPdf" data-id="${e(d.id)}" aria-label="Download PDF of DPR ${fds(d.date)}">⬇ PDF</button>` },
-    ], list.slice(0, 40), { click: d => `data-act="viewDpr" data-id="${d.id}"` }) + '</div>', `<span class="sm muted">${list.length} reports · click a row to open</span>`, true) +
+    ], list.slice(0, Math.max(40, +S.diaryOpen || 0)), { click: d => `data-act="viewDpr" data-id="${d.id}"` }) + '</div>', `<span class="sm muted">${list.length} reports · click a row to open</span>`, true) +
     card('Hindrance Register ' + code('D-10'), table([
       { t: 'No.', f: r => code(r.id) }, { t: 'Project', f: r => e(pname(r.pid)) }, { t: 'Hindrance', f: r => `<b>${e(r.h)}</b><div class="sm muted">${e(r.party)}</div>` }, { t: 'Activity affected', k: 'act' }, { t: 'From', f: r => fds(r.from) }, { t: 'To', f: r => r.to ? fds(r.to) : pill('Ongoing', 'warn') }, { t: 'Days lost', num: 1, f: r => diff(r.from, r.to || TODAY) + 1 }, { t: 'Informed', k: 'informed' },
     ], inPf(S.hindrances)), '', true);
