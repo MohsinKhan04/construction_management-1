@@ -284,7 +284,10 @@ function purPoView(id) {
     <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="purPoPdf" data-id="${e(po.id)}">⬇ Download PO (PDF)</button>${canBuy() && po.sent === '' ? `<button type="button" class="btn" data-act="purPoSent" data-id="${e(po.id)}">Mark sent to vendor</button>` : ''}</div>`);
 }
 function poPdfBytes(po) {
-  const p = P(po.pid) || {}; const s = settingsOf(p.ent); vendInit(); const v = S.vendors.find(x => x.name === po.vendor) || {}; const c = poCalc(po);
+  const p = P(po.pid) || {}; const s = settingsOf(p.ent); vendInit(); const v = S.vendors.find(x => x.name === po.vendor) || {};
+  /* po.rows (proc7.js): one PO document for several items of one vendor; extra = lump-sum lines such as freight for the whole consignment */
+  const ROWS = po.rows || [po]; const c = ROWS.map(poCalc).reduce((a, b) => ({ amt: a.amt + b.amt, gst: a.gst + b.gst, tot: a.tot + b.tot }), { amt: 0, gst: 0, tot: 0 });
+  (po.extra || []).forEach(x => { c.amt += x.amt; c.tot += x.amt; });
   const A = s.accent || '#E9A23B'; const pdf = new MiniPDF(); const L = 40, R = pdf.W - 40, Wd = R - L; let y = 0, page = 1;
   const foot = () => { pdf.line(L, pdf.H - 42, R, pdf.H - 42, '#e5e7eb'); pdf.text(L, pdf.H - 30, 'Please quote this PO number on the delivery challan and the invoice.', { size: 7, color: '#6b7280' }); pdf.text(R, pdf.H - 18, `${po.id} · page ${page}`, { size: 7, color: '#6b7280', align: 'right' }); };
   const need = h => { if (y + h > pdf.H - 60) { foot(); pdf.add(); page++; y = 50; } };
@@ -304,14 +307,16 @@ function poPdfBytes(po) {
   y += 74;
   const C = [{ t: 'Sr', w: 26 }, { t: 'Description', w: 233 }, { t: 'Unit', w: 40 }, { t: 'Qty', w: 60, r: 1 }, { t: 'Rate (Rs.)', w: 70, r: 1 }, { t: 'Amount (Rs.)', w: Wd - 429, r: 1 }];
   pdf.rect(L, y, Wd, 18, { fill: A }); let x = L; C.forEach(cc => { pdf.text(cc.r ? x + cc.w - 5 : x + 5, y + 12, cc.t, { size: 8, bold: 1, color: '#ffffff', align: cc.r ? 'right' : 'left' }); x += cc.w; }); y += 18;
-  const desc = [po.item, po.spec, po.q ? `Basic Rs. ${pRs2(po.q.rate)}${po.q.disc ? ' less ' + po.q.disc + '%' : ''}${po.q.frt ? ' + freight & loading Rs. ' + pRs2(po.q.frt) : ''} per ${po.unit}, delivered at site` : ''].filter(Boolean).join('\n');
-  const lines = pdf.wrap(desc, 8, C[1].w - 10); const h = 8 + lines.length * 10; x = L;
-  C.forEach((cc, i) => { if (i === 1) lines.forEach((t, j) => pdf.text(x + 5, y + 12 + j * 10, t, { size: 8, bold: j === 0 })); else pdf.text(cc.r ? x + cc.w - 5 : x + 5, y + 12, String(['1', '', po.unit, fq(po.qty, po.unit), pRs2(po.rate), pRs2(c.amt)][i]), { size: 8, align: cc.r ? 'right' : 'left' }); x += cc.w; });
-  pdf.line(L, y + h, R, y + h, '#e5e7eb'); y += h + 4;
+  ROWS.forEach((ro, ri) => { const rc = poCalc(ro);
+    const desc = [ro.item, ro.spec, ro.q ? `Basic Rs. ${pRs2(ro.q.rate)}${ro.q.disc ? ' less ' + ro.q.disc + '%' : ''}${ro.q.frt ? ' + freight & loading Rs. ' + pRs2(ro.q.frt) : ''} per ${ro.unit}, delivered at site` : '', po.rows ? `${ro.id}${ro.gst != null ? ' · GST ' + ro.gst + '%' : ''} · deliver by ${fd(ro.due)}` : ''].filter(Boolean).join('\n');
+    const lines = pdf.wrap(desc, 8, C[1].w - 10); const h = 8 + lines.length * 10; need(h + 4); x = L;
+    C.forEach((cc, i) => { if (i === 1) lines.forEach((t, j) => pdf.text(x + 5, y + 12 + j * 10, t, { size: 8, bold: j === 0 })); else pdf.text(cc.r ? x + cc.w - 5 : x + 5, y + 12, String([String(ri + 1), '', ro.unit, fq(ro.qty, ro.unit), pRs2(ro.rate), pRs2(rc.amt)][i]), { size: 8, align: cc.r ? 'right' : 'left' }); x += cc.w; });
+    pdf.line(L, y + h, R, y + h, '#e5e7eb'); y += h + 4; });
+  (po.extra || []).forEach((xr, xi) => { need(22); x = L; C.forEach((cc, i) => { pdf.text(cc.r ? x + cc.w - 5 : x + 5, y + 12, String([String(ROWS.length + xi + 1), xr.t, 'LS', '1', pRs2(xr.amt), pRs2(xr.amt)][i]), { size: 8, align: cc.r ? 'right' : 'left', bold: i === 1 }); x += cc.w; }); pdf.line(L, y + 18, R, y + 18, '#e5e7eb'); y += 22; });
   const trow = (label, val) => { need(18); pdf.text(R - C[5].w - 8, y + 12, label, { size: 8.5, align: 'right' }); pdf.text(R - 5, y + 12, val, { size: 8.5, align: 'right' }); y += 16; };
-  trow('Value before GST', pRs2(c.amt)); if (po.gst != null) trow(`GST @ ${po.gst}%`, pRs2(c.gst));
+  trow('Value before GST', pRs2(c.amt)); if (po.rows) { if (c.gst) trow('GST (rate per item as above)', pRs2(c.gst)); } else if (po.gst != null) trow(`GST @ ${po.gst}%`, pRs2(c.gst));
   need(22); pdf.rect(R - 220, y, 220, 20, { fill: A }); pdf.text(R - 120, y + 13.5, 'PO total', { size: 9.5, bold: 1, color: '#ffffff', align: 'right' }); pdf.text(R - 5, y + 13.5, 'Rs. ' + pRs2(c.tot), { size: 10, bold: 1, color: '#ffffff', align: 'right' }); y += 30;
-  pdf.wrap(`Amount in words: Rupees ${inWords(c.tot)} only${po.gst != null ? ' (including GST)' : ' (GST extra as applicable)'}.`, 8.5, Wd, 1).forEach(t => { need(12); pdf.text(L, y, t, { size: 8.5, bold: 1 }); y += 11; }); y += 8;
+  pdf.wrap(`Amount in words: Rupees ${inWords(c.tot)} only${po.gst != null || (po.rows && c.gst) ? ' (including GST)' : ' (GST extra as applicable)'}.`, 8.5, Wd, 1).forEach(t => { need(12); pdf.text(L, y, t, { size: 8.5, bold: 1 }); y += 11; }); y += 8;
   need(30); pdf.text(L, y, 'TERMS & CONDITIONS', { size: 8, bold: 1, color: A }); y += 13;
   String(s.poTerms || PO_TERMS_DEF).split('\n').filter(t => t.trim()).forEach((tm, i) => { const ls = pdf.wrap(tm, 8, Wd - 16); need(ls.length * 10 + 3); pdf.text(L, y, (i + 1) + '.', { size: 8, color: '#6b7280' }); ls.forEach((t, j) => pdf.text(L + 14, y + j * 10, t, { size: 8, color: '#374151' })); y += ls.length * 10 + 3; });
   need(80); y += 22; pdf.text(L, y, 'Accepted by the vendor (sign & stamp)', { size: 8, color: '#6b7280' }); pdf.line(L, y + 38, L + 170, y + 38, '#9ca3af');
