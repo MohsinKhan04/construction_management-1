@@ -17631,6 +17631,12 @@ function u18Quick() {
 }
 dprForm = (o => function () { const r = o.apply(this, arguments); try { u18Quick(); } catch (x) { console.error('quick DPR', x); } return r; })(dprForm);
 
+/* ---------- E. Found in the final check (14 Dec 2026): on Procurement the Site Engineer's orange button stayed "+ GRN" on
+              every step, with "+ Indent" and "+ Issue slip" under "More ▾". It now follows the step chosen on the step bar
+              (Indent → + Indent, Receipt (GRN) → + GRN, Issue & stock → + Issue slip); "+ GRN" stays the default. Other
+              roles keep the "Next step" box's button. ---------- */
+U13_MAIN.procurement = () => focusOn() ? ({ indents: 'newIndent', grn: 'newGrn', issue: 'newMis' })[u15ProcTab()] || 'newGrn' : '';
+
 /* ================= Hinglish (owner's builder feedback, 13 Dec 2026) =================
    Each person can switch the screens to Hinglish (Hindi in Roman letters, site and sales words kept in English).
    Per browser: localStorage "pm-lang" = "hi" (Hinglish) or absent (English). Switched from the foot of the side menu

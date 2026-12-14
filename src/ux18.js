@@ -148,3 +148,9 @@ function u18Quick() {
   if (typeof labelTables === 'function') labelTables(fm);
 }
 dprForm = (o => function () { const r = o.apply(this, arguments); try { u18Quick(); } catch (x) { console.error('quick DPR', x); } return r; })(dprForm);
+
+/* ---------- E. Found in the final check (14 Dec 2026): on Procurement the Site Engineer's orange button stayed "+ GRN" on
+              every step, with "+ Indent" and "+ Issue slip" under "More ▾". It now follows the step chosen on the step bar
+              (Indent → + Indent, Receipt (GRN) → + GRN, Issue & stock → + Issue slip); "+ GRN" stays the default. Other
+              roles keep the "Next step" box's button. ---------- */
+U13_MAIN.procurement = () => focusOn() ? ({ indents: 'newIndent', grn: 'newGrn', issue: 'newMis' })[u15ProcTab()] || 'newGrn' : '';
