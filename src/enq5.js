@@ -26,7 +26,7 @@ Object.assign(ACT15, {
 /* ================= Screens with no project to show (QA, 5 Dec 2026) =================
    A Site Engineer with no project assigned (e.g. a Vardan SE before the MD assigns a project) got a blank screen on
    Project WBS and Procurement — both assumed at least one project. */
-['wbs', 'procurement'].forEach(k => { const f = V[k]; if (!f) return; V[k] = (...a) => projs().length || S.projects.some(entOk) ? f(...a) : head(TITLES[k] || 'Projects', '') + card('No project yet', `<div class="empty">No project is assigned to you in ${e(ACCT[S.ent].n)} yet. The MD assigns projects in Masters → Users or on the project page.</div>`); });
+['wbs', 'procurement'].forEach(k => { const f = V[k]; if (!f) return; V[k] = (...a) => projs().length || S.projects.some(entOk) ? f(...a) : head(TITLES[k] || 'Projects', '') + card('No project yet', `<div class="empty">No project is assigned to you in ${e(ACCT[S.ent].n)} yet. The MD assigns projects in Setup › People &amp; access or on the project page.</div>`); });
 
 /* ================= A screen that fails shows a message, not the old page =================
    Before, a fault while drawing a screen left the previous screen in place, so the button or link that was pressed

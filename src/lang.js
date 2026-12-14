@@ -158,7 +158,23 @@ const LANG_HI = {
   'Machines on each site: hours worked, idle time, fuel, servicing, breakdowns and hire charges.': 'Har site ki machines: kitne ghante chali, khali samay, diesel, servicing, kharabi aur kiraya.',
   'Questions to the client (RFIs), change requests, submittals and drawings.': 'Client se sawaal (RFI), badlav ki maang, submittals aur drawings.',
   'Check the quantities reported from site before they are billed.': 'Site se aayi quantity ko bill banne se pehle check karein.',
-  'Everything waiting for a decision. Open an item, then approve it or return it with a remark.': 'Faisle ke liye ruki har cheez. Kholein, phir approve karein ya remark ke saath wapas bhejein.'
+  'Everything waiting for a decision. Open an item, then approve it or return it with a remark.': 'Faisle ke liye ruki har cheez. Kholein, phir approve karein ya remark ke saath wapas bhejein.',
+
+  /* step bars and "Next step" boxes (construction screens, phase 2) */
+  'Show fewer': 'Kam dikhayein', 'Nothing is waiting for you here.': 'Yahan aapke liye kuch baaki nahi.', 'Receipt (GRN)': 'Maal aaya (GRN)',
+  'Reconcile': 'Hisaab milayein', 'Purchase order': 'Purchase order (PO)', 'you: not punched in': 'aap: punch in nahi kiya', 'all filed today': 'aaj sab bhar di',
+  'waiting for you': 'aapke liye baaki', 'none waiting': 'koi baaki nahi', 'Work verified (MB)': 'Kaam verify hua (MB)', 'to verify': 'verify karna hai',
+  'nothing to verify': 'verify karne ko kuch nahi', 'In the RA bill': 'RA bill mein', 'Raised': 'Raise hua', 'Acknowledged': 'Maan liya (Acknowledged)',
+  'Disposition': 'Disposition (faisla)', 'Rework': 'Rework (dobara kaam)', 'Verification': 'Verification (jaanch)', 'to acknowledge': 'acknowledge karna hai',
+  'disposition to decide': 'faisla karna hai', 'root cause & CAPA due': 'root cause & CAPA dena hai', 'in progress': 'chal raha hai',
+  'QE to verify': 'QE ko jaanch karni hai', 'Show every NCR': 'Saare NCR dikhayein', 'No NCR is waiting for you.': 'Aapke liye koi NCR baaki nahi.',
+  'Inspections': 'Inspections (jaanch)', 'Change request': 'Change request (badlav)', 'Cost & time impact': 'Kharche aur samay par asar',
+  'Baseline revised': 'Baseline badli', 'locked': 'lock hai', 'Nothing in changes is waiting for you.': 'Badlav mein aapke liye kuch baaki nahi.',
+  'Before handover': 'Handover se pehle', 'In the defect liability period': 'Defect liability period mein', 'Snags closed': 'Snags band',
+  'Handed over': 'Handover ho gaya', 'Retention released': 'Retention release', 'recorded': 'record hue', 'none recorded': 'koi record nahi',
+  'walk the site with the client': 'client ke saath site par ghoomein', 're-verified': 'dobara check hue', 'all available': 'sab mil gaye', 'not ready': 'taiyaar nahi',
+  'starts at handover': 'handover ke baad shuru', 'after the DLP': 'DLP ke baad', 'handover gate passed': 'handover gate paar', 'Show the snags': 'Snags dikhayein',
+  'Open the handover file': 'Handover file kholein'
 };
 /* words that mean an action on a button but a state elsewhere ("Open" button = Kholein, "Open" status = Khula) */
 const LANG_BTN = { 'Open': 'Kholein', 'Close': 'Band karein', 'Save': 'Save karein', 'Submit': 'Bhejein', 'Edit': 'Badlein', 'Delete': 'Hatayein', 'Change': 'Badlein',
@@ -187,6 +203,15 @@ const LANG_RX = [
   [/^ ?for (.+) — the daily safety report is filled in Safety management\.$/, ' $1 ke liye — daily safety report Safety management mein bharte hain.'],
   [/^— keep (.+) —$/, '— $1 hi rakhein —'], [/^(\d+) BHK units first · tap to pick one or more$/, 'Pehle $1 BHK units · ek ya zyada chunne ke liye tap karein'],
   [/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) · (Clear|Sunny|Cloudy|Rain \(intermittent\)|Heavy rain)$/, (m, d, w) => d + ' · ' + LANG_HI[w]],
+  /* step bars and "Next step" boxes (construction screens, phase 2) */
+  [/^Show all (\d+)$/, 'Saare $1 dikhayein'], [/^(\d+) waiting for you$/, 'aapke liye $1 baaki'],
+  [/^(\d+) waiting for approval$/, '$1 approval ke intezaar mein'], [/^(\d+) returned$/, '$1 wapas aaye'], [/^(\d+) being bought$/, '$1 ki kharidi chal rahi hai'], [/^(\d+) to approve$/, '$1 approve karne hain'],
+  [/^(\d+) not yet received$/, '$1 abhi tak nahi aaye'], [/^(\d+) due in 2 days$/, '$1 do din mein aane hain'], [/^(\d+) below re-order level$/, '$1 re-order level se neeche'],
+  [/^you: in at (.+)$/, 'aap: $1 par aaye'], [/^(\d+) not filed today$/, '$1 ki aaj nahi bhari'], [/^to verify · (\d+) older than 48 h$/, 'verify karna hai · $1 purane (48 ghante se zyada)'],
+  [/^(\d+) not acknowledged in 24 h$/, '$1 ka 24 ghante mein jawab nahi'], [/^(\d+) past the target date$/, '$1 target date se der'], [/^(\d+) rework to start$/, '$1 rework shuru karna hai'],
+  [/^(\d+) with the QE$/, '$1 QE ke paas'], [/^(\d+) concession with the MD$/, '$1 concession MD ke paas'], [/^(\d+) for the Planning Head$/, '$1 Planning Head ke paas'],
+  [/^(\d+) open · (\d+) over (\d+) days$/, '$1 baaki · $2 ko $3 din se zyada'], [/^(\d+) with the client$/, '$1 client ke paas'], [/^(\d+) reply overdue$/, '$1 ka jawab der se'], [/^(\d+) to acknowledge$/, '$1 ko acknowledge karna hai'],
+  [/^with (PM – Civil|MD|Project Planning Head|PM – Commercial|Quality Engineer)$/, '$1 ke paas'],
   [/^(.+?) · (\d+)$/, (m, a, n) => Object.prototype.hasOwnProperty.call(LANG_HI, a) ? LANG_HI[a] + ' · ' + n : m],
 ];
 

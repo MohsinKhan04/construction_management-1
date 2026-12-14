@@ -1507,4 +1507,43 @@ body.erp.u13 :is(#work,.drawer) .tabs button{min-height:36px}
 .u14mm>*{all:unset;box-sizing:border-box;display:block;padding:9px 12px;border-radius:7px;cursor:pointer;font:500 14px var(--f-body);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .u14mm>*:hover,.u14mm>*:focus-visible{background:var(--sunk);outline:none}
 @media (pointer:coarse){.u14mm>*{min-height:44px;display:flex;align-items:center}}
+/* phase 2 (src/ux15.js): process steps as one bar that is also the tab bar (the Sales strip .w9strip, compact), and the "Next step" box */
+.u15bar{margin:0 0 14px;scrollbar-width:thin}
+.u15bar .w9st{min-width:108px;padding:10px 10px 9px 24px;gap:2px}
+.u15bar .w9st:first-child{padding-left:14px}
+.u15bar .w9st .l{display:flex;align-items:flex-start;gap:6px;line-height:1.3;color:var(--ink)}
+.u15bar .w9st .l>span{min-width:0}
+.u15bar .w9st b{font-size:20px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u15bar .w9st b .u15dash{color:var(--line);font-weight:600}
+.u15bar .w9st .s{min-height:16px}
+.u15bar .w9st b{margin-top:auto}
+.u15bar .w9st .s.good{color:var(--good)}
+.u15bar .u15i,.u15bar .u15ok{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-top:-1px;border-radius:50%;font:700 11px/1 var(--f-body);font-style:normal;border:1.5px solid var(--line);color:var(--muted);box-sizing:border-box}
+.u15bar .done .u15ok{background:var(--good);border-color:var(--good);color:var(--surface)}
+.u15bar .cur .u15i{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.u15bar .lost .u15i{background:var(--bad);border-color:var(--bad);color:var(--surface)}
+.u15bar .u15tail{all:unset;box-sizing:border-box;flex:0 0 auto;display:flex;flex-direction:column;gap:2px;padding:10px 14px;margin-left:auto;border-left:1px solid var(--line);cursor:pointer;border-bottom:3px solid transparent;max-width:170px}
+.u15bar .u15tail .l{font-size:12px;font-weight:600;color:var(--muted);line-height:1.3}
+.u15bar .u15tail b{font:700 20px/1.25 var(--f-body);color:var(--ink);margin-top:auto}
+.u15bar .u15tail:hover{background:var(--sunk)}
+.u15bar .u15tail.on{border-bottom-color:var(--ink);background:var(--sunk)}
+.u15bar .u15tail:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.u15bar .u15tail+.u15tail{margin-left:0}
+.u15bar .u15tail .s{font-size:12px;line-height:1.35;color:var(--muted);min-height:16px}
+.u15bar .u15tail .s.warn{color:var(--warn)}.u15bar .u15tail .s.bad{color:var(--bad)}
+.u15flash{animation:kflash 1.6s ease-out}
+.u15bar .u15nol{cursor:default}.u15bar .u15nol:hover{background:none}
+.u15nx{margin-bottom:14px}
+.u15nx .fwl>.fw:first-child{border-top:0}
+.u15nx .u15all{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 16px;border-top:1px solid var(--line);font-size:14px;font-weight:600;color:var(--accent);cursor:pointer;text-align:left}
+.u15nx .u15all:hover{background:var(--sunk)}
+.u15nx .u15all:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.u15nxnone{display:flex;align-items:center;gap:8px;margin:0 0 14px;padding:10px 14px;border:1px dashed var(--line);border-radius:var(--r);font-size:14px;color:var(--muted)}
+.u15nxnone>span{color:var(--good);font-weight:700}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){
+  .u15bar .w9st{min-width:124px;padding:10px 12px 9px 22px}.u15bar .w9st:first-child{padding-left:14px}
+  .u15bar .w9st b{font-size:18px}
+  .u15bar .u15tail{min-width:124px}
+  .u15nx .u15all{min-height:44px}
+}
 </style>
