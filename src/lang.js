@@ -187,7 +187,14 @@ const LANG_HI = {
   'returned': 'wapas aayi', 'no DPR': 'DPR nahi', 'Click a day to open its DPR or to enter a missing one.': 'Din par click karein — uski DPR khulegi, ya chhooti DPR bharein.',
   'Latest daily reports': 'Haal ki daily reports', 'Show only the latest 7': 'Sirf latest 7 dikhayein', 'Days without a DPR — last 30 days': 'Pichhle 30 din — jin dinon DPR nahi bhari',
   'Daily reports': 'Roz ki reports', 'Incidents': 'Incidents (durghatna)', 'Report incident': 'Incident report karein', 'Points OK': 'Points theek', 'Result': 'Natija', 'Signed': 'Sign hua',
-  'Daily log': 'Roz ka log', 'Breakdown / service': 'Kharabi / service', '+ Breakdown / service': '+ Kharabi / service', '+ Log entry': '+ Entry likhein'
+  'Daily log': 'Roz ka log', 'Breakdown / service': 'Kharabi / service', '+ Breakdown / service': '+ Kharabi / service', '+ Log entry': '+ Entry likhein',
+  /* long pages and phone (construction screens, phase 4): quick DPR, long lists, "Sign in as" bar */
+  'How this works ▾': 'Yeh kaise kaam karta hai ▾', 'Hide ▴': 'Chhupayein ▴', '✓ Everything required is filled': '✓ Sab zaroori bhar diya',
+  'Submit for approval below.': 'Ab neeche approval ke liye bhejein.', 'Work done': 'Kaam hua', 'Material received': 'Maal aaya', 'Material issued': 'Maal issue hua',
+  '+ Add a hindrance or escalation': '+ Rukawat ya escalation jodein', 'More details': 'Aur jaankari',
+  '— quality checks, material short, equipment, drawings, notes (optional)': '— quality checks, maal kam, equipment, drawings, notes (zaroori nahi)',
+  '7 · HINDRANCES & ESCALATIONS — NAME THE PERSON IT IS ESCALATED TO': '7 · RUKAWAT & ESCALATION — JISKO BATAYA USKA NAAM',
+  '8 · QUALITY — TESTS AND CHECKS OF THE DAY': '8 · QUALITY — AAJ KE TEST AUR CHECKS', 'Back to me': 'Apne view par'
 };
 /* words that mean an action on a button but a state elsewhere ("Open" button = Kholein, "Open" status = Khula) */
 const LANG_BTN = { 'Open': 'Kholein', 'Close': 'Band karein', 'Save': 'Save karein', 'Submit': 'Bhejein', 'Edit': 'Badlein', 'Delete': 'Hatayein', 'Change': 'Badlein',
@@ -228,6 +235,14 @@ const LANG_RX = [
   /* menu and page layout (construction screens, phase 3) */
   [/^(\d+) days? missing$/, '$1 din ki DPR nahi'], [/^Show (\d+) more$/, '$1 aur dikhayein'], [/^Show (\d+) more figures?$/, '$1 aur aankde dikhayein'],
   [/^(\d+) of (\d+) · click a row to open$/, '$2 mein se $1 · kholne ke liye line par click karein'],
+  /* long pages and phone (construction screens, phase 4) */
+  [/^Required · (\d+) of (\d+)$/, 'Zaroori · $2 mein se $1'], [/^Next: (.+) ›$/, (m, a) => 'Agla: ' + (Object.prototype.hasOwnProperty.call(LANG_HI, a) ? LANG_HI[a] : a) + ' ›'],
+  [/^Plan today (.+?) · balance (.+?)(?: · (.+) done)?$/, (m, p, b, c) => 'Aaj ka plan ' + p + ' · baaki ' + b + (c ? ' · ' + c + ' hua' : '')],
+  [/^(\d+) of (\d+)$/, '$2 mein se $1'], [/^All (\d+) shown$/, 'Saare $1 dikh rahe hain'], [/^Show the first (\d+)$/, 'Sirf pehle $1 dikhayein'],
+  [/^Viewing as (.+)$/, '$1 ke roop mein dekh rahe hain'],
+  [/^You are viewing the app as (.+)\. Anything you do here is recorded as done by you, (.+)\.$/, 'Aap app ko $1 ke roop mein dekh rahe hain. Yahan jo bhi karenge, woh aapke ($2) naam par darj hoga.'],
+  [/^You are viewing the app as (.+)\.$/, 'Aap app ko $1 ke roop mein dekh rahe hain.'],
+  [/^Anything you do here is recorded as done by you, (.+)\.$/, 'Yahan jo bhi karenge, woh aapke ($1) naam par darj hoga.'],
   [/^(.+?) · (\d+)$/, (m, a, n) => Object.prototype.hasOwnProperty.call(LANG_HI, a) ? LANG_HI[a] + ' · ' + n : m],
 ];
 
