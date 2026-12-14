@@ -1688,8 +1688,8 @@ th.u17ckc,td.u17ckc{width:36px;text-align:center;padding-left:12px;padding-right
   .u17al>.btn{grid-column:2;justify-self:start}
 }
 /* ================= Construction screens UI pass — phase 4 (ux18.js): long lists, 44 px on touch, slim "Sign in as", quick DPR ================= */
-tr.u18x{display:none}
-@media print{tr.u18x{display:table-row}.u18lm{display:none}}
+tr.u18x{display:none!important}   /* !important: the phone card layout (table.mstack tr{display:block}) must not show them */
+@media print{tr.u18x{display:table-row!important}table.mstack tr.u18x{display:block!important}.u18lm{display:none}}
 /* "Sign in as": the full sentence on wide screens, one slim line on phones */
 .uxasbar .u18as,.uxasbar .u18ass{display:none}
 @media (max-width:820px),(max-height:500px) and (pointer:coarse){
