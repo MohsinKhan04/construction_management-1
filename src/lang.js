@@ -194,7 +194,13 @@ const LANG_HI = {
   '+ Add a hindrance or escalation': '+ Rukawat ya escalation jodein', 'More details': 'Aur jaankari',
   '— quality checks, material short, equipment, drawings, notes (optional)': '— quality checks, maal kam, equipment, drawings, notes (zaroori nahi)',
   '7 · HINDRANCES & ESCALATIONS — NAME THE PERSON IT IS ESCALATED TO': '7 · RUKAWAT & ESCALATION — JISKO BATAYA USKA NAAM',
-  '8 · QUALITY — TESTS AND CHECKS OF THE DAY': '8 · QUALITY — AAJ KE TEST AUR CHECKS', 'Back to me': 'Apne view par'
+  '8 · QUALITY — TESTS AND CHECKS OF THE DAY': '8 · QUALITY — AAJ KE TEST AUR CHECKS', 'Back to me': 'Apne view par',
+  /* alerts and path, 15 Dec 2026 */
+  'Open NCR': 'NCR kholein', 'Open task': 'Task kholein', 'Open incident': 'Incident kholein', 'Open submittal': 'Submittal kholein', 'Open bill': 'Bill kholein',
+  'Open indent': 'Indent kholein', 'Open approval': 'Approval kholein', 'Open enquiry': 'Enquiry kholein', 'Urgency': 'Kitna zaroori', 'With': 'Kiske paas', 'Rule': 'Niyam', 'Reference': 'Reference no.',
+  'Go to the bill': 'Bill par jaayein', 'Go to the RFI': 'RFI par jaayein', 'Go to the cube tests': 'Cube test par jaayein', 'Go to the RFQ': 'RFQ par jaayein', 'Go to the schedule': 'Schedule par jaayein',
+  'Go to Handover & DLP': 'Handover & DLP par jaayein', 'Nothing here. Choose another tab above.': 'Yahan kuch nahi. Upar doosra tab chunein.',
+  'Open the full request': 'Poori request kholein', 'Raised by': 'Kisne bheja', 'Waiting for': 'Kiske paas ruka hai', 'Amount': 'Rakam'
 };
 /* words that mean an action on a button but a state elsewhere ("Open" button = Kholein, "Open" status = Khula) */
 const LANG_BTN = { 'Open': 'Kholein', 'Close': 'Band karein', 'Save': 'Save karein', 'Submit': 'Bhejein', 'Edit': 'Badlein', 'Delete': 'Hatayein', 'Change': 'Badlein',
@@ -236,7 +242,7 @@ const LANG_RX = [
   [/^(\d+) days? missing$/, '$1 din ki DPR nahi'], [/^Show (\d+) more$/, '$1 aur dikhayein'], [/^Show (\d+) more figures?$/, '$1 aur aankde dikhayein'],
   [/^(\d+) of (\d+) · click a row to open$/, '$2 mein se $1 · kholne ke liye line par click karein'],
   /* long pages and phone (construction screens, phase 4) */
-  [/^Required · (\d+) of (\d+)$/, 'Zaroori · $2 mein se $1'], [/^Next: (.+) ›$/, (m, a) => 'Agla: ' + (Object.prototype.hasOwnProperty.call(LANG_HI, a) ? LANG_HI[a] : a) + ' ›'],
+  [/^Required · (\d+) of (\d+)$/, 'Zaroori · $2 mein se $1'], [/^Next: (.+) ›$/, (m, a) => 'Agla: ' + (Object.prototype.hasOwnProperty.call(LANG_HI, a) ? LANG_HI[a] : a) + ' ›'], [/^Go to (.+)$/, (m, a) => (Object.prototype.hasOwnProperty.call(LANG_HI, a) ? LANG_HI[a] : a) + ' par jaayein'],
   [/^Plan today (.+?) · balance (.+?)(?: · (.+) done)?$/, (m, p, b, c) => 'Aaj ka plan ' + p + ' · baaki ' + b + (c ? ' · ' + c + ' hua' : '')],
   [/^(\d+) of (\d+)$/, '$2 mein se $1'], [/^All (\d+) shown$/, 'Saare $1 dikh rahe hain'], [/^Show the first (\d+)$/, 'Sirf pehle $1 dikhayein'],
   [/^Viewing as (.+)$/, '$1 ke roop mein dekh rahe hain'],
