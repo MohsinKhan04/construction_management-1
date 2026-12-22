@@ -152,7 +152,7 @@ const ACT = window.ACT = {
   close: () => closeOv(), ovBack: () => ovBack(), menu: () => document.getElementById('app').classList.toggle('navopen'),
   /* demo copy only (Claude artifact / file on a computer): on the company server this would overwrite everyone's shared data */
   reset: () => { if (!demoCopy()) { toast('Not available here: the company data on the server cannot be reset.'); return; }
-    modal('Reset demo data', `<p>This replaces <b>all</b> data in this browser with the original demo data. Anything entered in this browser is lost.</p><p class="sm muted">To keep it, first use Setup › Data &amp; backup → Export all data (JSON).</p>`, () => { S = seed(); save(); toast('Demo data reset'); location.hash = '#dashboard'; }, 'Reset'); },
+    modal('Reset demo data', `<p>This replaces <b>all</b> data in this browser with the original demo data. Anything entered in this browser is lost.</p><p class="sm muted">To keep it, first use Setup › Data &amp; backup → Export all data (JSON).</p>`, () => { S = entBind(seed()); save(); toast('Demo data reset'); location.hash = '#dashboard'; }, 'Reset'); },
   newDpr: d => dprForm(d.pid), newEnq: enqForm, newIndent: indentForm, newCr: crForm, newNcr: ncrForm, newRfi: rfiForm, newInc: incForm,
   approve: d => { decide(d.id, true); rerender(); }, reject: d => { decide(d.id, false); rerender(); },
   apTab: d => { S.apTab = d.v; rerender(); }, repTab: d => { S.repTab = d.v; rerender(); }, sopEnt: d => { S.sopEnt = d.v; S.sopEntSel = S.ent; rerender(); },

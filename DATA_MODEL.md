@@ -15,6 +15,8 @@ With the company server, **Settings → Full backup** (administrator) downloads 
 
 ## Core
 
+**Settings kept per company (22 Dec 2026, `src/entcfg.js`).** `doa`, `roleAcc`, `wbsT`, `raciT`, `clMaster`, `taskCfg`, `rateP`, `rateLib`, `rateMaster` and `vendors` are stored once per company as `<name>_<company code>` (`doa_EPC`, `doa_INH`, `vendors_INH` …). In the browser `S.doa` etc. read and write the copy of the open company (`S.ent`); `entGet(name, ent)` reads another company's. The old shared collections (`doa`, `roleAcc` …) stay on the server untouched and are no longer synced: on the first load after the update each company got an exact copy of them. `doa_*` and `roleAcc_*` are administrator-only on the server, like `doa` / `roleAcc`. The tables below describe the fields of each copy.
+
 | Collection | Holds | Key fields |
 |---|---|---|
 | `projects` | Projects of both accounts | id, code, name, short, ent, client, loc, scope, value, vars, stage (0–9), start, end, fend (forecast end), plan, act (%), pm, se, margin, retentionPct; Vardan projects set up from Sales & CRM also carry rera, ptype, rateOn (carpet / sba), from ('Sales & CRM'), at, by |

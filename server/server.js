@@ -17,6 +17,7 @@ const MAX_BODY = 30 * 1024 * 1024, MAX_AUTH_BODY = 16 * 1024;
 const envInt = (k, d, lo, hi) => { const v = parseInt(process.env[k], 10); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 const LOCK_FAILS = envInt('LOCK_FAILS', 5, 1, 100), LOCK_MIN = envInt('LOCK_MINUTES', 0, 0, 1440), IP_FAILS = envInt('IP_FAILS', 200, 10, 100000);
 const ADMIN_ONLY = new Set(['roleAcc', 'doa']);
+const adminOnly = name => ADMIN_ONLY.has(name) || /^(roleAcc|doa)_[A-Z][A-Z0-9]{0,9}$/.test(name); // and each company's own copy (src/entcfg.js)
 const FORBIDDEN = new Set(['users', 'sessions', '__proto__', 'constructor', 'prototype']);
 /* Support & issues: each person may read and change only their own issues; the administrator sees all. */
 const PRIVATE = new Set(['tickets']);
@@ -91,8 +92,15 @@ const arr = (v, max = 200) => Array.isArray(v) ? v.slice(0, max).map(x => str(x,
 /* public view of a user — never includes the hash, lock counters or salts */
 const pubUser = u => ({ id: u.id, login: u.login, name: u.name, email: u.email || '', phone: u.phone || '', role: u.role, ents: u.ents || [], scope: u.scope || 'all', locs: u.locs || [], pids: u.pids || [], mods: u.mods || null, active: !!u.active, mustChange: !!u.must_change, lastLogin: u.last_login || null, pwChanged: u.pw_changed || null });
 const USER_COLS = 'id, login, name, email, phone, role, ents, scope, locs, pids, mods, active, must_change, last_login::text AS last_login, pw_changed::text AS pw_changed';
-async function roleModules(role) { const r = await db.query("SELECT data -> $1 AS m FROM collections WHERE name = 'roleAcc'", [role]); return (r[0] && Array.isArray(r[0].m)) ? r[0].m : null; }
-async function isAdmin(u) { if (!u) return false; if (u.role === 'MD') return true; const mods = Array.isArray(u.mods) ? u.mods : await roleModules(u.role); return Array.isArray(mods) && mods.includes('masters'); }
+/* which pages a role may open: since 22 Dec 2026 each company keeps its own list (roleAcc_<company code>); the
+   lists of the user's own companies count, and the old shared list only while none of them has its own yet */
+async function roleModules(role, ents) {
+  const rows = await db.query("SELECT name, data -> $1 AS m FROM collections WHERE name = 'roleAcc' OR left(name, 8) = 'roleAcc_'", [role]);
+  const own = rows.filter(r => r.name !== 'roleAcc' && (ents || []).includes(r.name.slice(8)));
+  const use = own.length ? own : rows.filter(r => r.name === 'roleAcc');
+  const lists = use.map(r => r.m).filter(Array.isArray); return lists.length ? [...new Set([].concat(...lists))] : null;
+}
+async function isAdmin(u) { if (!u) return false; if (u.role === 'MD') return true; const mods = Array.isArray(u.mods) ? u.mods : await roleModules(u.role, u.ents); return Array.isArray(mods) && mods.includes('masters'); }
 async function authLog(req, login, userId, event, ok) { try { await db.query('INSERT INTO auth_log (login, user_id, event, ok, ip, ua) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id', [str(login, 80), userId || null, event, ok ? 'true' : 'false', ipOf(req), str(req.headers['user-agent'], 200)]); } catch (x) { console.error('auth_log', x.message); } }
 
 async function currentUser(req) {
@@ -207,7 +215,7 @@ R['POST /api/sync'] = async (req, res, u) => {
   const admin = await isAdmin(u); const results = {}; const logs = []; const acts = [];
   for (const name of names) {
     if (!NAME_RE.test(name) || FORBIDDEN.has(name)) return fail(res, 400, `Collection "${str(name, 40)}" cannot be written here.`);
-    if (ADMIN_ONLY.has(name) && !admin) return fail(res, 403, `Only the administrator can change ${name}.`);
+    if (adminOnly(name) && !admin) return fail(res, 403, `Only the administrator can change ${name}.`);
     const p = patches[name]; if (!validPatch(p)) return fail(res, 400, `Invalid change for ${name}.`);
   }
   for (const name of names) { const p = patches[name]; try { results[name] = await saveCollection(name, p, u, admin); } catch (x) { if (x.status !== 403) throw x; const r = await db.query('SELECT data, version::text AS version FROM collections WHERE name = $1', [name]); results[name] = { denied: x.message, version: r[0] ? +r[0].version : 0, data: ownView(name, r[0] ? r[0].data : [], u, admin) }; await authLog(req, u.login, u.id, 'change-refused ' + name + ': ' + x.message, false); continue; }

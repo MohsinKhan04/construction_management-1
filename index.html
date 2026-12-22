@@ -1777,6 +1777,9 @@ body.erp .eyebrow .u19menu a.on{font-weight:600;color:var(--accent)}
   .u19tabs.tabs button{flex-direction:column;justify-content:center;gap:3px;white-space:normal;text-align:center;line-height:1.2;padding:6px 4px;font-size:13px;min-width:0}
   .u19tabs.tabs .u19sev{display:none}
 }
+/* ===== ux20 (22 Dec 2026): Setup per company — whose settings a section holds, "Copy from <other company>" ===== */
+.entstrip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 12px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.entstrip .entbtns{display:flex;gap:6px;flex-wrap:wrap}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -2419,12 +2422,58 @@ const RATE_LIB = [
 ];
 RATE_LIB.forEach(l => { l.an.unit = l.unit; if (l.level) l.an.level = l.level; l.an.lib = l.code; });
 
+/* ================= Settings kept per company (owner, 22 Dec 2026: "Keep Settings company wise") =================
+   Before this, Matri Globe and Vardan shared one copy of these settings, so a change for one changed the other.
+   Now each company keeps its own copy, stored as "<key>_<company code>" (e.g. doa_EPC, doa_INH), and the old name
+   (S.doa, S.roleAcc …) reads and writes the copy of the company that is open (S.ent). All existing code keeps
+   using S.doa etc. unchanged.
+
+   First run after the update: each company gets an exact copy of the shared value it had, so nothing changes on
+   day one. The old shared value stays untouched on the server (older app versions still read it) and is no longer
+   synced by this version.
+
+   The settings that follow the company:
+     doa        approval limits and purchase rules             roleAcc     which pages each role can open
+     wbsT       WBS templates                                  raciT       standard RACI
+     clMaster   inspection / safety / handover checklists      taskCfg     task types and time limits
+     rateP      defaults for a new rate analysis               rateLib     standard rate analyses
+     rateMaster basic rates                                    vendors     vendors & subcontractors
+   Already per company before: company details and document codes (settings[ent], docCodes), punch-in sites,
+   Sales & CRM settings (Vardan only). Equipment belongs to a project, so it already follows the project's company.
+   Users stay one list: a person can work for both companies; their companies are set on the user. */
+const ENT_KEYS = ['doa', 'roleAcc', 'wbsT', 'raciT', 'clMaster', 'taskCfg', 'rateP', 'rateLib', 'rateMaster', 'vendors'];
+const ENT_ADMIN = ['doa', 'roleAcc']; // only the administrator may change these (also checked on the server)
+let ENT_LEGACY = null; // on the company server: the old shared values, used once to give each company its first copy
+const entCodes = () => { try { return Object.keys(ACCT); } catch (x) { return ['EPC', 'INH']; } };
+const entKey = (k, ent) => k + '_' + ent;
+const entCur = o => (o && o.ent && /^[A-Z][A-Z0-9]{0,9}$/.test(o.ent)) ? o.ent : entCodes()[0];
+const entClone = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
+function entBind(o) {
+  if (!o || typeof o !== 'object') return o;
+  ENT_KEYS.forEach(k => {
+    const d = Object.getOwnPropertyDescriptor(o, k);
+    if (d && d.get) return; // already in place
+    const legacy = d ? d.value : (ENT_LEGACY && Object.prototype.hasOwnProperty.call(ENT_LEGACY, k) ? ENT_LEGACY[k] : undefined);
+    if (d) delete o[k];
+    const codes = entCodes();
+    /* a company without its own copy starts from the old shared value, or else from the first company that has one */
+    const from = legacy !== undefined ? legacy : (codes.map(c => o[entKey(k, c)]).find(v => v !== undefined));
+    if (from !== undefined) codes.forEach(c => { if (o[entKey(k, c)] === undefined) o[entKey(k, c)] = entClone(from); });
+    Object.defineProperty(o, k, { configurable: true, enumerable: false,
+      get() { return this[entKey(k, entCur(this))]; },
+      set(v) { this[entKey(k, entCur(this))] = v; } });
+  });
+  return o;
+}
+/* the value of a setting for a given company, whichever company is open */
+const entGet = (k, ent) => S[entKey(k, ent || entCur(S))];
+
 /* ================= state ================= */
 let S;
 const KEY = 'siteledger-demo-v9';
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 9) return o; } } catch (e) {} return seed(); }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-S = load();
+S = entBind(load());
 
 const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const P = id => S.projects.find(p => p.id === id);
@@ -6446,7 +6495,7 @@ const _vSettingsX = V.settings;
 V.settings = () => _vSettingsX() + card('Data for the shared database', `<p class="sm" style="margin:0 0 10px">Everything in this browser — projects, WBS, DPRs, bills, vendors, equipment, timesheets, sales, files register and settings — as one JSON file, in the collections described in DATA_MODEL.md. Use it to load the shared database, or to move this data to another device.</p><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn pri" data-act="dataExport">Export all data (JSON)</button>${S.role === 'MD' && demoCopy() ? '<button class="btn" data-act="dataImport">Import data…</button>' : ''}</div>${!demoCopy() ? '<p class="sm muted" style="margin:8px 0 0">Import is switched off on the company server: it would replace everyone\'s shared data. The shared database is loaded once, at the first sign-in, from the data in the administrator\'s browser.</p>' : ''}<p class="sm muted" style="margin:8px 0 0">Uploaded file contents (drawings, PDFs) stay in this browser and are not inside the JSON; their register entries are.</p>`);
 Object.assign(ACT15, {
   dataExport: () => { [resInit, subInit, filesInit, vendInit, eqInit, tsInit].forEach(f => { try { f(); } catch (x) { /* optional module */ } }); const ent0 = S.ent; if (!S.units) { S.ent = 'INH'; try { salesInit(); } catch (x) { /* ignore */ } S.ent = ent0; } const out = { format: 'project-management-export', version: S.v, exported: new Date().toISOString(), by: whoNow(), data: S }; saveFile(`project_management_data_${TODAY}.json`, new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' })); log('All data exported as JSON', null, 'Admin'); },
-  dataImport: () => { if (!demoCopy()) { toast('Import is switched off on the company server.'); return; } modal('Import data', `<p class="sm">Replaces <b>all</b> data in this browser with the file. Export first if you want a backup.</p><div class="form"><div class="f w"><label for="f-file">Export file (.json)</label><input id="f-file" name="file" type="file" accept="application/json,.json" required></div></div>`, f => { const file = f.file; if (!file || !file.size) { toast('Choose the export file'); return false; } file.text().then(t => { let j; try { j = JSON.parse(t); } catch (x) { toast('Not a valid JSON file'); return; } const d = j && j.data; if (!d || !Array.isArray(d.projects)) { toast('This is not a Project Management export'); return; } S = d; save(); toast('Data imported — ' + d.projects.length + ' projects'); location.hash = '#dashboard'; render(); }); }, 'Import'); },
+  dataImport: () => { if (!demoCopy()) { toast('Import is switched off on the company server.'); return; } modal('Import data', `<p class="sm">Replaces <b>all</b> data in this browser with the file. Export first if you want a backup.</p><div class="form"><div class="f w"><label for="f-file">Export file (.json)</label><input id="f-file" name="file" type="file" accept="application/json,.json" required></div></div>`, f => { const file = f.file; if (!file || !file.size) { toast('Choose the export file'); return false; } file.text().then(t => { let j; try { j = JSON.parse(t); } catch (x) { toast('Not a valid JSON file'); return; } const d = j && j.data; if (!d || !Array.isArray(d.projects)) { toast('This is not a Project Management export'); return; } S = entBind(d); save(); toast('Data imported — ' + d.projects.length + ' projects'); location.hash = '#dashboard'; render(); }); }, 'Import'); },
 });
 
 /* ================= detailed SOP pack: who · when · how-in-the-software for every step ================= */
@@ -7015,7 +7064,7 @@ function signedIn(u) { u.lastLogin = TODAY + ' ' + nowHM(); S.uid = u.id; S.role
 
 /* ---------- lock: a signed-in user (other than the MD) cannot act as another role ---------- */
 function guarded(fn, name) { return function (...a) { if (AUTH.inAct) return fn.apply(this, a); if (!roleLocked()) { if (!sessUser() || ['asRole', 'userAs', 'uxBackToMe'].includes(name)) return fn.apply(this, a); const r0 = S.role, u0 = S.uid; AUTH.inAct = true; let r; try { r = fn.apply(this, a); } finally { AUTH.inAct = false; } if (S.role !== r0 || S.uid !== u0) { S.role = r0; S.uid = u0; const cu = curUser(); if (cu) PEOPLE[cu.role] = cu.name; save(); setTimeout(() => render(), 0); } return r; } const u = sessUser(); const snap = structuredClone(S); let r; AUTH.inAct = true; AUTH.tamper = false; try { r = fn.apply(this, a); } catch (x) { if (!x || x.message !== 'role') { AUTH.inAct = false; throw x; } } finally { AUTH.inAct = false; }
-  if (AUTH.tamper || S.role !== u.role || S.uid !== u.id) { AUTH.tamper = false; S = snap; S.role = u.role; S.uid = u.id; save(); closeOv(); toast(`This needs a different role. You are signed in as ${u.name} (${u.role}).`); render(); return false; } return r; }; }
+  if (AUTH.tamper || S.role !== u.role || S.uid !== u.id) { AUTH.tamper = false; S = entBind(snap); S.role = u.role; S.uid = u.id; save(); closeOv(); toast(`This needs a different role. You are signed in as ${u.name} (${u.role}).`); render(); return false; } return r; }; }
 function wrapActs() { Object.keys(ACT).forEach(k => { if (!ACT[k].__g && !['signOut', 'pwShow', 'menu', 'close', 'navg', 'chatOpen', 'chatClose'].includes(k)) { ACT[k] = guarded(ACT[k], k); ACT[k].__g = 1; } }); }
 modal = (orig => (title, body, onSubmit, ok) => orig(title, body, typeof onSubmit === 'function' ? guarded(onSubmit, 'modal') : onSubmit, ok))(modal);
 userOpts = (orig => () => { const u = sessUser(); if (u && u.role !== 'MD') return `<option value="${u.id}" selected>${e(u.name)} · ${e(u.role)}</option>`; return orig(); })(userOpts);
@@ -17835,6 +17884,115 @@ document.addEventListener('keydown', ev => { const t = ev.target; if ((ev.key ==
 /* the house, the group and the parent page are drawn after the page (theme.js writes the path first) */
 window.erpPost = (o => () => { if (o) o(); try { u19Crumb(); } catch (x) { console.error('ux19 crumb', x); } })(window.erpPost);
 
+/* ================= Setup per company (owner, 22 Dec 2026: "Keep Settings company wise") =================
+   The storage is in entcfg.js (loaded before app.js). This file:
+   A. keeps the per-company settings in place whenever the whole state is replaced (each save and each redraw);
+   B. shows on every Setup section whose settings it holds ("Settings of Matri Globe Turnkey — Vardan Buildcon keeps
+      its own"), and says so where a list is shared (users) or already followed the company;
+   C. "Copy from <other company>" on each section that is per company, for the people who may change that section:
+      single settings (approval limits, purchase rules, role access, RACI, task settings, rate defaults) are replaced;
+      lists (WBS templates, checklists, standard analyses, basic rates, vendors) only gain the items this company does
+      not have yet; items that differ are replaced only when ticked. Nothing else changes, and the copy is logged. */
+
+/* ---------- A. keep the per-company settings in place ---------- */
+save = (orig => function () { entBind(S); return orig.apply(this, arguments); })(save);
+render = (orig => function () { entBind(S); return orig.apply(this, arguments); })(render);
+
+/* ---------- B and C. Setup sections ---------- */
+const ENT_SEC = {
+  rules: { keys: ['doa'], who: () => S.role === 'MD', what: 'approval limits and purchase rules' },
+  roles: { keys: ['roleAcc'], who: () => cfgAdm(), what: 'roles & access (which pages each role opens)' },
+  wbs: { keys: ['wbsT'], who: () => canSee('wbstemplates'), what: 'WBS templates' },
+  raci: { keys: ['raciT'], who: () => cfgAdm() || canSee('raci'), what: 'the standard RACI' },
+  cl: { keys: ['clMaster'], who: () => cfgAdm(), what: 'checklists' },
+  tasks: { keys: ['taskCfg'], who: () => S.role === 'MD' || !roleLocked(), what: 'task types and time limits' },
+  rates: { keys: ['rateP', 'rateLib', 'rateMaster'], who: () => canEditCom(), what: 'rate analysis defaults, standard analyses and basic rates' },
+  vendors: { keys: ['vendors'], who: () => canEditCom() || cfgAdm(), what: 'the vendor & subcontractor list' }
+};
+/* the id each list is matched by (vendors by name, so the same firm is never added twice) */
+const ENT_ID = { wbsT: 'id', clMaster: 'id', rateLib: 'code', rateMaster: 'id', vendors: 'name' };
+const ENT_NAME = { doa: 'approval limits & purchase rules', roleAcc: 'roles & access', wbsT: 'WBS templates', raciT: 'standard RACI', clMaster: 'checklists', taskCfg: 'task settings', rateP: 'rate analysis defaults', rateLib: 'standard analyses', rateMaster: 'basic rates', vendors: 'vendors & subcontractors' };
+const entName = c => (ACCT[c] || {}).n || c;
+function entMine() { /* the companies the signed-in person works for */
+  const u = (typeof sessUser === 'function' && sessUser()) || (S.users || []).find(x => x.id === S.uid);
+  const L = u && Array.isArray(u.ents) && u.ents.length ? u.ents : entCodes(); return entCodes().filter(c => L.includes(c));
+}
+const entOthers = () => entMine().filter(c => c !== S.ent);
+function entSecOf(k, sub) {
+  if (k === 'people') return sub === 'roles' ? 'roles' : null;
+  if (k === 'templates') return ENT_SEC[sub] ? sub : 'tasks';
+  return ENT_SEC[k] ? k : null;
+}
+function entStrip(k, sub) {
+  const me = `<b>${e(entName(S.ent))}</b>`, oth = entOthers(), othT = oth.map(c => e(entName(c))).join(', ');
+  let txt = '', btn = '';
+  const sk = entSecOf(k, sub);
+  if (sk) {
+    txt = `Settings of ${me}${oth.length ? ` — ${othT} keep${oth.length === 1 ? 's' : ''} its own` : ''}.`;
+    if (ENT_SEC[sk].who()) btn = oth.map(c => `<button type="button" class="btn sm" data-act="entCopy" data-s="${sk}" data-from="${e(c)}">Copy from ${e(entName(c))}</button>`).join('');
+  } else if (k === 'people') txt = `The list of people is shared by the companies; each person's companies are ticked on the person. Roles & access are kept per company.`;
+  else if (k === 'company') txt = `Company details of ${me}.`;
+  else if (k === 'sites') txt = `Sites of ${me}: its projects and offices.`;
+  else if (k === 'notify') txt = `Time limits of ${me} (set in Project templates › Task types).`;
+  else if (k === 'data') txt = `A backup or an export holds every company's data.`;
+  if (!txt) return '';
+  return `<div class="entstrip"><span class="sm">${txt}</span>${btn ? `<span class="entbtns">${btn}</span>` : ''}</div>`;
+}
+cfgBody = (orig => function (k, sub) {
+  const b = orig.apply(this, arguments); if (!b || entCodes().length < 2) return b;
+  const s = (sub || ((cfgSubs(k)[0] || [])[0]));
+  return Object.assign({}, b, { html: entStrip(k, s) + (b.html || '') });
+})(cfgBody);
+CFG_KW.push(['rules', '', 'Copy settings from the other company', 'copy, same settings, both companies, company wise']);
+
+/* what a copy would do, per setting */
+function entPlan(key, from) {
+  const src = entGet(key, from), cur = entGet(key, S.ent);
+  if (src === undefined) return { none: true };
+  const id = ENT_ID[key];
+  if (!id || !Array.isArray(src) || !Array.isArray(cur)) return { key, whole: true, same: JSON.stringify(src) === JSON.stringify(cur) };
+  const kOf = x => id === 'name' ? String(x && x.name || '').trim().toLowerCase() : x && x[id];
+  const have = new Map(cur.map(x => [kOf(x), x]));
+  const add = src.filter(x => !have.has(kOf(x))), diff = src.filter(x => have.has(kOf(x)) && JSON.stringify(have.get(kOf(x))) !== JSON.stringify(x));
+  return { key, add, diff, kOf };
+}
+function entApply(p, from, rep) {
+  if (p.whole) { S[entKey(p.key, S.ent)] = entClone(entGet(p.key, from)); return `${ENT_NAME[p.key]} replaced`; }
+  const L = S[entKey(p.key, S.ent)]; let n = 0, r = 0;
+  if (p.key === 'vendors') { /* a vendor brought over gets a free id in this company's list */
+    const used = new Set(L.map(v => v.id)); let top = Math.max(100, ...L.map(v => +String(v.id || '').replace(/\D/g, '') || 0));
+    p.add.forEach(v => { const x = entClone(v); if (used.has(x.id)) { do { top++; } while (used.has('V-' + top)); x.id = 'V-' + top; } used.add(x.id); L.push(x); n++; });
+    if (rep) p.diff.forEach(v => { const i = L.findIndex(x => p.kOf(x) === p.kOf(v)); if (i >= 0) { L[i] = Object.assign(entClone(v), { id: L[i].id }); r++; } });
+  } else {
+    p.add.forEach(x => { L.push(entClone(x)); n++; });
+    if (rep) p.diff.forEach(v => { const i = L.findIndex(x => p.kOf(x) === p.kOf(v)); if (i >= 0) { L[i] = entClone(v); r++; } });
+  }
+  return `${ENT_NAME[p.key]}: ${n} added${r ? `, ${r} replaced` : ''}`;
+}
+Object.assign(ACT15, {
+  entCopy: d => {
+    const sec = ENT_SEC[d.s], from = d.from; if (!sec || !ACCT[from] || from === S.ent) return;
+    if (!sec.who()) { toast('You cannot change this section.'); return; }
+    if (!entMine().includes(from)) { toast(`You do not work for ${entName(from)}.`); return; }
+    const plans = sec.keys.map(k => entPlan(k, from)).filter(p => !p.none);
+    if (!plans.length) { toast(`${entName(from)} has nothing to copy here yet.`); return; }
+    const todo = plans.filter(p => p.whole ? !p.same : (p.add.length || p.diff.length));
+    if (!todo.length) { toast(`Already the same as ${entName(from)}.`); return; }
+    const anyDiff = todo.some(p => !p.whole && p.diff.length);
+    const li = todo.map(p => p.whole ? `<li><b>${e(ENT_NAME[p.key])}</b>: replaced by ${e(entName(from))}'s</li>`
+      : `<li><b>${e(ENT_NAME[p.key])}</b>: ${p.add.length} ${p.add.length === 1 ? 'item' : 'items'} added${p.diff.length ? `; ${p.diff.length} with the same name differ${p.diff.length === 1 ? 's' : ''}` : ''}</li>`).join('');
+    modal(`Copy from ${e(entName(from))}`,
+      `<p class="sm" style="margin:0 0 8px">Copies ${e(sec.what)} of <b>${e(entName(from))}</b> into <b>${e(entName(S.ent))}</b>:</p><ul class="sm" style="margin:0 0 10px;padding-left:18px">${li}</ul>` +
+      (anyDiff ? `<label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin:0 0 10px"><input type="checkbox" name="rep" style="width:auto;min-height:0;margin-top:2px"> Also replace the items that differ with ${e(entName(from))}'s version</label>` : '') +
+      `<p class="sm muted" style="margin:0">${e(entName(from))} is not changed. Projects, records and approvals already made keep what they have.</p>`,
+      f => {
+        const done = todo.map(p => entApply(p, from, !!f.rep));
+        log(`Settings copied from ${entName(from)} to ${entName(S.ent)} — ${done.join('; ')}`, null, 'Setup');
+        CFG_IDX = null; save(); closeOv(); toast('Copied — ' + done.join('; ')); rerender(); return false;
+      }, 'Copy');
+  }
+});
+
 /* ================= Hinglish (owner's builder feedback, 13 Dec 2026) =================
    Each person can switch the screens to Hinglish (Hindi in Roman letters, site and sales words kept in English).
    Per browser: localStorage "pm-lang" = "hi" (Hinglish) or absent (English). Switched from the foot of the side menu
@@ -18206,7 +18364,7 @@ const UI_KEYS = new Set(['role', 'ent', 'pf', 'uid', 'navG', 'sopEnt', 'sopQ', '
   'raSel', 'tplSel', 'tkTrade', 'stageSel', 'raOpen', 'cpf', 'chkSub', 'sbTo', 'taskView', 'taskMine', 'raciMode', 'repK', 'repFrom', 'repTo', 'repDate', 'repMonth', 'repWeek', 'recDate', 'mgFrom', 'mgTo', 'docQ', 'pwaHide', 'libOpen', 'actF', 'rmCat', 'supF', 'rlTab']);
 const SHARED_EXCEPT = new Set(['physDate']); // looks like a filter but is data: the date of the physical stock count
 const isUiKey = k => UI_KEYS.has(k) || (!SHARED_EXCEPT.has(k) && /(Tab2?|Q|Sel|Open|Mode|View|From|To|Date|Month|Week)$/.test(k));
-const syncable = k => k !== 'users' && !isUiKey(k) && /^[A-Za-z][A-Za-z0-9_]{0,48}$/.test(k);
+const syncable = k => k !== 'users' && !isUiKey(k) && !ENT_KEYS.includes(k) && /^[A-Za-z][A-Za-z0-9_]{0,48}$/.test(k); // the old shared settings: each company now has its own (entcfg.js)
 const cloneJ = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
 async function api(path, body, method) {
   const r = await fetch('/api' + path, { method: method || (body !== undefined ? 'POST' : 'GET'), credentials: 'same-origin', cache: 'no-store', headers: body !== undefined ? { 'Content-Type': 'application/json', 'X-PM': '1' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined });
@@ -18248,7 +18406,8 @@ async function loadState(full) {
   if (st.empty) { keepLocalUsers(); if (st.users) setUsers(st.users); SYNC.ready = false; return; }
   const keep = {}; if (S && (S.__owner === SYNC.me.id)) Object.keys(S).filter(isUiKey).forEach(k => { keep[k] = S[k]; }); // this person's own screen state on this computer
   const data = {}; Object.keys(st.data).filter(syncable).forEach(k => { data[k] = st.data[k]; }); // screen state someone else saved earlier is ignored
-  S = Object.assign({}, data, keep, { __owner: SYNC.me.id }); if (st.users) setUsers(st.users);
+  ENT_LEGACY = {}; ENT_KEYS.forEach(k => { if (st.data[k] !== undefined) ENT_LEGACY[k] = st.data[k]; }); // first copy per company (entcfg.js)
+  S = entBind(Object.assign({}, data, keep, { __owner: SYNC.me.id })); ENT_LEGACY = null; if (st.users) setUsers(st.users);
   SYNC.base = {}; SYNC.last = {}; Object.keys(data).forEach(k => { SYNC.base[k] = cloneJ(st.data[k]); SYNC.last[k] = JSON.stringify(st.data[k]); });
   const me = S.users.find(u => u.id === SYNC.me.id) || srvUser(SYNC.me); S.uid = me.id; S.role = me.role; PEOPLE[me.role] = me.name; if (!S.ent || !(me.ents || []).includes(S.ent)) S.ent = (me.ents || []).length === 1 ? me.ents[0] : null;
   SYNC.ready = true; saveLocal(); startPull();
@@ -18382,7 +18541,7 @@ authInit = (orig => async () => SYNC.mode === 'server' ? false : orig())(authIni
 Object.assign(ACT15, {
   syncRetry: () => { if (SYNC.mode !== 'offline') return; SYNC.mode = 'checking'; render(); detectServer(); },
   syncBoot: async d => { if (SYNC.boot && SYNC.boot.busy) return; SYNC.boot = { busy: true }; render();
-    try { let src = S; if (d.v === 'demo') { const keep = S; S = seed(); seedAdmin(); src = S; S = keep; } else { src = Object.assign({}, S, { users: SYNC.localUsers && SYNC.localUsers.length ? SYNC.localUsers : null }); if (!src.users) { const keep = S; S = Object.assign({}, keep, { users: undefined }); seedAdmin(); src = Object.assign({}, keep, { users: S.users }); S = keep; } } const data = {}; Object.keys(src).filter(syncable).forEach(k => data[k] = src[k]);
+    try { let src = S; if (d.v === 'demo') { const keep = S; S = entBind(seed()); seedAdmin(); src = S; S = keep; } else { src = Object.assign({}, S, { users: SYNC.localUsers && SYNC.localUsers.length ? SYNC.localUsers : null }); if (!src.users) { const keep = S; S = Object.assign({}, keep, { users: undefined }); seedAdmin(); src = Object.assign({}, keep, { users: S.users }); S = keep; } } entBind(src); const data = {}; Object.keys(src).filter(syncable).forEach(k => data[k] = src[k]);
       const r = await api('/bootstrap', { data, users: bootUsers(src.users || S.users || []) }); SYNC.boot = { created: r.created }; await loadState(true); } catch (x) { SYNC.boot = { err: x.message }; }
     render(); },
   syncBootCsv: () => { const rows = [['User ID', 'Name', 'Role', 'Temporary password']].concat((SYNC.boot.created || []).map(c => [c.login, c.name, c.role, c.tempPassword])); saveFile('temporary_passwords.csv', new Blob([rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\r\n')], { type: 'text/csv' })); },
@@ -18799,7 +18958,7 @@ const ACT = window.ACT = {
   close: () => closeOv(), ovBack: () => ovBack(), menu: () => document.getElementById('app').classList.toggle('navopen'),
   /* demo copy only (Claude artifact / file on a computer): on the company server this would overwrite everyone's shared data */
   reset: () => { if (!demoCopy()) { toast('Not available here: the company data on the server cannot be reset.'); return; }
-    modal('Reset demo data', `<p>This replaces <b>all</b> data in this browser with the original demo data. Anything entered in this browser is lost.</p><p class="sm muted">To keep it, first use Setup › Data &amp; backup → Export all data (JSON).</p>`, () => { S = seed(); save(); toast('Demo data reset'); location.hash = '#dashboard'; }, 'Reset'); },
+    modal('Reset demo data', `<p>This replaces <b>all</b> data in this browser with the original demo data. Anything entered in this browser is lost.</p><p class="sm muted">To keep it, first use Setup › Data &amp; backup → Export all data (JSON).</p>`, () => { S = entBind(seed()); save(); toast('Demo data reset'); location.hash = '#dashboard'; }, 'Reset'); },
   newDpr: d => dprForm(d.pid), newEnq: enqForm, newIndent: indentForm, newCr: crForm, newNcr: ncrForm, newRfi: rfiForm, newInc: incForm,
   approve: d => { decide(d.id, true); rerender(); }, reject: d => { decide(d.id, false); rerender(); },
   apTab: d => { S.apTab = d.v; rerender(); }, repTab: d => { S.repTab = d.v; rerender(); }, sopEnt: d => { S.sopEnt = d.v; S.sopEntSel = S.ent; rerender(); },

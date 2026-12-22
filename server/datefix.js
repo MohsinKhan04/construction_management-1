@@ -140,7 +140,7 @@ function plan(input) {
   const label = (c, r, ref) => r && typeof r === 'object' ? String(r.id || r.no || r.code || r.name || ref).slice(0, 60) : String(ref);
 
   Object.keys(collections).sort().forEach(c => {
-    if (SKIP_COLLECTIONS.has(c)) return;
+    if (SKIP_COLLECTIONS.has(c) || /^(roleAcc|doa)_[A-Z]/.test(c)) return; // settings, each company's own copy included
     const data = collections[c]; const kind = kindOf(data);
     if (kind === 'id') {
       data.forEach(r => {

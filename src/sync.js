@@ -10,7 +10,7 @@ const UI_KEYS = new Set(['role', 'ent', 'pf', 'uid', 'navG', 'sopEnt', 'sopQ', '
   'raSel', 'tplSel', 'tkTrade', 'stageSel', 'raOpen', 'cpf', 'chkSub', 'sbTo', 'taskView', 'taskMine', 'raciMode', 'repK', 'repFrom', 'repTo', 'repDate', 'repMonth', 'repWeek', 'recDate', 'mgFrom', 'mgTo', 'docQ', 'pwaHide', 'libOpen', 'actF', 'rmCat', 'supF', 'rlTab']);
 const SHARED_EXCEPT = new Set(['physDate']); // looks like a filter but is data: the date of the physical stock count
 const isUiKey = k => UI_KEYS.has(k) || (!SHARED_EXCEPT.has(k) && /(Tab2?|Q|Sel|Open|Mode|View|From|To|Date|Month|Week)$/.test(k));
-const syncable = k => k !== 'users' && !isUiKey(k) && /^[A-Za-z][A-Za-z0-9_]{0,48}$/.test(k);
+const syncable = k => k !== 'users' && !isUiKey(k) && !ENT_KEYS.includes(k) && /^[A-Za-z][A-Za-z0-9_]{0,48}$/.test(k); // the old shared settings: each company now has its own (entcfg.js)
 const cloneJ = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
 async function api(path, body, method) {
   const r = await fetch('/api' + path, { method: method || (body !== undefined ? 'POST' : 'GET'), credentials: 'same-origin', cache: 'no-store', headers: body !== undefined ? { 'Content-Type': 'application/json', 'X-PM': '1' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined });
@@ -52,7 +52,8 @@ async function loadState(full) {
   if (st.empty) { keepLocalUsers(); if (st.users) setUsers(st.users); SYNC.ready = false; return; }
   const keep = {}; if (S && (S.__owner === SYNC.me.id)) Object.keys(S).filter(isUiKey).forEach(k => { keep[k] = S[k]; }); // this person's own screen state on this computer
   const data = {}; Object.keys(st.data).filter(syncable).forEach(k => { data[k] = st.data[k]; }); // screen state someone else saved earlier is ignored
-  S = Object.assign({}, data, keep, { __owner: SYNC.me.id }); if (st.users) setUsers(st.users);
+  ENT_LEGACY = {}; ENT_KEYS.forEach(k => { if (st.data[k] !== undefined) ENT_LEGACY[k] = st.data[k]; }); // first copy per company (entcfg.js)
+  S = entBind(Object.assign({}, data, keep, { __owner: SYNC.me.id })); ENT_LEGACY = null; if (st.users) setUsers(st.users);
   SYNC.base = {}; SYNC.last = {}; Object.keys(data).forEach(k => { SYNC.base[k] = cloneJ(st.data[k]); SYNC.last[k] = JSON.stringify(st.data[k]); });
   const me = S.users.find(u => u.id === SYNC.me.id) || srvUser(SYNC.me); S.uid = me.id; S.role = me.role; PEOPLE[me.role] = me.name; if (!S.ent || !(me.ents || []).includes(S.ent)) S.ent = (me.ents || []).length === 1 ? me.ents[0] : null;
   SYNC.ready = true; saveLocal(); startPull();
@@ -186,7 +187,7 @@ authInit = (orig => async () => SYNC.mode === 'server' ? false : orig())(authIni
 Object.assign(ACT15, {
   syncRetry: () => { if (SYNC.mode !== 'offline') return; SYNC.mode = 'checking'; render(); detectServer(); },
   syncBoot: async d => { if (SYNC.boot && SYNC.boot.busy) return; SYNC.boot = { busy: true }; render();
-    try { let src = S; if (d.v === 'demo') { const keep = S; S = seed(); seedAdmin(); src = S; S = keep; } else { src = Object.assign({}, S, { users: SYNC.localUsers && SYNC.localUsers.length ? SYNC.localUsers : null }); if (!src.users) { const keep = S; S = Object.assign({}, keep, { users: undefined }); seedAdmin(); src = Object.assign({}, keep, { users: S.users }); S = keep; } } const data = {}; Object.keys(src).filter(syncable).forEach(k => data[k] = src[k]);
+    try { let src = S; if (d.v === 'demo') { const keep = S; S = entBind(seed()); seedAdmin(); src = S; S = keep; } else { src = Object.assign({}, S, { users: SYNC.localUsers && SYNC.localUsers.length ? SYNC.localUsers : null }); if (!src.users) { const keep = S; S = Object.assign({}, keep, { users: undefined }); seedAdmin(); src = Object.assign({}, keep, { users: S.users }); S = keep; } } entBind(src); const data = {}; Object.keys(src).filter(syncable).forEach(k => data[k] = src[k]);
       const r = await api('/bootstrap', { data, users: bootUsers(src.users || S.users || []) }); SYNC.boot = { created: r.created }; await loadState(true); } catch (x) { SYNC.boot = { err: x.message }; }
     render(); },
   syncBootCsv: () => { const rows = [['User ID', 'Name', 'Role', 'Temporary password']].concat((SYNC.boot.created || []).map(c => [c.login, c.name, c.role, c.tempPassword])); saveFile('temporary_passwords.csv', new Blob([rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\r\n')], { type: 'text/csv' })); },

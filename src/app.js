@@ -3,7 +3,7 @@ let S;
 const KEY = 'siteledger-demo-v9';
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 9) return o; } } catch (e) {} return seed(); }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-S = load();
+S = entBind(load());
 
 const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const P = id => S.projects.find(p => p.id === id);
