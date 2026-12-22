@@ -1935,6 +1935,31 @@ body.erp.mod.cln .ph h1{font-size:24px}
   .u24av{display:none}
   body.erp.mod.cln .ph h1{font-size:20px}
 }
+/* plan25 / bud25 (22 Dec 2026): schedule status counts, slip effects, budget per BOQ line */
+.p25strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}
+.p25c{appearance:none;font:inherit;font-size:13px;display:inline-flex;gap:6px;align-items:center;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer}
+.p25c b{font-weight:600}
+.p25c.bad{border-color:color-mix(in srgb,var(--bad) 45%,var(--line));color:var(--bad)}
+.p25c.warn{border-color:color-mix(in srgb,var(--warn) 45%,var(--line));color:var(--warn)}
+.p25c.on{background:var(--accent-soft,var(--sunk));border-color:var(--accent);color:var(--ink)}
+.p25c:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.p25rule{margin-left:4px}
+.p25ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px}
+.p25ho{margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--sunk);border:1px solid var(--line);font-size:14px}
+.p25m{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin:2px 0}
+.b25st{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:14px}
+.b25pend{margin:0 0 12px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.b25un{display:flex;flex-direction:column;gap:2px;padding:12px 18px;border-top:1px solid var(--line);font-size:14px}
+.b25how{margin:0 0 16px;font-size:14px}
+.b25how summary{cursor:pointer;color:var(--accent);font-weight:500}
+.b25how ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.b25rt{max-height:46vh;overflow:auto;margin:0 0 12px;border:1px solid var(--line);border-radius:8px}
+.b25rt table{width:100%}
+.b25rt td,.b25rt th{padding:6px 8px;vertical-align:top}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){
+  .p25rule{flex-basis:100%;margin:0}
+  .b25rt input{width:100%!important;min-width:96px}
+}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -18674,6 +18699,367 @@ render = (o => function () {
   return r;
 })(render);
 
+/* ================= Planning: status counts, forecast at the current pace, what a slip affects, material on the look-ahead
+   (owner, 22 Dec 2026: "Start with defaults" for the improvements proposed after the Onsite comparison, rows
+   "Planning and schedule" / "BOQ, budget and cost"). Nothing new is stored: every figure comes from the schedule activities
+   (S.acts), the WBS (predecessors, DPR progress), indents, purchase orders, GRNs and site stock.
+   A. Forecast per activity at the current pace (p25Fc): percent done ÷ days since it started gives the pace; the rest of the
+      work at that pace gives the forecast finish. "At risk" = forecast more than S.doa.riskDays (default 3) days after its
+      baseline finish while that date is still ahead; "Delayed" = baseline finish passed and not done.
+   B. Schedule page: status counts above the tabs (a click lists those activities) and a tab "Activities" with the
+      forecast, days late and "What it affects".
+   C. What a slip affects (p25Knock): the activities that follow it — from the WBS predecessors where the activity is tied to
+      a WBS element, otherwise the activities planned to start after it finishes — and the handover when it is critical.
+   D. Look-ahead: a column "Indent / PO" for each material the activity needs (open PO and its due date, indent with the
+      approver, in stock, or "No indent"); with no look-ahead rows entered, the activities due in the two weeks are listed.
+   E. Alert: critical activities at risk (not yet late) go to PM – Civil, so the slip is seen before the date passes. */
+
+const p25Risk = () => { const v = (S.doa || {}).riskDays; return v == null || v === '' || isNaN(+v) ? 3 : Math.max(0, Math.round(+v)); };
+const P25_ST = [['delayed', 'Delayed', 'bad'], ['risk', 'At risk', 'warn'], ['track', 'On track', 'good'], ['ns', 'Not started', ''], ['done', 'Done', 'info']];
+const p25StName = k => (P25_ST.find(x => x[0] === k) || [, k])[1];
+const p25StPill = k => { const s = P25_ST.find(x => x[0] === k) || [k, k, '']; return pill(s[1], s[2]); };
+
+/* ---------- A. forecast at the current pace ---------- */
+function p25Fc(a) {
+  if (!a || a.ms) return null;
+  const pc = Math.max(0, Math.min(100, +a.pc || 0)), bf = a.bf, dur = Math.max(1, diff(a.bs, a.bf));
+  if (pc >= 100) return { st: 'done', fc: a.af || bf, late: Math.max(0, diff(bf, a.af || bf)), how: 'Finished' };
+  let fc, how;
+  if (a.as && pc > 0 && a.as <= TODAY) {
+    const el = Math.max(1, diff(a.as, TODAY)), rate = pc / el;
+    fc = addDays(TODAY, Math.max(1, Math.ceil((100 - pc) / rate)));
+    how = `${pc}% done in ${el} days since it started (${fds(a.as)}) — about ${(rate * 7).toFixed(1)}% a week, so the remaining ${100 - pc}% needs about ${Math.ceil((100 - pc) / rate)} days`;
+  } else if (a.as || a.bs < TODAY) {
+    fc = addDays(TODAY, dur);
+    how = a.as ? `Started ${fds(a.as)} with no progress reported yet — the planned ${dur} days of work from today` : `Not started — it was planned to start on ${fds(a.bs)}; the planned ${dur} days of work from today`;
+  } else { fc = bf; how = `Not started yet — planned to start on ${fds(a.bs)}`; }
+  const late = diff(bf, fc);
+  const st = bf < TODAY ? 'delayed' : late > p25Risk() ? 'risk' : (pc > 0 || a.as) ? 'track' : 'ns';
+  return { st, fc, late, how };
+}
+const p25Acts = pid => (S.acts[pid] || []).filter(a => !a.ms).map(a => ({ a, f: p25Fc(a) }));
+function p25Counts(pid) { const o = { all: 0 }; P25_ST.forEach(([k]) => o[k] = 0); p25Acts(pid).forEach(x => { o.all++; o[x.f.st]++; }); return o; }
+
+/* ---------- C. what a slip affects ---------- */
+function p25ActWbs(pid, a) {
+  if (a.wbs) return a.wbs;
+  const r = S.dprs.filter(d => d.pid === pid).flatMap(d => d.acts || []).find(x => x.a === a.id && x.wbs);
+  return r ? r.wbs : null;
+}
+const p25Preds = x => String(x.pred == null ? '' : x.pred).split(/[,;\s]+/).filter(Boolean);
+function p25Knock(pid, a) {
+  const f = p25Fc(a), acts = (S.acts[pid] || []), ms = acts.filter(x => x.ms).sort((x, y) => x.bf < y.bf ? 1 : -1)[0];
+  const slip = Math.max(0, f ? f.late : 0); let next = [], via = '';
+  const c = p25ActWbs(pid, a), W = S.wbs[pid];
+  if (c && W) {
+    const seen = new Set([c]), q = [c];
+    while (q.length) { const k = q.shift(); W.els.filter(x => x.lvl === 2 && p25Preds(x).includes(k)).forEach(x => { if (!seen.has(x.c)) { seen.add(x.c); q.push(x.c); } }); }
+    seen.delete(c);
+    if (seen.size) {
+      via = 'wbs';
+      const byW = new Map(acts.filter(x => !x.ms).map(x => [p25ActWbs(pid, x), x]).filter(([k]) => k));
+      next = [...seen].map(k => { const x = byW.get(k), el = W.els.find(y => y.c === k); return x ? { n: x.n, bs: x.bs, pc: x.pc, crit: x.crit, as: x.as } : { n: `WBS ${k} ${el ? el.n : ''}`, bs: el && (el.rs || el.ts), pc: el ? Math.round(wbsElPct(S, pid, el)) : 0, crit: /^[23]\./.test(k), as: el && el.as }; })
+        .filter(x => x.pc < 100).sort((x, y) => (x.bs || '') < (y.bs || '') ? -1 : 1);
+    }
+  }
+  if (!via) { via = 'time'; next = acts.filter(x => !x.ms && x !== a && x.bs >= a.bf && x.pc < 100 && (!a.crit || x.crit)).sort((x, y) => x.bs < y.bs ? -1 : 1).map(x => ({ n: x.n, bs: x.bs, pc: x.pc, crit: x.crit, as: x.as })); }
+  const critW = a.crit || next.some(x => x.crit), critBy = a.crit ? '' : (next.find(x => x.crit) || {}).n || '';
+  const ho = ms && critW && slip > 0 ? (addDays(ms.bf, slip) > (ms.af || ms.bf) ? addDays(ms.bf, slip) : (ms.af || ms.bf)) : null;
+  return { f, slip, next, via, ms, ho, critW, critBy };
+}
+function p25KnockHtml(pid, a) {
+  const k = p25Knock(pid, a), f = k.f; if (!f) return '';
+  const head = `<p style="margin:0 0 8px"><b>${e(a.n)}</b>${a.loc && a.loc !== '—' ? ` <span class="muted">· ${e(a.loc)}</span>` : ''}</p>
+    <dl class="kv"><dt>Baseline</dt><dd>${fds(a.bs)} – ${fd(a.bf)}</dd><dt>Done</dt><dd>${a.pc}%</dd>
+    <dt>Forecast at the current pace</dt><dd><b>${fd(f.fc)}</b>${f.late > 0 ? ` — <b style="color:var(--bad)">${f.late} days</b> after the baseline` : f.late < 0 ? ` — ${-f.late} days early` : ' — on the baseline'}</dd>
+    <dt>How</dt><dd class="sm">${e(f.how)}</dd></dl>`;
+  if (!(k.slip > 0)) return head + `<p class="sm muted" style="margin-top:10px">At the current pace it finishes on time, so nothing that follows it moves.</p>`;
+  const list = k.next.slice(0, 8).map(x => { const run = x.pc > 0 || x.as;
+    const when = run ? (x.pc > 0 ? `already under way · ${x.pc}% done — its finish may move` : "started, no progress reported yet — its finish may move") : !x.bs ? 'start date not set' : x.bs < TODAY ? `was planned to start ${fd(x.bs)} — still waiting` : `planned to start ${fd(x.bs)} → about ${fd(addDays(x.bs, k.slip))}`;
+    return `<li><b>${e(x.n)}</b>${x.crit ? ' <span class="sm muted">· critical</span>' : ''}<div class="sm muted">${when}</div></li>`; }).join('');
+  const more = k.next.length > 8 ? `<p class="sm muted">and ${k.next.length - 8} more.</p>` : '';
+  const nx = k.next.length ? `<h4 style="margin:14px 0 6px">${k.via === 'wbs' ? 'Work that follows it (from the WBS order of work)' : 'Activities planned to start after it finishes'}</h4><ul class="p25ul">${list}</ul>${more}
+    <p class="sm muted">${k.via === 'wbs' ? `Each of these waits for it in the WBS, so work not yet started can start up to ${k.slip} days later unless the time is recovered.` : `The schedule has no links between activities here, so these are the ones planned to start after it — each may start up to ${k.slip} days later.`}</p>`
+    : '<p class="sm muted" style="margin-top:10px">No unfinished work is planned after it.</p>';
+  const hov = k.ms ? (k.critW ? `<div class="p25ho"><b>Handover:</b> ${a.crit ? 'it is on the critical path' : `${e(k.critBy)} waits for it and is on the critical path`}, so the handover (contract ${fd(k.ms.bf)}) could move to <b>${fd(k.ho)}</b> unless the time is recovered.</div>`
+    : `<div class="p25ho"><b>Handover:</b> neither it nor the work that follows it is on the critical path, so the handover should not move.</div>`) : '';
+  return head + nx + hov;
+}
+
+/* ---------- D. material for the look-ahead ---------- */
+const p25W = s => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w && !/^\d+(\.\d+)?$/.test(w) && !/^(m³|m3|m²|m2|cum|sqm|rmt|mt|kg|bags?|nos|ltr|and|for|of|the|lot)$/.test(w)).map(w => w.length > 3 ? w.replace(/s$/, '') : w);
+function p25Items(pid) { const set = new Set(); (S.mm[pid] || []).forEach(m => set.add(m.item)); (S.indents || []).filter(x => x.pid === pid).forEach(x => set.add(x.item)); S.pos.filter(x => x.pid === pid).forEach(x => set.add(x.item)); (S.stock || []).filter(x => x.pid === pid).forEach(x => set.add(x.item)); return [...set].filter(Boolean); }
+function p25MatchText(pid, txt) {
+  const items = p25Items(pid), out = [];
+  String(txt || '').split(/[,+;&/]| and /i).forEach(seg => { const w = p25W(seg); if (!w.length) return; let best = null, bs = 0;
+    items.forEach(it => { const iw = p25W(it); if (!iw.length || iw[0] !== w[0]) return; const sc = 1 + iw.slice(1, 3).filter(x => w.includes(x)).length; if (sc > bs) { bs = sc; best = it; } });
+    if (best && !out.includes(best)) out.push(best); });
+  return out;
+}
+function p25ActMats(pid, a) {
+  const c = p25ActWbs(pid, a), el = c && typeof wbsElOf === 'function' ? wbsElOf(pid, c) : null;
+  let L = el ? elMats(pid, el).map(m => m.item) : [];
+  if (!L.length) { const key = NORMS[a.id] ? a.id : ((NORM_RULES.find(([re]) => re.test(a.n)) || [])[1]); L = (NORMS[key] || []).map(m => m[0]); }
+  return [...new Set(L)];
+}
+const p25Recd = po => S.grns.filter(g => g.po === po.id).reduce((s, g) => s + (+g.qr || 0), 0);
+function p25MatSt(pid, item, need) {
+  const open = S.pos.filter(x => x.pid === pid && x.item === item && !/Closed|Cancel|Short-closed/i.test(x.status || '') && p25Recd(x) < (+x.qty || 0) - 1e-6).sort((x, y) => (x.due || '9') < (y.due || '9') ? -1 : 1);
+  if (open.length) { const x = open[0]; const lateD = x.due && need && x.due > need; return { t: `${x.id}${x.due ? ' · due ' + fds(x.due) : ''}${lateD ? ' — after the start' : ''}`, tone: lateD ? 'warn' : 'good', bad: false, late: lateD }; }
+  const ind = (S.indents || []).filter(x => x.pid === pid && x.item === item && !/Rejected|Returned|Closed|Cancel|Received|PO raised/i.test(x.status || ''));
+  if (ind.length) return { t: `Indent ${ind[0].id.split('/').pop()} · ${ind[0].status}`, tone: 'warn', bad: false };
+  const st = (S.stock || []).find(x => x.pid === pid && x.item === item);
+  if (st && +st.phys > (+st.min || 0)) return { t: `In stock ${fq(+st.phys, st.unit)} ${st.unit}`, tone: 'good', bad: false };
+  const g = S.grns.filter(x => x.pid === pid && x.item === item && x.date && x.date >= addDays(TODAY, -14)).sort((x, y) => x.date < y.date ? 1 : -1)[0];
+  if (g) return { t: `Received ${fds(g.date)}`, tone: 'good', bad: false };
+  return { t: 'No indent', tone: 'bad', bad: true };
+}
+function p25MatCell(pid, items, need) {
+  if (!items.length) return '<span class="sm muted">—</span>';
+  return items.map(it => { const s = p25MatSt(pid, it, need); return `<div class="p25m"><span class="sm">${e(it)}</span> ${pill(s.t, s.tone)}</div>`; }).join('');
+}
+function p25LookRows(pid) {
+  const man = S.lookahead.filter(r => r.pid === pid);
+  if (man.length) return man.map(r => ({ act: r.act, loc: r.loc, ps: r.ps, pf: r.pf, lab: r.lab, mat: r.mat, items: p25MatchText(pid, r.mat), matOk: r.matOk, drgOk: r.drgOk, con: r.con, man: 1 }));
+  const end = addDays(TODAY, 13), R = (S.actRes || {})[pid] || {};
+  return (S.acts[pid] || []).filter(a => !a.ms && a.pc < 100 && a.bs <= end && (a.af || a.bf) >= TODAY).map(a => { const items = p25ActMats(pid, a);
+    return { act: a.n, loc: a.loc, ps: a.bs < TODAY ? TODAY : a.bs, pf: (a.af || a.bf) < end ? (a.af || a.bf) : end, lab: R[a.id] && R[a.id].lab ? R[a.id].lab + ' per day' : '—', mat: items.join(', ') || '—', items, con: '' }; });
+}
+function p25LookCard(p) {
+  const rows = p25LookRows(p.id), auto = rows.length && !rows[0].man;
+  const flag = rows.filter(r => r.items.some(it => p25MatSt(p.id, it, r.ps).bad)).length, lateN = rows.filter(r => r.items.some(it => p25MatSt(p.id, it, r.ps).late)).length;
+  const wd = (new Date(TODAY + 'T00:00:00').getDay() + 6) % 7, m1 = addDays(TODAY, -wd), m2 = addDays(m1, 7);
+  const cols = [{ t: 'Activity', f: r => `<b>${e(r.act)}</b>${r.loc && r.loc !== '—' ? `<div class="sm muted">${e(r.loc)}</div>` : ''}` }, { t: 'Start', f: r => fds(r.ps) }, { t: 'Finish', f: r => fds(r.pf) },
+    { t: 'Labour (trade × nos)', f: r => `<span class="sm">${e(r.lab || '—')}</span>` }, { t: 'Material', f: r => `<span class="sm">${e(r.mat || '—')}</span>` },
+    { t: 'Indent / PO', f: r => p25MatCell(p.id, r.items, r.ps) }];
+  if (!auto) cols.push({ t: 'Drg. ready', f: r => pill(r.drgOk, r.drgOk === 'Y' ? 'good' : 'bad') }, { t: 'Constraint', f: r => `<span class="sm">${e(r.con || '—')}</span>` });
+  const note = auto ? `<p class="sm muted" style="margin:0;padding:12px 18px">No look-ahead rows have been entered for this project, so these are the schedule's activities due in the two weeks and the material their WBS work uses.</p>` : '';
+  return card('2-Week Look-ahead Plan ' + code('D-06') + ` · weeks of ${fds(m1)} and ${fds(m2)}`, note + (rows.length ? table(cols, rows) : '<div class="empty">No activity is due in the next two weeks.</div>'),
+    flag || lateN ? [flag ? pill(`${flag} need material with no indent`, 'bad') : '', lateN ? pill(`${lateN} with material due after the start`, 'warn') : ''].join(' ') : rows.length ? pill('Material ordered or in stock', 'good') : '', true);
+}
+
+/* ---------- B. schedule page ---------- */
+function p25Strip(pid, cur) {
+  const c = p25Counts(pid); if (!c.all) return '';
+  const chip = (k, t, n, tone) => `<button type="button" class="p25c${cur === k ? ' on' : ''}${tone ? ' ' + tone : ''}" data-act="p25Sel" data-v="${k}" aria-pressed="${cur === k}"><b>${n}</b> ${t}</button>`;
+  return `<div class="p25strip" role="group" aria-label="Activities by status">${chip('all', 'activities', c.all)}${P25_ST.map(([k, t, tone]) => chip(k, t, c[k], c[k] && (k === 'delayed' || k === 'risk') ? tone : '')).join('')}<span class="sm muted p25rule">At risk = forecast at the current pace more than ${p25Risk()} days after the baseline finish</span></div>`;
+}
+function p25ActsCard(p, sel) {
+  const L = p25Acts(p.id).filter(x => sel === 'all' || !sel || x.f.st === sel);
+  const ord = { delayed: 0, risk: 1, track: 2, ns: 3, done: 4 };
+  L.sort((x, y) => ord[x.f.st] - ord[y.f.st] || y.f.late - x.f.late);
+  return card(`Activities${sel && sel !== 'all' ? ' · ' + p25StName(sel) : ''}`, L.length ? table([
+    { t: 'Activity', f: x => `<b>${e(x.a.n)}</b><div class="sm muted">${e(x.a.loc && x.a.loc !== '—' ? x.a.loc : '')}${x.a.crit ? (x.a.loc && x.a.loc !== '—' ? ' · ' : '') + 'critical' : ''}</div>` },
+    { t: 'Baseline', f: x => `<span class="sm">${fds(x.a.bs)} – ${fds(x.a.bf)}</span>` },
+    { t: 'Done', num: 1, f: x => `<div style="min-width:80px">${bar(x.a.pc)}<div class="sm muted">${x.a.pc}%</div></div>` },
+    { t: 'Forecast finish', f: x => x.f.st === 'done' ? `<span class="sm">${fds(x.f.fc)}</span>` : `<b>${fds(x.f.fc)}</b><div class="sm muted">at the current pace</div>` },
+    { t: 'Days late', num: 1, f: x => x.f.st === 'done' ? (x.f.late > 0 ? `<span class="sm muted">${x.f.late}</span>` : '—') : x.f.late > 0 ? `<b style="color:${x.f.st === 'delayed' || x.f.st === 'risk' ? 'var(--bad)' : 'inherit'}">${x.f.late}</b>` : '0' },
+    { t: 'Status', f: x => p25StPill(x.f.st) },
+    { t: '', f: x => x.f.st === 'delayed' || x.f.st === 'risk' ? `<button type="button" class="btn sm" data-act="p25Knock" data-pid="${e(p.id)}" data-id="${e(x.a.id)}">What it affects</button>` : `<button type="button" class="btn sm" data-act="p25Knock" data-pid="${e(p.id)}" data-id="${e(x.a.id)}" aria-label="Forecast of ${e(x.a.n)}">Forecast</button>` },
+  ], L) : '<div class="empty">No activity has this status.</div>', sel && sel !== 'all' ? `<button type="button" class="btn sm" data-act="p25Sel" data-v="all">Show all</button>` : '', true);
+}
+const P25_SCH = [['look', 'Look-ahead'], ['acts', 'Activities'], ['gantt', 'Gantt & milestones'], ['res', 'Resources & S-curve']];
+V.schedule = (o => (...args) => {
+  const t0 = S.schTab, tab = P25_SCH.some(x => x[0] === t0) ? t0 : 'look';
+  let s; if (tab === 'acts') S.schTab = 'look'; try { s = o(...args); } finally { S.schTab = t0; }
+  if (typeof s !== 'string') return s;
+  try {
+    const R = u15Dom(s), tb = u15Kid(R, x => x.classList && x.classList.contains('tabs')); if (!tb || !S.pf || !S.acts[S.pf]) return s;
+    const p = P(S.pf); if (!p) return s;
+    tb.replaceWith(u15Dom(p25Strip(p.id, S.schSel || '') + tabsHtml(tab, P25_SCH, 'schTab')));
+    const cs = [...R.children].filter(x => x.matches && x.matches('section.card')), la = cs.find(c => /Look-ahead/i.test(u15H3(c)));
+    if (tab === 'acts') { cs.forEach(c => c.remove()); R.appendChild(u15Dom(p25ActsCard(p, S.schSel || 'all'))); }
+    else if (tab === 'look' && la) la.replaceWith(u15Dom(p25LookCard(p)));
+    return u15Html(R);
+  } catch (x) { console.error('plan25 schedule', x); return s; }
+})(V.schedule);
+
+Object.assign(ACT15, {
+  p25Sel: d => { S.schSel = d.v === 'all' ? '' : d.v; S.schTab = 'acts'; rerender(); },
+  p25Knock: d => { const a = (S.acts[d.pid] || []).find(x => x.id === d.id); if (!a) { toast('That activity is no longer in the schedule'); return; }
+    drawer(`What a slip affects · ${a.n}`, `<div class="p25k">${p25KnockHtml(d.pid, a)}</div>`); },
+});
+
+/* ---------- E. alert: critical activities at risk before their date passes ---------- */
+ALERT_HOOKS.push(add => {
+  projs().filter(p => p.stage >= 4 && p.stage <= 8 && S.acts[p.id]).forEach(p => {
+    const L = p25Acts(p.id).filter(x => x.f.st === 'risk' && x.a.crit); if (!L.length) return;
+    const t = L.slice(0, 3).map(x => `${x.a.n} (${x.f.late} days)`).join(', ') + (L.length > 3 ? ` and ${L.length - 3} more` : '');
+    add('medium', p.id, `${L.length} critical ${L.length === 1 ? 'activity' : 'activities'} at risk at the current pace — ${t}`, `Forecast at the current pace is more than ${p25Risk()} days after the baseline finish: add resources or re-plan before the date passes`, 'PM – Civil', 'D-05');
+  });
+});
+
+/* ================= Budget per BOQ line (owner, 22 Dec 2026: "Start with defaults" — budget per BOQ line, actual per line from
+   existing records, a locked budget with revisions, overrun alert and forecast final cost). Cost control gets a second tab
+   "By BOQ line" next to the cost heads (D-03 / D-04), for those who may open Cost control only.
+   - Budget of a line (b25Draft): from the quotation's rate analysis (cost before profit: material, labour, other) when the
+     project was made from an enquiry; otherwise the line value × (100 − margin approved with the quotation) %, and for a
+     direct project (no margin) × S.doa.budPct % (default 88 %).
+   - Locked budget: S.lineBud[pid] = {v, at, by, src, lines {BOQ no: {b, m, l, o}}, hist[], pend}. Locked once by the person who
+     prepares budgets (S.doa.budPrep, default Project Planning Head) or the MD; a revision is prepared by them with a reason and
+     approved by S.doa.budAppr (default MD; approval kind 'budrev') — prepared by the approver it applies at once. Lines added
+     later by approved variations show their draft budget, marked "not in the locked budget", until a revision takes them in.
+   - Actual of a line: material issued to its WBS element (DPR material rows and issue slips at the received rate, as in the
+     material budget of the WBS) and subcontractor bills measured from the MB on that element; shared among the lines of one
+     WBS element by their budgets. Plant hire, older subcontractor bills without MB lines and work on WBS elements without a
+     BOQ line are shown on their own line "Not linked to a BOQ line".
+   - Forecast final cost = spent + the budget of the work still to do, never below the budget (bills often come after the
+     work). Over budget when the forecast is more than S.doa.budOver % (default 5 %) above the budget → alert to PM – Commercial. */
+
+const b25N = (v, d) => v == null || v === '' || isNaN(+v) ? d : +v;
+const b25Cfg = () => { const d = S.doa || {}; return { over: Math.max(0, b25N(d.budOver, 5)), pct: Math.min(100, Math.max(1, b25N(d.budPct, 88))), prep: d.budPrep || 'Project Planning Head', appr: d.budAppr || 'MD' }; };
+const b25Prep = () => S.role === 'MD' || S.role === b25Cfg().prep;
+const b25L = pid => { if (!S.lineBud) S.lineBud = {}; return S.lineBud[pid] || null; };
+
+function b25Draft(pid, it) {
+  const n = +it.qty || 0;
+  if (typeof isQuoteProj === 'function' && isQuoteProj(pid)) {
+    const qi = qEnqOf(pid).items.find(i => i.desc === it.desc && i.an);
+    const c = qi && anCalc(qi.an);
+    if (c && c.cost > 0) return { b: Math.round(c.cost * n), m: Math.round(c.M * n), l: Math.round(c.L * n), o: Math.round((c.O + c.adm) * n), src: 'ra' };
+  }
+  const p = P(pid), pc = p && p.margin != null && !p.direct ? 100 - (+p.margin || 0) : b25Cfg().pct;
+  return { b: Math.round(n * (+it.rate || 0) * pc / 100), src: 'pct', pc };
+}
+/* actual cost by WBS element */
+function b25Spent(pid) {
+  const p = P(pid), mat = {}, lab = {}, add = (o, c, v) => { if (c && v > 0) o[c] = (o[c] || 0) + v; };
+  const rate = (item, r) => +r > 0 ? +r : (typeof avgRate === 'function' ? avgRate(pid, item) : 0);
+  S.dprs.filter(d => d.pid === pid).forEach(d => (d.iss || []).filter(i => !i.slip && +i.qty > 0).forEach(i => add(mat, i.wbs, i.qty * rate(i.item, i.rate))));
+  (S.mis || []).filter(s => s.pid === pid && (typeof misLive === 'function' ? misLive(s) : s.status === 'Issued')).forEach(s => (s.lines || []).forEach(l => add(mat, s.wbs, (+l.qty || 0) * rate(l.item, l.rate))));
+  S.contractorBills.filter(b => b.pid === pid && b.mb && !/^Returned/.test(b.status || '')).forEach(b => (b.lines || []).forEach(l => add(lab, l.c, (+l.qty || 0) * (+l.rate || 0))));
+  const oldSub = S.contractorBills.filter(b => b.pid === pid && !b.mb && /Certified|Paid|Accounts/.test(b.status || '')).reduce((s, b) => s + (cbCalc(b).g || 0), 0);
+  const plant = (S.equip || []).filter(q => q.pid === pid && q.own === 'Hired').reduce((s, q) => s + ((typeof eqHire === 'function' ? eqHire(q, p.start, TODAY).amt : 0) || 0), 0);
+  return { mat, lab, oldSub, plant };
+}
+function b25Calc(pid) {
+  const c = S.contracts[pid]; if (!c || !c.items || !c.items.length) return null;
+  const L = b25L(pid), cfg = b25Cfg(), sp = b25Spent(pid);
+  const rows = c.items.map((it, i) => { const d = b25Draft(pid, it), lk = L && L.lines ? L.lines[it.no] : null; const bud = lk || d;
+    return { i, it, d, lk, inB: !!lk, B: +bud.b || 0, m: bud.m, l: bud.l, o: bud.o, src: lk ? (L.src || d.src) : d.src, pc: Math.max(0, Math.min(100, typeof itemPct === 'function' ? itemPct(pid, it) : 0)) }; });
+  const byW = {}; rows.forEach(r => { (byW[r.it.wbs] = byW[r.it.wbs] || []).push(r); });
+  rows.forEach(r => { const g = byW[r.it.wbs], tb = g.reduce((s, x) => s + x.B, 0), sh = tb > 0 ? r.B / tb : 1 / g.length;
+    r.am = (sp.mat[r.it.wbs] || 0) * sh; r.al = (sp.lab[r.it.wbs] || 0) * sh; r.ac = r.am + r.al; r.ev = r.B * r.pc / 100;
+    r.ffc = Math.max(r.B, r.ac + r.B - r.ev); r.ovP = r.B > 0 ? (r.ffc - r.B) / r.B * 100 : (r.ac > 0 ? 100 : 0); r.over = r.ovP > cfg.over; });
+  const lost = [...new Set([...Object.keys(sp.mat), ...Object.keys(sp.lab)])].filter(k => !byW[k]).reduce((s, k) => s + (sp.mat[k] || 0) + (sp.lab[k] || 0), 0);
+  const un = { plant: sp.plant, oldSub: sp.oldSub, lost, tot: sp.plant + sp.oldSub + lost };
+  const T = k => rows.reduce((s, r) => s + (r[k] || 0), 0);
+  return { c, L, cfg, rows, un, B: T('B'), AC: T('ac'), EV: T('ev'), FFC: T('ffc'), over: rows.filter(r => r.over), notIn: L ? rows.filter(r => !r.inB) : [] };
+}
+const b25Src = r => r.src === 'ra' ? 'rate analysis' : `${r.d.pc != null ? r.d.pc : b25Cfg().pct}% of value`;
+
+function b25Tab(pid) {
+  const p = P(pid), K = b25Calc(pid);
+  if (!K) return card('Budget by BOQ line', `<div class="empty">${e(p ? p.short : 'This project')} has no contract BOQ yet — the budget per line is made from the contract BOQ.</div>`);
+  const { L, cfg } = K, ver = L ? 'R' + L.v : 'Draft', canP = b25Prep();
+  const pend = L && L.pend;
+  const stat = L ? `<b>Locked ${ver}</b> · ${fdt(L.at)} by ${e(L.by)}${L.hist && L.hist.length > 1 ? ` · ${L.hist.length - 1} revision${L.hist.length > 2 ? 's' : ''}` : ''}`
+    : `<b>Draft — not locked yet.</b> Made from ${K.rows.some(r => r.src === 'ra') ? 'the quotation\'s rate analysis' : 'the line values'}; lock it so actuals are compared with a fixed budget.`;
+  const btn = !canP ? '' : !L ? `<button type="button" class="btn pri" data-act="b25Lock" data-pid="${e(pid)}">Lock this budget</button>`
+    : pend ? '' : `<button type="button" class="btn" data-act="b25Rev" data-pid="${e(pid)}">Prepare a revision</button>`;
+  const pendTxt = pend ? `<div class="b25pend">${pill('Waiting for ' + e(pend.to || cfg.appr), 'warn')} Revision R${L.v + 1} prepared by ${e(pend.by)} on ${fdt(pend.at)}: ${inr(pend.tot)} (now ${inr(K.B)}). Reason: ${e(pend.why)}</div>` : '';
+  const kp = `<div class="kpis">${kpi('Budget ' + ver, inr(K.B), L ? 'locked' : 'draft — not locked')}${kpi('Spent so far', inr(K.AC), `budget for the work done ${inr(K.EV)}`, K.AC > K.EV * (1 + cfg.over / 100) && K.AC > 0 ? 'bad' : '')}${kpi('Forecast final cost', inr(K.FFC), `${K.FFC > K.B ? 'over by ' + inr(K.FFC - K.B) : 'within the budget'}`, K.FFC > K.B * (1 + cfg.over / 100) ? 'bad' : K.FFC > K.B ? 'warn' : 'good')}${kpi('Lines over budget', K.over.length, `forecast more than ${cfg.over}% over`, K.over.length ? 'bad' : 'good')}</div>`;
+  const notIn = K.notIn.length ? `<div class="b25pend">${pill(K.notIn.length + ' line' + (K.notIn.length > 1 ? 's' : '') + ' not in the locked budget', 'warn')} Added after the budget was locked (approved variations) — shown with their draft budget until a revision takes them in.</div>` : '';
+  const tbl = table([
+    { t: 'BOQ', f: r => code(r.it.no) },
+    { t: 'Item', f: r => `<b>${e(r.it.desc)}</b><div class="sm muted">${fq(r.it.qty, r.it.unit)} ${e(r.it.unit)} · WBS ${e(r.it.wbs || '—')}${r.inB || !L ? '' : ' · <span style="color:var(--warn)">not in the locked budget</span>'}</div>` },
+    { t: 'Budget', num: 1, f: r => `<b>${inr(r.B)}</b><div class="sm muted">${r.m != null ? `material ${inr(r.m)} · labour ${inr(r.l)}` : e(b25Src(r))}</div>` },
+    { t: 'Done', num: 1, f: r => `<div style="min-width:70px">${bar(r.pc)}<div class="sm muted">${Math.round(r.pc)}%</div></div>` },
+    { t: 'Budget for work done', num: 1, f: r => inr(r.ev) },
+    { t: 'Spent', num: 1, f: r => r.ac > 0 ? `${inr(r.ac)}<div class="sm muted">${r.am > 0 ? 'material ' + inr(r.am) : ''}${r.am > 0 && r.al > 0 ? ' · ' : ''}${r.al > 0 ? 'subcontract ' + inr(r.al) : ''}</div>` : '<span class="muted">—</span>' },
+    { t: 'Forecast final', num: 1, f: r => `<b style="color:${r.over ? 'var(--bad)' : 'inherit'}">${inr(r.ffc)}</b>${r.ffc > r.B ? `<div class="sm" style="color:${r.over ? 'var(--bad)' : 'var(--warn)'}">+${r.ovP.toFixed(1)}%</div>` : ''}` },
+  ], K.rows.slice().sort((x, y) => (y.over - x.over) || (y.ovP - x.ovP) || (x.i - y.i)));
+  const unL = K.un.tot > 0 ? `<div class="b25un"><b>Not linked to a BOQ line: ${inr(K.un.tot)}</b><span class="sm muted">${[K.un.plant > 0 ? 'plant hire ' + inr(K.un.plant) : '', K.un.oldSub > 0 ? 'subcontractor bills without MB lines ' + inr(K.un.oldSub) : '', K.un.lost > 0 ? 'work on WBS elements without a BOQ line ' + inr(K.un.lost) : ''].filter(Boolean).join(' · ')} — counted in the cost heads, not in any line.</span></div>` : '';
+  const how = `<details class="b25how"><summary>How these figures are worked out</summary><ul class="sm">
+    <li><b>Budget</b> of a line: ${K.rows.some(r => r.src === 'ra') ? 'quantity × cost per unit from the quotation\'s rate analysis (material, labour, other — before profit)' : 'line value × ' + (p.margin != null && !p.direct ? (100 - p.margin) + '% (100 − the ' + p.margin + '% margin approved with the quotation)' : cfg.pct + '% (Setup › Approval rules)')}.</li>
+    <li><b>Spent</b>: material issued to the line's WBS element (DPR material and issue slips, at the received rate) and subcontractor bills measured from the MB on that element; shared among the lines of one element by their budgets.</li>
+    <li><b>Forecast final</b> = spent + the budget of the work still to do. It is never shown below the budget, because bills often come after the work.</li>
+    <li><b>Over budget</b> when the forecast is more than ${cfg.over}% above the budget — PM – Commercial gets an alert. Revisions are prepared by ${e(cfg.prep)} and approved by ${e(cfg.appr)}.</li></ul></details>`;
+  const hist = L && L.hist && L.hist.length ? card('Budget versions', table([{ t: 'Version', f: h => `<b>R${h.v}</b>` }, { t: 'Total', num: 1, f: h => inr(h.tot) }, { t: 'When', f: h => `<span class="sm">${fdt(h.at)}</span>` }, { t: 'Prepared by', f: h => e(h.by) }, { t: 'Approved by', f: h => e(h.apBy || '—') }, { t: 'Reason', f: h => `<span class="sm">${e(h.why || '')}</span>` }], L.hist.slice().reverse()), '', true) : '';
+  return `<div class="b25st"><div>${stat}</div><div class="row">${btn}</div></div>${pendTxt}${notIn}${kp}` + card(`Budget by BOQ line · ${e(p.short)}`, tbl + unL, '', true) + how + hist;
+}
+
+/* ---------- lock and revise ---------- */
+function b25Lines(pid, src) { const o = {}; (S.contracts[pid].items || []).forEach(it => { const d = src && src[it.no] != null ? { b: Math.round(+src[it.no]) } : b25Draft(pid, it); o[it.no] = { b: d.b, ...(d.m != null ? { m: d.m, l: d.l, o: d.o } : {}) }; }); return o; }
+const b25Tot = lines => Object.values(lines || {}).reduce((s, x) => s + (+x.b || 0), 0);
+function b25Apply(pid, P0, apBy) {
+  const L = b25L(pid); if (!L || !P0) return; const old = b25Tot(L.lines);
+  const lines = {}; Object.entries(P0.lines).forEach(([no, b]) => { const prev = L.lines[no]; const it = S.contracts[pid].items.find(x => x.no === no);
+    lines[no] = prev && Math.round(prev.b) === Math.round(b) ? prev : { b: Math.round(b), ...(it ? (() => { const d = b25Draft(pid, it); return d.m != null && d.b > 0 ? { m: Math.round(d.m * b / d.b), l: Math.round(d.l * b / d.b), o: Math.round(d.o * b / d.b) } : {}; })() : {}) }; });
+  L.v += 1; L.lines = lines; L.at = tsNow(); L.by = P0.by; delete L.pend;
+  L.hist.push({ v: L.v, tot: b25Tot(lines), at: L.at, by: P0.by, apBy: apBy || '', why: P0.why });
+  log(`Budget by BOQ line revised to R${L.v}: ${inr(old)} → ${inr(b25Tot(lines))} — ${P0.why}`, pid, 'Cost');
+}
+Object.assign(ACT15, {
+  costTab: d => { S.costTab = d.v; rerender(); },
+  b25Lock: d => { if (!b25Prep()) { toast(`Only ${b25Cfg().prep} or the MD can lock the budget`); return; } const pid = d.pid, p = P(pid); if (b25L(pid)) { toast('This budget is already locked'); return; }
+    const lines = b25Lines(pid), tot = b25Tot(lines), src = (S.contracts[pid].items || []).some(it => b25Draft(pid, it).src === 'ra') ? 'ra' : 'pct';
+    modal('Lock the budget by BOQ line', `<p>Lock the draft budget of <b>${e(p.short)}</b> as version <b>R0</b>: <b>${inr(tot)}</b> over ${Object.keys(lines).length} BOQ lines.</p><p class="sm muted">After this, the budget changes only through a revision prepared by ${e(b25Cfg().prep)} and approved by ${e(b25Cfg().appr)}.</p>`, () => {
+      S.lineBud[pid] = { v: 0, at: tsNow(), by: whoNow(), src, lines, hist: [{ v: 0, tot, at: tsNow(), by: whoNow(), apBy: '', why: 'Budget locked from ' + (src === 'ra' ? 'the quotation\'s rate analysis' : 'the line values') }] };
+      log(`Budget by BOQ line locked R0: ${inr(tot)}`, pid, 'Cost'); toast('Budget locked as R0'); }, 'Lock budget'); },
+  b25Rev: d => { if (!b25Prep()) { toast(`Only ${b25Cfg().prep} or the MD can prepare a budget revision`); return; } const pid = d.pid, L = b25L(pid), p = P(pid); if (!L) return; if (L.pend) { toast('A revision is already waiting for approval'); return; }
+    const cfg = b25Cfg(), items = S.contracts[pid].items || [];
+    const rows = items.map((it, i) => { const lk = L.lines[it.no], dr = b25Draft(pid, it); return `<tr><td>${code(it.no)}</td><td><span class="sm">${e(it.desc)}</span>${lk ? '' : '<div class="sm" style="color:var(--warn)">not in the locked budget</div>'}</td><td class="num sm">${lk ? inr(lk.b) : '—'}</td><td class="num sm muted">${inr(dr.b)}</td><td class="num"><input type="number" min="0" step="1" name="b_${i}" value="${Math.round(lk ? lk.b : dr.b)}" aria-label="New budget for BOQ ${e(it.no)}" style="width:130px"></td></tr>`; }).join('');
+    modal(`Budget revision R${L.v + 1} · ${p.short}`, `<p class="sm muted" style="margin-top:0">Change the lines that need it. ${S.role === cfg.appr ? 'You approve revisions, so it applies when you submit.' : `It goes to ${e(cfg.appr)} for approval; the locked R${L.v} stays in force until then.`}</p>
+      <div class="b25rt"><table class="tbl"><thead><tr><th>BOQ</th><th>Item</th><th class="num">Locked R${L.v}</th><th class="num">Draft</th><th class="num">New budget (₹)</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${fields([{ k: 'why', l: 'Reason for the revision', type: 'textarea', w: 1, req: 1 }])}`, f => {
+      const why = String(f.why || '').trim(); if (!why) { toast('Write the reason for the revision'); return false; }
+      const nl = {}; items.forEach((it, i) => { const v = +f['b_' + i]; nl[it.no] = v >= 0 && f['b_' + i] !== '' ? Math.round(v) : Math.round((L.lines[it.no] || b25Draft(pid, it)).b); });
+      const same = items.every(it => L.lines[it.no] && Math.round(L.lines[it.no].b) === nl[it.no]); if (same) { toast('No line was changed'); return false; }
+      const P0 = { lines: nl, why, by: whoNow(), at: tsNow(), tot: Object.values(nl).reduce((s, v) => s + v, 0), to: cfg.appr };
+      if (S.role === cfg.appr) { b25Apply(pid, P0, whoNow()); toast(`Budget revised to R${L.v}`); return; }
+      L.pend = P0; const old = b25Tot(L.lines);
+      P0.ap = newApproval({ kind: 'budrev', ref: pid, pid, t: `Budget revision R${L.v + 1} — ${p.short}: ${inr(old)} → ${inr(P0.tot)}`, amt: P0.tot, role: cfg.appr, rule: `Budget per BOQ line: revisions are prepared by ${cfg.prep} and approved by ${cfg.appr}`, why });
+      log(`Budget revision R${L.v + 1} sent to ${cfg.appr}: ${inr(old)} → ${inr(P0.tot)} — ${why}`, pid, 'Cost'); toast(`Revision sent to ${cfg.appr}`); }, 'Submit revision'); },
+});
+DECIDE_HOOKS.push((a, ok) => {
+  if (a.kind !== 'budrev') return; const L = b25L(a.pid); if (!L || !L.pend || L.pend.ap !== a.id) return;
+  if (ok) b25Apply(a.pid, L.pend, PEOPLE[S.role] || S.role);
+  else { log(`Budget revision R${L.v + 1} returned by ${PEOPLE[S.role] || S.role}`, a.pid, 'Cost'); delete L.pend; }
+});
+(() => { const g = typeof U17_APK !== 'undefined' && U17_APK.find(x => x[0] === 'chg'); if (g && !g[2].includes('budrev')) g[2].push('budrev'); })();
+
+/* ---------- Cost control: tabs By cost head · By BOQ line ---------- */
+const b25Pid = () => S.pf === 'ALL' || !S.budget[S.pf] ? firstP(p => S.budget[p.id]) : S.pf;
+V.cost = (o => (...args) => {
+  const s = o(...args); if (typeof s !== 'string') return s;
+  try {
+    const pid = b25Pid(); if (!pid || !S.contracts[pid]) return s;
+    const tab = S.costTab === 'line' ? 'line' : 'head';
+    const R = u15Dom(s), ph = u15Kid(R, x => x.classList && x.classList.contains('ph')); if (!ph) return s;
+    ph.after(u15Dom(tabsHtml(tab, [['head', 'By cost head'], ['line', 'By BOQ line']], 'costTab')));
+    if (tab === 'line') { let n = ph.nextElementSibling && ph.nextElementSibling.nextElementSibling; while (n) { const x = n.nextElementSibling; n.remove(); n = x; } R.appendChild(u15Dom(b25Tab(pid))); }
+    return u15Html(R);
+  } catch (x) { console.error('bud25 cost', x); return s; }
+})(V.cost);
+
+/* ---------- alert: lines forecast over budget ---------- */
+ALERT_HOOKS.push(add => {
+  if (!canSee('cost')) return;
+  projs().filter(p => p.stage >= 4 && p.stage <= 9 && S.contracts[p.id]).forEach(p => { const K = b25Calc(p.id); if (!K || !K.over.length) return;
+    const t = K.over.slice().sort((x, y) => y.ovP - x.ovP).slice(0, 3).map(r => `BOQ ${r.it.no} ${r.it.desc.slice(0, 40)} (+${r.ovP.toFixed(0)}%)`).join(', ') + (K.over.length > 3 ? ` and ${K.over.length - 3} more` : '');
+    add('medium', p.id, `${K.over.length} BOQ line${K.over.length > 1 ? 's' : ''} forecast over budget — ${t}`, `Forecast final cost more than ${K.cfg.over}% above the line budget: find the cause and recover, or prepare a budget revision`, 'PM – Commercial', 'D-04');
+  });
+});
+
+/* ---------- Setup › Approval rules: planning and budget rules ---------- */
+function b25SetCard() {
+  const c = b25Cfg(), md = S.role === 'MD', dis = md ? '' : ' disabled', R = ['Project Planning Head', 'PM – Commercial', 'PM – Civil', 'MD'];
+  const sel = (id, k, v) => `<select id="${id}" data-b25="${k}"${dis}>${R.map(r => `<option ${v === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
+  return card('Planning and budget rules', `<p class="sm" style="margin:0 0 10px">Used on the schedule (status of each activity) and in Cost control › By BOQ line.${md ? '' : ' Only the MD can change these.'}</p><div class="form">
+    <div class="f"><label for="b25-risk">"At risk" when the forecast is late by more than (days)</label><input id="b25-risk" type="number" min="0" step="1" value="${p25Risk()}" data-b25="riskDays"${dis}><span class="hint">Forecast at the current pace against the baseline finish.</span></div>
+    <div class="f"><label for="b25-over">Budget overrun alert above (%)</label><input id="b25-over" type="number" min="0" step="0.5" value="${c.over}" data-b25="budOver"${dis}><span class="hint">A BOQ line whose forecast final cost is this much above its budget.</span></div>
+    <div class="f"><label for="b25-pct">Budget of a line without a rate analysis (% of its value)</label><input id="b25-pct" type="number" min="1" max="100" step="0.5" value="${c.pct}" data-b25="budPct"${dis}><span class="hint">Direct projects. Projects from a quotation use its rate analysis, or 100 − the approved margin.</span></div>
+    <div class="f"><label for="b25-prep">Budget revision prepared by</label>${sel('b25-prep', 'budPrep', c.prep)}<span class="hint">The MD can always prepare one.</span></div>
+    <div class="f"><label for="b25-appr">Budget revision approved by</label>${sel('b25-appr', 'budAppr', c.appr)}</div></div>`);
+}
+document.addEventListener('change', ev => { const t = ev.target; if (!t || !t.dataset || !t.dataset.b25) return; if (S.role !== 'MD') { toast('Only the MD can change these rules'); return; }
+  const k = t.dataset.b25; S.doa[k] = /^bud(Prep|Appr)$/.test(k) ? t.value : Math.max(0, +t.value || 0); log(`Planning and budget rule changed: ${k} = ${S.doa[k]}`, null, 'Settings'); save(); toast('Rule saved'); rerender(); });
+cfgBody = (orig => function (k) { const b = orig.apply(this, arguments); if (k === 'rules' && b && typeof b.html === 'string') { try { b.html += b25SetCard(); } catch (x) { console.error('bud25 setup', x); } } return b; })(cfgBody);
+CFG_KW.push(['rules', '', 'Planning and budget rules', 'at risk, forecast, schedule slip, budget overrun, BOQ line budget, budget revision']);
+/* an approval of a budget revision opens Cost control › By BOQ line for that project */
+apHref = (o => function (a) { if (a && a.kind === 'budrev') { S.costTab = 'line'; return '#cost'; } return o.apply(this, arguments); })(apHref);
+
 /* ================= Hinglish (owner's builder feedback, 13 Dec 2026) =================
    Each person can switch the screens to Hinglish (Hindi in Roman letters, site and sales words kept in English).
    Per browser: localStorage "pm-lang" = "hi" (Hinglish) or absent (English). Switched from the foot of the side menu
@@ -18884,6 +19270,7 @@ Object.assign(LANG_HI, { 'To do': 'Karne ke kaam', 'Site': 'Site', 'Quality & sa
   'Library': 'Library', 'Help': 'Madad', 'Settings': 'Settings', 'Site diary': 'Site diary (DPR)', 'Attendance': 'Haaziri', 'Equipment': 'Machine', 'Tasks': 'Kaam (Tasks)',
   'Alerts': 'Chetavni (Alerts)', 'Plan': 'Plan', 'Files': 'Files', 'Team': 'Team', 'Money collected': 'Paisa mila (collected)', 'Money received': 'Paisa mila (received)',
   'Status, this week and escalations ▾': 'Status, is hafte ka kaam aur escalations ▾', 'Hide details': 'Details band karein', 'Site location': 'Site location',
+  'Not started': 'Shuru nahi hua', 'Activities': 'Activities', 'What it affects': 'Iska asar kis par', 'Forecast': 'Anumaan', 'Forecast finish': 'Anumaanit khatam', 'Days late': 'Kitne din late', 'Indent / PO': 'Indent / PO', 'No indent': 'Indent nahi', 'Show all': 'Sab dikhayein',
   'BOQ entered': 'BOQ daala gaya', 'Set site location': 'Site location set karein', 'Use my location for the site': 'Meri location ko site banayein', 'Set the site location for punch-in': 'Punch-in ke liye site location set karein',
   'Show figures': 'Aankde dikhayein', 'Hide figures': 'Aankde chhupayein', 'Sign out': 'Sign out', 'Company overview': 'Company ka haal',
   'Material management': 'Maal (Material)', 'Approved indents': 'Approved indent',

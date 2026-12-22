@@ -1930,4 +1930,29 @@ body.erp.mod.cln .ph h1{font-size:24px}
   .u24av{display:none}
   body.erp.mod.cln .ph h1{font-size:20px}
 }
+/* plan25 / bud25 (22 Dec 2026): schedule status counts, slip effects, budget per BOQ line */
+.p25strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}
+.p25c{appearance:none;font:inherit;font-size:13px;display:inline-flex;gap:6px;align-items:center;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer}
+.p25c b{font-weight:600}
+.p25c.bad{border-color:color-mix(in srgb,var(--bad) 45%,var(--line));color:var(--bad)}
+.p25c.warn{border-color:color-mix(in srgb,var(--warn) 45%,var(--line));color:var(--warn)}
+.p25c.on{background:var(--accent-soft,var(--sunk));border-color:var(--accent);color:var(--ink)}
+.p25c:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.p25rule{margin-left:4px}
+.p25ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px}
+.p25ho{margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--sunk);border:1px solid var(--line);font-size:14px}
+.p25m{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin:2px 0}
+.b25st{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:14px}
+.b25pend{margin:0 0 12px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.b25un{display:flex;flex-direction:column;gap:2px;padding:12px 18px;border-top:1px solid var(--line);font-size:14px}
+.b25how{margin:0 0 16px;font-size:14px}
+.b25how summary{cursor:pointer;color:var(--accent);font-weight:500}
+.b25how ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.b25rt{max-height:46vh;overflow:auto;margin:0 0 12px;border:1px solid var(--line);border-radius:8px}
+.b25rt table{width:100%}
+.b25rt td,.b25rt th{padding:6px 8px;vertical-align:top}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){
+  .p25rule{flex-basis:100%;margin:0}
+  .b25rt input{width:100%!important;min-width:96px}
+}
 </style>
