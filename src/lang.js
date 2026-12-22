@@ -208,6 +208,7 @@ Object.assign(LANG_HI, { 'To do': 'Karne ke kaam', 'Site': 'Site', 'Quality & sa
   'Library': 'Library', 'Help': 'Madad', 'Settings': 'Settings', 'Site diary': 'Site diary (DPR)', 'Attendance': 'Haaziri', 'Equipment': 'Machine', 'Tasks': 'Kaam (Tasks)',
   'Alerts': 'Chetavni (Alerts)', 'Plan': 'Plan', 'Files': 'Files', 'Team': 'Team', 'Money collected': 'Paisa mila (collected)', 'Money received': 'Paisa mila (received)',
   'Status, this week and escalations ▾': 'Status, is hafte ka kaam aur escalations ▾', 'Hide details': 'Details band karein', 'Site location': 'Site location',
+  'pending ↗': 'baaki ↗', 'for you ↗': 'aapke liye ↗', 'Punch in': 'Punch in', 'Full dashboard ›': 'Poora dashboard ›', 'Full Today page ›': 'Poora Today page ›', '‹ Simple home': '‹ Saral home', 'More actions': 'Aur kaam', 'ⓘ How this works': 'ⓘ Yeh kaise kaam karta hai', 'This page': 'Yeh page',
   'Not started': 'Shuru nahi hua', 'Activities': 'Activities', 'What it affects': 'Iska asar kis par', 'Forecast': 'Anumaan', 'Forecast finish': 'Anumaanit khatam', 'Days late': 'Kitne din late', 'Indent / PO': 'Indent / PO', 'No indent': 'Indent nahi', 'Show all': 'Sab dikhayein',
   'BOQ entered': 'BOQ daala gaya', 'Set site location': 'Site location set karein', 'Use my location for the site': 'Meri location ko site banayein', 'Set the site location for punch-in': 'Punch-in ke liye site location set karein',
   'Show figures': 'Aankde dikhayein', 'Hide figures': 'Aankde chhupayein', 'Sign out': 'Sign out', 'Company overview': 'Company ka haal',
