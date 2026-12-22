@@ -203,6 +203,10 @@ const LANG_HI = {
   'Open the full request': 'Poori request kholein', 'Raised by': 'Kisne bheja', 'Waiting for': 'Kiske paas ruka hai', 'Amount': 'Rakam'
 };
 /* words that mean an action on a button but a state elsewhere ("Open" button = Kholein, "Open" status = Khula) */
+/* clean-up of 22 Dec 2026 (ux21.js): menu items and page tabs */
+Object.assign(LANG_HI, { 'To do': 'Karne ke kaam', 'Site': 'Site', 'Quality & safety': 'Quality & safety', 'Changes': 'Badlav (Changes)', 'Billing': 'Billing', 'Finance': 'Paisa (Finance)',
+  'Library': 'Library', 'Help': 'Madad', 'Settings': 'Settings', 'Site diary': 'Site diary (DPR)', 'Attendance': 'Haaziri', 'Equipment': 'Machine', 'Tasks': 'Kaam (Tasks)',
+  'Alerts': 'Chetavni (Alerts)', 'Show figures': 'Aankde dikhayein', 'Hide figures': 'Aankde chhupayein', 'Sign out': 'Sign out', 'Company overview': 'Company ka haal' });
 const LANG_BTN = { 'Open': 'Kholein', 'Close': 'Band karein', 'Save': 'Save karein', 'Submit': 'Bhejein', 'Edit': 'Badlein', 'Delete': 'Hatayein', 'Change': 'Badlein',
   'View': 'Dekhein', 'Schedule': 'Fix karein', 'Clear': 'Clear', 'Call': 'Call karein', 'Done': 'Ho gaya', 'Reschedule': 'Tareekh badlein', 'Log': 'Likhein' };
 /* patterns for text with a number or a name in it — the number / name is kept as it is */

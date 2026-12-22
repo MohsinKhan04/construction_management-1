@@ -1775,4 +1775,32 @@ body.erp .eyebrow .u19menu a.on{font-weight:600;color:var(--accent)}
 /* ===== ux20 (22 Dec 2026): Setup per company — whose settings a section holds, "Copy from <other company>" ===== */
 .entstrip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 12px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .entstrip .entbtns{display:flex;gap:6px;flex-wrap:wrap}
+/* ===== ux21 (22 Dec 2026): clean-up after the comparison with Onsite Teams — plain menu, hub tabs, one title, fewer notes ===== */
+body.u21 #nav .u21g{margin:0}
+body.u21 #nav .u21g + .u21g{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+body.u21 #nav .u21g .ngi{display:block}
+body.u21 .u21hub{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px}
+body.u21 .u21hub a{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px;border-radius:8px;border:1px solid transparent;color:var(--muted);font-size:14px;font-weight:500;text-decoration:none}
+body.u21 .u21hub a:hover{color:var(--ink);background:var(--surface)}
+body.u21 .u21hub a.on{color:var(--ink);font-weight:600;background:var(--surface);border-color:var(--line)}
+body.u21 .u21up{margin:0 0 8px}
+body.u21 .u21up a{font-size:14px;font-weight:600;color:var(--muted);text-decoration:none}
+body.u21 .u21up a:hover{color:var(--ink)}
+body.u21 .u21i{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;margin-left:4px;vertical-align:middle;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer}
+body.u21 .u21i:hover{color:var(--accent);background:var(--surface)}
+body.u21 .u21figs{display:flex;justify-content:flex-end;margin:0 0 10px}
+body.u21 .u21fb{border:0;background:none;color:var(--accent);font-size:14px;font-weight:600;cursor:pointer;padding:6px 2px}
+body.u21 .u19how .u21intro{margin:0 0 10px}
+body.u21 .u21nohd{display:none}
+body.u21 .u14setup .w9rt small,body.u21 .u14setup .w9rs{display:none}
+body.u21 .u14setup .w9ri{padding-top:8px;padding-bottom:8px;align-items:center}
+body.u21 .entstrip{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 0 10px}
+body.u21 .entstrip + .cfgwho{margin-top:8px}
+@media (min-width:821px){body.u21 .pgback{display:none}body.u21 #top .u16ct{display:none}body.u21 #top .tbo{display:none}}
+@media (max-height:500px) and (pointer:coarse){body.u21 .pgback{display:inline-flex}}
+@media (max-width:820px),(max-height:500px) and (pointer:coarse){
+  body.u21 .u21hub{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px}
+  body.u21 .u21hub a{flex:none;min-height:40px}
+}
+@media (pointer:coarse){body.u21 .u21i{width:40px;height:40px}body.u21 .u21fb{min-height:44px}}
 </style>
