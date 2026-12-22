@@ -206,7 +206,10 @@ const LANG_HI = {
 /* clean-up of 22 Dec 2026 (ux21.js): menu items and page tabs */
 Object.assign(LANG_HI, { 'To do': 'Karne ke kaam', 'Site': 'Site', 'Quality & safety': 'Quality & safety', 'Changes': 'Badlav (Changes)', 'Billing': 'Billing', 'Finance': 'Paisa (Finance)',
   'Library': 'Library', 'Help': 'Madad', 'Settings': 'Settings', 'Site diary': 'Site diary (DPR)', 'Attendance': 'Haaziri', 'Equipment': 'Machine', 'Tasks': 'Kaam (Tasks)',
-  'Alerts': 'Chetavni (Alerts)', 'Show figures': 'Aankde dikhayein', 'Hide figures': 'Aankde chhupayein', 'Sign out': 'Sign out', 'Company overview': 'Company ka haal',
+  'Alerts': 'Chetavni (Alerts)', 'Plan': 'Plan', 'Files': 'Files', 'Team': 'Team', 'Money collected': 'Paisa mila (collected)', 'Money received': 'Paisa mila (received)',
+  'Status, this week and escalations ▾': 'Status, is hafte ka kaam aur escalations ▾', 'Hide details': 'Details band karein', 'Site location': 'Site location',
+  'BOQ entered': 'BOQ daala gaya', 'Set site location': 'Site location set karein', 'Use my location for the site': 'Meri location ko site banayein', 'Set the site location for punch-in': 'Punch-in ke liye site location set karein',
+  'Show figures': 'Aankde dikhayein', 'Hide figures': 'Aankde chhupayein', 'Sign out': 'Sign out', 'Company overview': 'Company ka haal',
   'Material management': 'Maal (Material)', 'Approved indents': 'Approved indent',
   'Ask for material, receive it at site, issue it to the work and keep the stock right.': 'Maal maangiye, site par receive kijiye, kaam ke liye issue kijiye aur stock sahi rakhiye.' });
 const LANG_BTN = { 'Open': 'Kholein', 'Close': 'Band karein', 'Save': 'Save karein', 'Submit': 'Bhejein', 'Edit': 'Badlein', 'Delete': 'Hatayein', 'Change': 'Badlein',
