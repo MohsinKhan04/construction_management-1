@@ -33,12 +33,18 @@ V.procurement = (o => (...a) => {
   }
   return u22With('buy', () => {
     let s = o(...a); if (typeof s !== 'string' || !s.includes('u15bar')) return s;
-    if ((S.procTab || 'indents') !== 'indents' && S.procTab !== undefined) return s;
-    /* Approved indents: what the buyer works on — the ones still with the approver or returned stay in Material management */
     const R = u15Dom(s);
-    /* indents are raised on Material management; here they are bought */
-    R.querySelectorAll('.ph .acts [data-act="newIndent"]').forEach(b => b.remove());
+    /* the site's jobs — raise an indent, receive material (GRN), issue it — are done on Material management, not here
+       (owner, 22 Dec 2026: "why does Procurement have a GRN button?"); the buyer's own header button is "+ RFQ" */
+    const acts = R.querySelector('.ph .acts');
+    if (acts) {
+      acts.querySelectorAll('[data-act="newIndent"], [data-act="newGrn"], [data-act="newMis"]').forEach(b => b.remove());
+      if (!acts.querySelector('[data-act="rfqNew"]')) acts.insertAdjacentHTML('beforeend', '<button type="button" class="btn pri" data-act="rfqNew">+ RFQ</button>');
+    }
+    if ((S.procTab || 'indents') !== 'indents' && S.procTab !== undefined) return u15Html(R);
+    /* Approved indents: what the buyer works on — the ones still with the approver or returned stay in Material management */
     R.querySelectorAll('section.card').forEach(c => { if (!/Indents/.test(u15H3(c))) return;
+      c.querySelectorAll('header [data-act="newIndent"]').forEach(b => b.remove());
       c.querySelectorAll('tbody tr').forEach(tr => { const p = [...tr.querySelectorAll('.pill')].map(x => x.textContent.trim()).join(' '); if (/^(Waiting for approval|Returned)/.test(p)) tr.remove(); }); });
     return u15Html(R);
   });

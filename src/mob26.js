@@ -56,6 +56,10 @@ function m26Page() {
     ph.querySelectorAll('.pgback, .u21hub, .u21up, .u13hw, .phd, .eyebrow').forEach(x => x.classList.add('m26x'));
     if (!keepH1) ph.querySelectorAll('h1').forEach(x => x.classList.add('m26x'));
     m26Acts(ph.querySelector('.acts'));
+    /* a step bar wider than the phone: bring the chosen step into view, and say there is more to the right */
+    w.querySelectorAll('.u15bar').forEach(bar => { if (bar.scrollWidth <= bar.clientWidth + 4) return; bar.classList.add('m26more');
+      const on = bar.querySelector('.on'); if (on && on.offsetLeft + on.offsetWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - 16;
+      const tip = () => bar.classList.toggle('m26end', bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 4); tip(); bar.addEventListener('scroll', tip, { passive: true }); });
     ph.classList.add('m26ph');
     const vis = el => !el.classList.contains('m26x') && (el.children.length ? [...el.children].some(vis) : el.textContent.trim() !== '' || el.matches('select,input,button,img,svg'));
     [...ph.children].forEach(c => { if (!vis(c)) c.classList.add('m26x'); }); if (![...ph.children].some(vis)) ph.classList.add('m26x');

@@ -1990,6 +1990,7 @@ body.m26 #work .u15bar .w9st{padding-top:8px;padding-bottom:8px;min-height:0}
 body.m26 #work .u17chips,body.m26 #work .tabs.u17show{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}
 body.m26 #work .u17chips>*,body.m26 #work .tabs.u17show>*{flex:none}
 body.m26 .m26fbtn{margin:0 0 10px}
+body.m26 #work .u15bar.m26more:not(.m26end){-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
 body.m26 #work .u16kmr{margin:-4px 0 10px}
 body.m26 #work section.card>header{flex-wrap:wrap;row-gap:6px}
 body.m26 #work section.card>header>h3{display:block;flex:1 1 60%;min-width:0;line-height:1.35}
@@ -18406,12 +18407,18 @@ V.procurement = (o => (...a) => {
   }
   return u22With('buy', () => {
     let s = o(...a); if (typeof s !== 'string' || !s.includes('u15bar')) return s;
-    if ((S.procTab || 'indents') !== 'indents' && S.procTab !== undefined) return s;
-    /* Approved indents: what the buyer works on — the ones still with the approver or returned stay in Material management */
     const R = u15Dom(s);
-    /* indents are raised on Material management; here they are bought */
-    R.querySelectorAll('.ph .acts [data-act="newIndent"]').forEach(b => b.remove());
+    /* the site's jobs — raise an indent, receive material (GRN), issue it — are done on Material management, not here
+       (owner, 22 Dec 2026: "why does Procurement have a GRN button?"); the buyer's own header button is "+ RFQ" */
+    const acts = R.querySelector('.ph .acts');
+    if (acts) {
+      acts.querySelectorAll('[data-act="newIndent"], [data-act="newGrn"], [data-act="newMis"]').forEach(b => b.remove());
+      if (!acts.querySelector('[data-act="rfqNew"]')) acts.insertAdjacentHTML('beforeend', '<button type="button" class="btn pri" data-act="rfqNew">+ RFQ</button>');
+    }
+    if ((S.procTab || 'indents') !== 'indents' && S.procTab !== undefined) return u15Html(R);
+    /* Approved indents: what the buyer works on — the ones still with the approver or returned stay in Material management */
     R.querySelectorAll('section.card').forEach(c => { if (!/Indents/.test(u15H3(c))) return;
+      c.querySelectorAll('header [data-act="newIndent"]').forEach(b => b.remove());
       c.querySelectorAll('tbody tr').forEach(tr => { const p = [...tr.querySelectorAll('.pill')].map(x => x.textContent.trim()).join(' '); if (/^(Waiting for approval|Returned)/.test(p)) tr.remove(); }); });
     return u15Html(R);
   });
@@ -19202,6 +19209,10 @@ function m26Page() {
     ph.querySelectorAll('.pgback, .u21hub, .u21up, .u13hw, .phd, .eyebrow').forEach(x => x.classList.add('m26x'));
     if (!keepH1) ph.querySelectorAll('h1').forEach(x => x.classList.add('m26x'));
     m26Acts(ph.querySelector('.acts'));
+    /* a step bar wider than the phone: bring the chosen step into view, and say there is more to the right */
+    w.querySelectorAll('.u15bar').forEach(bar => { if (bar.scrollWidth <= bar.clientWidth + 4) return; bar.classList.add('m26more');
+      const on = bar.querySelector('.on'); if (on && on.offsetLeft + on.offsetWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - 16;
+      const tip = () => bar.classList.toggle('m26end', bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 4); tip(); bar.addEventListener('scroll', tip, { passive: true }); });
     ph.classList.add('m26ph');
     const vis = el => !el.classList.contains('m26x') && (el.children.length ? [...el.children].some(vis) : el.textContent.trim() !== '' || el.matches('select,input,button,img,svg'));
     [...ph.children].forEach(c => { if (!vis(c)) c.classList.add('m26x'); }); if (![...ph.children].some(vis)) ph.classList.add('m26x');
