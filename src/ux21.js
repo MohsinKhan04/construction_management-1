@@ -28,7 +28,7 @@ const U21_TAB = { myprojects: 'My projects', dashboard: 'Company overview', appr
   tasks: 'Tasks', handover: 'Handover', precon: 'Enquiries', ratelib: 'Rate library', diary: 'Site diary', attendance: 'Attendance', labour: 'Labour', equipment: 'Equipment',
   quality: 'Quality', safety: 'Safety', mb: 'Work verification', billing: 'Bills & collections', cost: 'Cost control', ledger: 'Accounts & Tally', reports: 'Reports',
   builder: 'Report builder', sops: 'SOPs', documents: 'Documents', files: 'Files', glossary: 'Glossary', setup: 'Setup', activity: 'Activity log' };
-const u21Seen = k => typeof u19Seen === 'function' ? u19Seen(k) : canSee(k);
+const u21Seen = k => (k !== 'procurement' || typeof u22Buyer !== 'function' || u22Buyer()) && (typeof u19Seen === 'function' ? u19Seen(k) : canSee(k));
 const u21Rk = () => route.startsWith('project-') ? 'projects' : route.startsWith('enq-') ? 'precon' : route.startsWith('sop-') ? 'sops' : route;
 const u21Sub = () => /^(project|enq|sop)-/.test(route);
 const u21Hub = k => { for (const g of U21_MENU) for (const it of g) if (it[2].includes(k)) return it; return null; };
