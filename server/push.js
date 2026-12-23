@@ -77,11 +77,21 @@ const istNow = () => { const d = new Date(Date.now() + 330 * 60000); return d.to
 function addMin(ts, m) { const d = new Date(String(ts).slice(0, 16).replace(' ', 'T') + ':00Z'); if (isNaN(d)) return null; return new Date(d.getTime() + m * 60000).toISOString().slice(0, 16).replace('T', ' '); }
 const SET_DEF = { slaHrs: 2, pushFrom: 8, pushTo: 21 };
 async function coll(db, name) { const r = (await db.query('SELECT data FROM collections WHERE name = $1', [name]))[0]; return r ? r.data : null; }
-async function lateLeads(db, now) {
-  const cfg = (await coll(db, 'crmCfg')) || {}; const set = Object.assign({}, SET_DEF, (cfg && cfg.set) || {});
+/* the background job keeps what it read in memory and asks the database only for the (tiny) version numbers;
+   a list is downloaded again only when somebody has changed it */
+const NEEDED = ['crmCfg', 'leads', 'crmActs', 'projects'];
+async function collCached(db, cache) {
+  const vs = await db.query('SELECT name, version::text AS v FROM collections WHERE name = ANY($1::text[])', ['{' + NEEDED.join(',') + '}']); const out = {};
+  for (const n of NEEDED) { const r = vs.find(x => x.name === n); if (!r) { delete cache[n]; out[n] = null; continue; }
+    if (!cache[n] || cache[n].v !== r.v) { const d = await coll(db, n); cache[n] = { v: r.v, d }; } out[n] = cache[n].d; }
+  return out;
+}
+async function lateLeads(db, now, cache) {
+  const C = cache ? await collCached(db, cache) : null; const get = n => C ? C[n] : coll(db, n);
+  const cfg = (await get('crmCfg')) || {}; const set = Object.assign({}, SET_DEF, (cfg && cfg.set) || {});
   const h = Math.max(0.25, +set.slaHrs || 2), from = Math.max(0, Math.min(23, +set.pushFrom)), to = Math.max(1, Math.min(24, +set.pushTo));
   const hour = +now.slice(11, 13); const quiet = from < to ? (hour < from || hour >= to) : (hour < from && hour >= to);
-  const leads = (await coll(db, 'leads')) || [], acts = (await coll(db, 'crmActs')) || [], projects = (await coll(db, 'projects')) || [];
+  const leads = (await get('leads')) || [], acts = (await get('crmActs')) || [], projects = (await get('projects')) || [];
   if (!Array.isArray(leads) || !leads.length) return { quiet, h, late: [] };
   const called = new Set((Array.isArray(acts) ? acts : []).filter(a => a && a.type === 'Call').map(a => a.lead));
   const inh = new Set((Array.isArray(projects) ? projects : []).filter(p => p && p.ent === 'INH').map(p => p.id));
@@ -93,8 +103,8 @@ async function lateLeads(db, now) {
 const hrsTxt = h => h === 1 ? '1 hour' : (Number.isInteger(h) ? h : h.toFixed(1)) + ' hours';
 /* runs every minute: one notification per person with the leads that turned late since the last one */
 async function tick(db, opt = {}) {
-  if (!(await db.query('SELECT 1 AS x FROM push_subs LIMIT 1')).length) return { sent: 0 };
-  const now = opt.now || istNow(); const { quiet, h, late } = await lateLeads(db, now); if (quiet || !late.length) return { sent: 0, quiet };
+  if (!(await db.query('SELECT 1 AS x FROM push_subs LIMIT 1')).length) { HAS_SUBS = false; return { sent: 0 }; }
+  const now = opt.now || istNow(); const { quiet, h, late } = await lateLeads(db, now, opt.cache); if (quiet || !late.length) return { sent: 0, quiet };
   const users = await db.query("SELECT u.id, u.name, u.role, u.ents FROM users u WHERE u.active AND EXISTS (SELECT 1 FROM push_subs s WHERE s.user_id = u.id)");
   const inh = u => !Array.isArray(u.ents) || !u.ents.length || u.ents.includes('INH');
   let sent = 0;
@@ -113,9 +123,24 @@ async function tick(db, opt = {}) {
   return { sent };
 }
 let T = null, busy = false, CONTACT = null;
+/* Keeping the database asleep (Neon charges for the time it is awake and for what is downloaded):
+   - the job does not touch the database at all while nobody has switched phone notifications on (HAS_SUBS),
+   - nor outside the working hours set in Sales & CRM (default 8 am – 9 pm India time; the hours are remembered from the last read),
+   - and otherwise it looks only every PUSH_EVERY_MIN minutes (default 10; the first-call time is 2 hours, so a few minutes make no difference). */
+let HAS_SUBS = null, HOURS = { from: 8, to: 21 }; const CACHE = {};
+const noteSub = () => { HAS_SUBS = true; };
+const everyMs = () => Math.max(1, Math.min(60, +process.env.PUSH_EVERY_MIN || 10)) * 60000;
+const inHours = now => { const hour = +now.slice(11, 13), f = HOURS.from, t = HOURS.to; return f < t ? hour >= f && hour < t : hour >= f || hour < t; };
+async function job(db) {
+  if (HAS_SUBS === null) HAS_SUBS = (await db.query('SELECT 1 AS x FROM push_subs LIMIT 1')).length > 0;
+  if (!HAS_SUBS || !inHours(istNow())) return;
+  const r = await tick(db, { contact: CONTACT || undefined, cache: CACHE });
+  const c = CACHE.crmCfg && CACHE.crmCfg.d && CACHE.crmCfg.d.set; if (c) { const f = +c.pushFrom, t = +c.pushTo; HOURS = { from: Number.isFinite(f) ? Math.max(0, Math.min(23, f)) : 8, to: Number.isFinite(t) ? Math.max(1, Math.min(24, t)) : 21 }; }
+  return r;
+}
 function start(db) {
-  if (T) return; T = setInterval(async () => { if (busy) return; busy = true; try { await tick(db, { contact: CONTACT || undefined }); } catch (x) { console.error(new Date().toISOString(), 'push', x.message); } busy = false; }, 60000); if (T.unref) T.unref();
+  if (T) return; T = setInterval(async () => { if (busy) return; busy = true; try { await job(db); } catch (x) { console.error(new Date().toISOString(), 'push', x.message); } busy = false; }, everyMs()); if (T.unref) T.unref();
 }
 /* the app's own https address is the contact the push services see (never a person's email) */
 const setContact = host => { if (!CONTACT && host && /^[A-Za-z0-9.-]+(:\d+)?$/.test(host)) CONTACT = 'https://' + host; };
-module.exports = { keys, endpointOk, encrypt, sendTo, tick, lateLeads, start, setContact, istNow, contact: () => CONTACT || 'mailto:noreply@example.com' };
+module.exports = { noteSub, keys, endpointOk, encrypt, sendTo, tick, lateLeads, start, setContact, istNow, contact: () => CONTACT || 'mailto:noreply@example.com' };

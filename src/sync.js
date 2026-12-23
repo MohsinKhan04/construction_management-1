@@ -168,8 +168,14 @@ function setUsersOne(su, oldId) { const i = S.users.findIndex(x => x.id === oldI
    this browser's data is kept, so the administrator can still upload it */
 function bootEmpty() { if (!SYNC.ready) return; SYNC.ready = false; clearInterval(SYNC.pullT); closeOv(); loadState(true).catch(() => { /* next sign-in */ }).then(() => render()); }
 /* ---------- pull: other people's changes every 20 seconds ---------- */
-function startPull() { clearInterval(SYNC.pullT); SYNC.pullT = setInterval(pull, 20000); }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SYNC.ready) pull(); });
+/* Only while the page is on screen (a tab in the background, a phone with the screen off, a minimised window asks nothing),
+   and every 20 seconds only while someone is using it — after 5 minutes without a touch or key it looks once a minute.
+   Coming back to the page checks at once (the visibilitychange line below). */
+let PULL_TOUCH = Date.now(), PULL_N = 0;
+['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { PULL_TOUCH = Date.now(); }, { passive: true, capture: true }));
+function pullTick() { if (document.visibilityState !== 'visible') return; if (Date.now() - PULL_TOUCH > 300000 && (++PULL_N % 3) !== 0) return; pull(); }
+function startPull() { clearInterval(SYNC.pullT); SYNC.pullT = setInterval(pullTick, 20000); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SYNC.ready) { PULL_TOUCH = Date.now(); pull(); } });
 async function pull() {
   if (!SYNC.ready || SYNC.busy || document.querySelector('.scrim .modal')) return; /* a form being filled is never disturbed; an open drawer is fine */
   try { const have = Object.assign({}, SYNC.ver, { __users: SYNC.usersVer }); const st = await api('/state?have=' + encodeURIComponent(JSON.stringify(have))); let ch = false;

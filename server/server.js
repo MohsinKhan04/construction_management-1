@@ -116,7 +116,8 @@ async function ipFail(ip) { await db.query("INSERT INTO ip_attempts (ip, fails, 
 
 /* ---------- routes ---------- */
 const R = {};
-R['GET /api/health'] = async (req, res) => { await db.query('SELECT 1 AS ok'); send(res, 200, { ok: true, app: 'project-management', time: new Date().toISOString() }); };
+/* never asks the database: Railway's health check and every browser start call this, and each database question would wake Neon */
+R['GET /api/health'] = async (req, res) => { send(res, 200, { ok: true, app: 'project-management', time: new Date().toISOString() }); };
 R['POST /api/login'] = async (req, res) => {
   const b = await readBody(req, MAX_AUTH_BODY); const login = str(b.login, 80).trim().toLowerCase(); const pw = str(b.password, 200); const ip = ipOf(req);
   if (!login || !pw) return fail(res, 400, 'Enter the user ID and password.');
@@ -142,7 +143,7 @@ R['POST /api/push/sub'] = async (req, res, u) => {
   if (!s || !push.endpointOk(s.endpoint) || !k || !/^[A-Za-z0-9_-]{80,100}$/.test(String(k.p256dh)) || !/^[A-Za-z0-9_-]{16,40}$/.test(String(k.auth))) return fail(res, 400, 'This browser gave a subscription the server cannot use.');
   push.setContact(req.headers['x-forwarded-host'] && TRUST_PROXY ? req.headers['x-forwarded-host'] : req.headers.host);
   await db.query('INSERT INTO push_subs (endpoint, user_id, p256dh, auth, ua) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (endpoint) DO UPDATE SET user_id = $2, p256dh = $3, auth = $4, ua = $5, fails = 0 RETURNING endpoint', [String(s.endpoint), u.id, String(k.p256dh), String(k.auth), str(req.headers['user-agent'], 200)]);
-  await authLog(req, u.login, u.id, 'phone notifications on', true); send(res, 200, { ok: true });
+  push.noteSub(); await authLog(req, u.login, u.id, 'phone notifications on', true); send(res, 200, { ok: true });
 };
 R['POST /api/push/unsub'] = async (req, res, u) => { if (!u) return fail(res, 401, 'Not signed in'); const b = await readBody(req, MAX_AUTH_BODY); await db.query('DELETE FROM push_subs WHERE endpoint = $1 AND user_id = $2 RETURNING endpoint', [String(b && b.endpoint || ''), u.id]); send(res, 200, { ok: true }); };
 R['POST /api/push/test'] = async (req, res, u) => { if (!u) return fail(res, 401, 'Not signed in'); const r = await push.sendTo(db, u.id, { title: 'Notifications are on', body: 'First-call reminders will reach this phone.', url: '/#sales', tag: 'pm-test' }, push.contact()); send(res, 200, r); };

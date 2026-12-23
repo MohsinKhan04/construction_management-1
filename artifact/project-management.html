@@ -10107,10 +10107,12 @@ function leadDupWhy(f, x) { const ph = [digits(f.phone), digits(f.alt)].filter(p
 function brokerFrom(f) { if (lSrc(f.src) !== 'Broker') return ''; if (f.broker) return f.broker; const ex = CL('crmBrokers').find(b => digits(b.mobile) && digits(b.mobile) === digits(f.nbMob)); if (ex) return ex.id;
   const id = crmId('crmBrokers', 'BR-'); CW('crmBrokers').push({ id, name: String(f.nbName).trim(), mobile: String(f.nbMob).trim(), at: tsNow(), by: meName() }); log('Broker added: ' + String(f.nbName).trim(), null, 'Sales'); return id; }
 function leadWire(self) { const m = document.getElementById('mform'); if (!m || !m.querySelector('#f-phone')) return; const h = m.querySelector('#h-phone'); const def = h ? h.textContent : '';
-  const chk = () => { const v = k => (m.querySelector('#f-' + k) || {}).value || ''; const dp = leadDup({ phone: v('phone'), alt: v('alt'), email: v('email') }, self); if (!h) return; if (dp) { h.innerHTML = `<b style="color:var(--bad)">Already a lead — ${e(leadDupWhy({ phone: v('phone'), alt: v('alt'), email: v('email') }, dp))}:</b> ${e(dp.name)} (${e(dp.id)}) · ${e(dp.owner || 'unassigned')} · ${e(lsl(lStage(dp)))}${self ? '' : ' — saving adds a re-enquiry to that lead'}`; } else h.textContent = def; };
+  const chk = () => { const v = k => (m.querySelector('#f-' + k) || {}).value || ''; const dp = leadDup({ phone: v('phone'), alt: v('alt'), email: v('email') }, self); if (!h) return; if (dp) { const html = `<b style="color:var(--bad)">Already a lead — ${e(leadDupWhy({ phone: v('phone'), alt: v('alt'), email: v('email') }, dp))}:</b> ${e(dp.name)} (${e(dp.id)}) · ${e(dp.owner || 'unassigned')} · ${e(lsl(lStage(dp)))}${self ? '' : ' — saving adds a re-enquiry to that lead'} ${leadSeen(dp) ? `<button type="button" class="btn sm" data-act="leadDupOpen" data-id="${e(dp.id)}">Open this lead</button>` : `<span class="muted">(belongs to ${e(dp.owner || 'another person')} — only they and the Sales Manager can open it)</span>`}`; if (h.dataset.dup !== html) { h.dataset.dup = html; h.innerHTML = html; } /* not redrawn when nothing changed — a redraw between mouse-down and mouse-up would lose a click on the button */ } else { delete h.dataset.dup; h.textContent = def; } };
   ['phone', 'alt', 'email'].forEach(k => { const el = m.querySelector('#f-' + k); if (el) { el.addEventListener('input', chk); el.addEventListener('change', chk); } });
   /* the customer's details are typed, never filled in by the browser from the salesperson's own saved name, phone or email */
   ['name', 'phone', 'alt', 'email', 'city'].forEach(k => { const el = m.querySelector('#f-' + k); if (el) el.setAttribute('autocomplete', 'off'); }); chk(); }
+/* owner, 23 Dec 2026: the "Already a lead" line in the New lead form has "Open this lead" — the lead's file opens over the form; ‹ Back returns to what was typed */
+ACT15.leadDupOpen = d => { const l = LEADOF(d.id); if (!l) { toast('That lead is no longer in the list'); return; } if (!leadSeen(l)) { toast('That lead belongs to ' + (l.owner || 'another person')); return; } ACT.leadView({ id: l.id }); };
 ['leadNew', 'leadEdit'].forEach(k => { const o = ACT15[k]; ACT15[k] = d => { o(d); leadWire(k === 'leadEdit' ? LEADOF(d.id) : null); }; });
 /* duplicate enquiries: the lead's owner and the Sales Manager see them */
 ALERT_HOOKS.push(add => { if (!S.leads || typeof crmPids !== 'function') return; crmPids().forEach(p => { if (!entOk(p) || p.ent !== 'INH') return; const R = S.leads.filter(l => l.pid === p.id && lOpen(l) && (l.reenq || []).some(r => r.date >= addDays(TODAY, -(+CSET().dupDays || 2))));
@@ -20297,8 +20299,14 @@ function setUsersOne(su, oldId) { const i = S.users.findIndex(x => x.id === oldI
    this browser's data is kept, so the administrator can still upload it */
 function bootEmpty() { if (!SYNC.ready) return; SYNC.ready = false; clearInterval(SYNC.pullT); closeOv(); loadState(true).catch(() => { /* next sign-in */ }).then(() => render()); }
 /* ---------- pull: other people's changes every 20 seconds ---------- */
-function startPull() { clearInterval(SYNC.pullT); SYNC.pullT = setInterval(pull, 20000); }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SYNC.ready) pull(); });
+/* Only while the page is on screen (a tab in the background, a phone with the screen off, a minimised window asks nothing),
+   and every 20 seconds only while someone is using it — after 5 minutes without a touch or key it looks once a minute.
+   Coming back to the page checks at once (the visibilitychange line below). */
+let PULL_TOUCH = Date.now(), PULL_N = 0;
+['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { PULL_TOUCH = Date.now(); }, { passive: true, capture: true }));
+function pullTick() { if (document.visibilityState !== 'visible') return; if (Date.now() - PULL_TOUCH > 300000 && (++PULL_N % 3) !== 0) return; pull(); }
+function startPull() { clearInterval(SYNC.pullT); SYNC.pullT = setInterval(pullTick, 20000); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SYNC.ready) { PULL_TOUCH = Date.now(); pull(); } });
 async function pull() {
   if (!SYNC.ready || SYNC.busy || document.querySelector('.scrim .modal')) return; /* a form being filled is never disturbed; an open drawer is fine */
   try { const have = Object.assign({}, SYNC.ver, { __users: SYNC.usersVer }); const st = await api('/state?have=' + encodeURIComponent(JSON.stringify(have))); let ch = false;
