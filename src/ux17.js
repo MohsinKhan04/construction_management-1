@@ -22,10 +22,10 @@ V.approvals = () => {
   const list = sel ? list0.filter(a => u17ApG(a) === sel) : list0;
   const pend = tab !== 'done', mine = tab === 'mine';
   const cols = [
-    { t: 'What', f: a => `<b>${e(a.t)}</b><button type="button" class="aplk" data-act="apInfo" data-id="${e(a.id)}" title="Show the details"><span class="sm muted">${e(a.id)}${a.ref ? ' · ' + e(a.ref) : ''} · from ${e(a.from)}</span>${a.rule ? `<span class="sm muted u17rule">${e(a.rule)}</span>` : ''}</button>${a.kind === 'margin' ? `<div class="sm" style="margin-top:4px">Net margin now <b>${boqCalc().net.toFixed(1)}%</b> vs policy ${S.doa.minMargin}%</div>` : ''}${apActs(a, 'page')}` },
+    { t: 'What', f: a => `<b>${e(a.t)}</b><button type="button" class="aplk" data-act="apInfo" data-id="${e(a.id)}" title="Show the details"><span class="sm muted">${e(a.id)}${a.ref ? ' · ' + e(a.ref) : ''} · from ${e(a.from)}</span>${a.rule ? `<span class="sm muted u17rule">${e(a.rule)}</span>` : ''}</button>${a.kind === 'margin' ? `<div class="sm" style="margin-top:4px">Net margin now <b>${boqCalc().net.toFixed(1)}%</b> vs policy ${S.doa.minMargin}%</div>` : ''}${apActs(a, 'page').replace('data-act="ntfGo"', 'data-act="apRec"')}` },
     { t: 'Project', f: a => a.pid && P(a.pid) ? e(P(a.pid).short || pname(a.pid)) : '<span class="muted">—</span>' },
     { t: 'Amount', num: 1, f: a => apAmt(a) ? inr(apAmt(a)) : '<span class="muted">—</span>' },
-    { t: pend ? 'Waiting since' : 'Decided', f: a => pend ? `<span class="code">${fdt(apAt(a))}</span><div style="margin-top:3px">${dueChip(apDue(a))}</div><div class="sm muted">target ${fds(apDue(a))}</div>` : `<span class="code">${a.decAt ? fdt(a.decAt) : '—'}</span><div style="margin-top:3px">${a.decAt && a.decAt.slice(0, 10) > apDue(a) ? pill('Decided late', 'warn') : pill('Within target', 'good')}</div>` }
+    { t: pend ? 'Waiting since' : 'Decided', f: a => pend ? `<span class="code">${fdt(apAt(a))}</span>` : `<span class="code">${a.decAt ? fdt(a.decAt) : '—'}</span><div style="margin-top:3px">${a.decAt && a.decAt.slice(0, 10) > apDue(a) ? pill('Decided late', 'warn') : pill('Within target', 'good')}</div>` }
   ];
   if (!mine) cols.push({ t: 'Approver', f: a => pill(approvalRole(a), approvalRole(a) === 'MD' ? 'warn' : 'info') });
   cols.push({ t: '', f: a => a.status === 'Pending' ? (approvalRole(a) === S.role ? `<div class="row" style="flex-wrap:nowrap"><button type="button" class="btn sm good" data-act="approve" data-id="${a.id}">Approve</button><button type="button" class="btn sm bad" data-act="reject" data-id="${a.id}">Return</button></div>` : `<span class="sm muted">With ${e(approvalRole(a))}</span>`) : pill(a.status + (a.by ? ' · ' + a.by : ''), a.status === 'Approved' ? 'good' : 'bad') });
@@ -40,11 +40,53 @@ function apInfoPop(a) {
   const p = a.pid && P(a.pid), pend = a.status === 'Pending', late = !pend && a.decAt && a.decAt.slice(0, 10) > apDue(a);
   const kv = [['Approval no.', e(a.id)], ['For record', a.ref ? e(a.ref) : ''], ['Project', p ? e(p.name || p.short) : ''], ['Amount', apAmt(a) ? inr(apAmt(a)) : ''], ['Raised by', e(a.from || '—')], ['Raised on', fdt(apAt(a))], ['Target date', `${fds(apDue(a))}${pend ? ' ' + dueChip(apDue(a)) : ''}`],
     [pend ? 'Waiting for' : 'Approver', e(approvalRole(a))], ['Why it needs approval', a.rule ? e(a.rule) : ''], ['Status', e(a.status) + (!pend && a.by ? ' by ' + e(a.by) : '')], ['Decided on', !pend && a.decAt ? fdt(a.decAt) + (late ? ' (after the target date)' : '') : ''], ['Reason given', a.why ? e(a.why) : '']];
-  modal(e(a.t || 'Approval'), `<dl class="kv u19kv">${kv.filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`, () => true, 'Close');
+  apKvPop(e(a.t || 'Approval'), kv);
+}
+function apKvPop(title, kv) {
+  modal(title, `<dl class="kv u19kv">${kv.filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`, () => true, 'Close');
   const c = document.querySelector('#mform footer [data-act="close"]'); if (c) c.remove();
+}
+/* "Open" on the Approvals page shows the record of that row itself, not the page it belongs to (owner, 25 Dec 2026):
+   its own window where one exists, the enquiry or the RA bill on its page, otherwise the record's facts in a pop-up */
+const AP_WIN = {   /* kind → [list that holds the record, action that opens its window, tab, id when it is not a.ref] */
+  indent: () => [S.indents, 'purTrack'], cs: () => [S.cs, 'purCsView'], csl: () => [S.rfqLists, 'plView'], poc: () => [S.pos, 'purPoView'], vbill: () => [S.vbills, 'p8VbView'], vendor: () => [S.vendors, 'vView'],
+  mis: () => [S.mis, 'misView'], npo: () => [S.grns, 'grnView'], cbill: () => [S.contractorBills, 'sbView'], ncr: () => [S.ncrs, 'ncrView'], ncrc: () => [S.ncrs, 'ncrView'], task: () => [S.tasks, 'viewTask'],
+  crmlost: () => [S.leads, 'leadView'], crmdisc: () => [S.leads, 'leadView'],
+  crmcs: () => [S.bookings, 'bkView', 'cost'], crmwaive: () => [S.bookings, 'bkView', 'soa'], crmundo: () => [S.bookings, 'bkView', 'sum'],
+  crmreq: a => [S.bookings, 'bkView', 'req', ((S.crmReqs || []).find(x => x.id === a.ref) || {}).bid], crmbrk: a => [S.bookings, 'bkView', 'sum', ((S.crmBrkPay || []).find(x => x.id === a.ref) || {}).bid]
+};
+function apFacts(a) {   /* records without a window of their own: [title, [[label, html]]] */
+  const k = a.kind, p = a.pid && P(a.pid), at = (L, id) => (L || []).find(x => x.id === (id || a.ref)), dys = n => `${n} day${Math.abs(n) === 1 ? '' : 's'}`;
+  if (k === 'cr') { const c = at(S.crs); return c && ['Change request ' + c.id, [['Change', e(c.d)], ['Location', e(c.loc)], ['Type', e(c.type)], ['Class', e(c.cls)], ['Asked for by', e(c.src)], ['Cost impact', c.cost ? inr(c.cost) : 'None'], ['Time impact', c.days ? dys(c.days) : 'None'], ['Raised', `${e(c.by || '')} · ${fd(c.date)}`], ['Variation order', e(c.vo || '')], ['Status', e(c.status)]]]; }
+  if (k === 'pour') { const c = at(S.checklists); return c && ['Pour card ' + c.id, [['Location', e(c.loc)], ['Drawing', e(c.drg || '')], ['Concrete', c.grade ? `${e(c.grade)} · ${fq(c.qty, 'm³')} m³` : ''], ['Pour date', fd(c.date)], ['Checks', e(c.items || '')], ['To put right', e(c.hold || '')], ['Status', e(c.status)]]]; }
+  if (k === 'resched' && a.pay) { const y = a.pay, x = S.wbs[y.pid] && S.wbs[y.pid].els.find(z => z.c === y.c), was = a.status === 'Pending' && x; return x && ['Reschedule ' + x.c + ' ' + x.n, [['Dates now', was ? `${fd(x.rs)} – ${fd(x.rf)}` : ''], ['Dates asked for', `${fd(y.toS)} – ${fd(y.toF)}`], ['Finish moves by', was ? dys(diff(x.rf, y.toF)) : ''], ['Reason', e(y.reason || '')]]]; }
+  if (k === 'rebase' && p) return ['Re-baseline ' + (p.short || p.name), a.status === 'Pending' ? [['Finish date now', fd(p.end)], ['New finish date', fd(p.fend)], ['Moves by', dys(diff(p.end, p.fend))], ['Request', e(a.t)]] : [['Request', e(a.t)], ['Finish date now', fd(p.end)]]];
+  if (k === 'qv') { const v = at(S.qvars); return v && ['Quantity variation ' + v.id, [['Item', `${v.no ? e(v.no) + ' · ' : 'New item · '}${e(v.desc)}`], ['Quantity', `${fq(v.qFrom, v.unit)} → ${fq(v.qTo, v.unit)} ${e(v.unit)}`], ['Rate', v.rFrom && v.rFrom !== v.rTo ? `${inrFull(v.rFrom)} → ${inrFull(v.rTo)}` : inrFull(v.rTo)], ['Change in contract value', (v.amt < 0 ? '− ' : '+ ') + inr(Math.abs(v.amt))], ['Reason', e(v.reason || '')], ['Client reference', e(v.ref || '')], ['Status', e(v.status)]]]; }
+  if (k === 'baseline') { const c = S.contracts[a.pid], h = a.chg; if (!c) return null; const it = h && h.no && c.items.find(i => i.no === h.no), was = a.status === 'Pending' && it;
+    return [a.op === 'rev' ? 'Contract baseline revision' : 'Contract baseline', h ? [['Item', it ? `${e(it.no)} · ${e(it.desc)}` : 'New item · ' + e(h.desc || '')], ['Quantity', `${was ? fq(it.qty, it.unit) + ' → ' : ''}${fq(+h.qty, (it || h).unit)} ${e((it || h).unit || '')}`], ['Rate', `${was && it.rate !== +h.rate ? inrFull(it.rate) + ' → ' : ''}${inrFull(+h.rate)}`], ['Reason', e(h.reason || '')]] : [['Request', e(a.t)], ['Contract items', String(c.items.length)], ['Contract value', inr(c.value)]]]; }
+  if (k === 'budrev') { const L = (S.lineBud || {})[a.pid], n = L && L.pend && L.pend.ap === a.id ? L.pend : null; if (!n) return null; const its = (S.contracts[a.pid] || { items: [] }).items, ch = its.filter(i => !L.lines[i.no] || Math.round(L.lines[i.no].b) !== n.lines[i.no]);
+    return ['Budget revision R' + (L.v + 1), [['Total budget', `${inr(b25Tot(L.lines))} → ${inr(n.tot)}`], ['Lines changed', ch.map(i => `${e(i.no)} · ${e(i.desc)}: ${L.lines[i.no] ? inr(L.lines[i.no].b) : 'new'} → ${inr(n.lines[i.no])}`).join('<br>')], ['Reason', e(n.why || '')]]]; }
+  if (k === 'crmspend') { const x = at(S.crmSpend); return x && ['Marketing spend ' + x.id, [['Category', e(x.cat)], ['Campaign', e(x.camp || '')], ['Vendor', e(x.vendor || '')], ['Invoice no.', e(x.inv || '')], ['Date', fd(x.date)], ['Amount before GST', inr(x.amt)], ['GST', x.gst ? inr(x.gst) : ''], ['Payment', e(x.pay || '')], ['Status', e(x.st)]]]; }
+  if (k === 'crmtgt') { const x = at(S.crmTargets); return x && ['Sales target ' + x.id, [['Assigned to', e(x.user)], ['Period', `${fd(x.from)} – ${fd(x.to)}`]].concat(TM.filter(([t]) => x.t[t]).map(([t, n]) => [e(n), /₹/.test(n) ? inr(x.t[t]) : String(x.t[t])]), [['Status', e(x.st)]])]; }
+  return null;
+}
+function apRecOpen(a) {
+  const k = a.kind || '', tab0 = S.procTab, cost0 = S.costTab, pf0 = S.pf, href = apHref(a), page = href.slice(1).split('?')[0].split('-')[0];
+  S.procTab = tab0; S.costTab = cost0; S.pf = pf0;   /* a window opens over Approvals: the pages behind keep their tab and project */
+  if (page !== 'approvals' && !canSee({ enq: 'precon', project: 'projects' }[page] || page)) { apInfoPop(a); return; }
+  if (href.startsWith('#enq-')) { ACT.ntfGo({ id: a.id }); return; }
+  if (k === 'rabill') { const b = (S.raBills || []).find(x => x.id === a.ref); if (b) { Object.assign(S, { billTab: 'ra', raStepSel: '', billP: b.pid, raSel: b.id }); ACT.ntfGo({ id: a.id }); return; } }
+  if (page === 'procurement') vendInit(); else if (page === 'billing') voInit(); else if (page === 'sales') crmInit();   /* the lists those pages prepare when they open */
+  ntfMark([a.id + '|P', a.id + '|' + a.status[0]]);
+  const w = AP_WIN[k] && AP_WIN[k](a);
+  if (w) { const id = w[3] || a.ref; if ((w[0] || []).some(x => x.id === id)) { ACT[w[1]](Object.assign({ id }, w[2] ? { tab: w[2] } : {})); return; } }
+  const f = apFacts(a); if (!f) { apInfoPop(a); return; }
+  const p = a.pid && P(a.pid), pend = a.status === 'Pending';
+  apKvPop(e(f[0]), (p ? [['Project', e(p.name || p.short)]] : []).concat(f[1], [['Sent for approval by', `${e(a.from || '—')} · ${fdt(apAt(a))}`], [pend ? 'Waiting for' : a.status + ' by', e(pend ? approvalRole(a) : a.by || approvalRole(a))]]));
 }
 
 Object.assign(ACT15, {
+  apRec: d => { const a = S.approvals.find(x => x.id === d.id); if (a && entOk(a.pid ? P(a.pid) : null)) apRecOpen(a); },
   apInfo: d => { const a = S.approvals.find(x => x.id === d.id); if (a && entOk(a.pid ? P(a.pid) : null)) apInfoPop(a); },
   apTrail: () => { S.apTrailSel = S.apTrailSel === 'off' ? '' : 'off'; save(); rerender(); },   /* screen-only: the entries stay stored */
   u17Chip: d => { if (!/^[a-zA-Z0-9]+$/.test(d.k || '')) return; S[d.k] = d.v || ''; rerender(); }
