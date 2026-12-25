@@ -10,10 +10,12 @@ const U16_HIDE = ['status', 'wbstemplates', 'raci'];   /* module ticks kept; con
 uxNav = (o => () => o().map(([g, c, it]) => [g, c, it.filter(x => !U16_HIDE.includes(x[0]))]))(uxNav);
 canSee = (o => k => k === 'glossary' ? true : o(k))(canSee);   /* the glossary is for everyone */
 const u16Rep = h => { try { history.replaceState(history.state, '', h); } catch (x) { /* old browser */ } };
+let u16DashV = '';   /* open view of the Dashboard: '' = Overview, 'status'. Kept only while the page is open — coming back always starts on Overview (owner, 25 Dec 2026) */
 parseRoute = (o => function () {
-  const r0 = o.apply(this, arguments);
+  const was = route, r0 = o.apply(this, arguments);
   try {
-    if (route === 'status') { route = 'dashboard'; S.dashView = canSee('status') ? 'status' : ''; u16Rep('#dashboard'); }
+    if (route === 'dashboard' && was !== 'dashboard') u16DashV = '';
+    if (route === 'status') { route = 'dashboard'; u16DashV = canSee('status') ? 'status' : ''; u16Rep('#dashboard'); }
     else if (route === 'raci') {
       const pid = S.pf && S.pf !== 'ALL' && (S.raci || {})[S.pf] && P(S.pf) && entOk(P(S.pf)) ? S.pf : null;
       if (pid && canSee('projects')) { S.pTab = S.pTab || {}; S.pTab[pid] = 'team'; route = 'project-' + pid.toLowerCase(); u16Rep('#' + route); }
@@ -113,7 +115,7 @@ window.erpPost = (o => () => { if (o) o(); try { u16Layout(); } catch (x) { cons
 V.dashboard = (o => (...a) => {
   const s = o(...a); if (typeof s !== 'string' || !canSee('status') || (typeof isSE === 'function' && isSE())) return s;
   try {
-    const st = S.dashView === 'status', R = u15Dom(s), ph = u15Kid(R, x => x.classList.contains('ph')); if (!ph) return s;
+    const st = u16DashV === 'status', R = u15Dom(s), ph = u15Kid(R, x => x.classList.contains('ph')); if (!ph) return s;
     const sw = `<div class="tabs u16dv" role="tablist" aria-label="Dashboard view"><button type="button" role="tab" aria-selected="${!st}" class="${st ? '' : 'on'}" data-act="u16DashView" data-v="">Overview</button><button type="button" role="tab" aria-selected="${st}" class="${st ? 'on' : ''}" data-act="u16DashView" data-v="status">Status of every project</button></div>`;
     if (!st) { ph.after(u15Dom(sw)); return u15Html(R); }
     const B = u15Dom(V.status()), bph = u15Kid(B, x => x.classList.contains('ph')); if (bph) bph.remove();
@@ -125,5 +127,13 @@ V.dashboard = (o => (...a) => {
 
 Object.assign(ACT15, {
   u16Kpi: () => { S.u16kOpen = Object.assign({}, S.u16kOpen); S.u16kOpen[route] = !S.u16kOpen[route]; rerender(); },
-  u16DashView: d => { S.dashView = d.v || ''; rerender(); }
+  u16DashView: d => { u16DashV = d.v || ''; rerender(); },
+  /* Status matrix: ask before leaving for the project (owner, 25 Dec 2026) */
+  stGo: d => {
+    const p = P(d.pid); if (!p || !entOk(p)) return;
+    modal('Open this project?', `<p style="margin:0">Do you want to go to the project page of <b>${e(p.short || p.name)}</b>?</p>`, () => { closeOv(); location.hash = '#project-' + p.id.toLowerCase(); return false; }, 'Yes');
+    const c = document.querySelector('#mform footer [data-act="close"]'); if (c) c.textContent = 'No';
+  }
 });
+/* a link to the Dashboard clicked on the Dashboard itself (path, tab, menu) also goes back to Overview */
+document.addEventListener('click', ev => { const a = ev.target.closest && ev.target.closest('a[href="#dashboard"]'); if (a && route === 'dashboard' && u16DashV) { u16DashV = ''; rerender(); } });

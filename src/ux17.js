@@ -22,7 +22,7 @@ V.approvals = () => {
   const list = sel ? list0.filter(a => u17ApG(a) === sel) : list0;
   const pend = tab !== 'done', mine = tab === 'mine';
   const cols = [
-    { t: 'What', f: a => `<b>${e(a.t)}</b><div class="sm muted">${e(a.id)}${a.ref ? ' · ' + e(a.ref) : ''} · from ${e(a.from)}</div>${a.rule ? `<div class="sm muted u17rule">${e(a.rule)}</div>` : ''}${a.kind === 'margin' ? `<div class="sm" style="margin-top:4px">Net margin now <b>${boqCalc().net.toFixed(1)}%</b> vs policy ${S.doa.minMargin}%</div>` : ''}${apActs(a, 'page')}` },
+    { t: 'What', f: a => `<b>${e(a.t)}</b><button type="button" class="aplk" data-act="apInfo" data-id="${e(a.id)}" title="Show the details"><span class="sm muted">${e(a.id)}${a.ref ? ' · ' + e(a.ref) : ''} · from ${e(a.from)}</span>${a.rule ? `<span class="sm muted u17rule">${e(a.rule)}</span>` : ''}</button>${a.kind === 'margin' ? `<div class="sm" style="margin-top:4px">Net margin now <b>${boqCalc().net.toFixed(1)}%</b> vs policy ${S.doa.minMargin}%</div>` : ''}${apActs(a, 'page')}` },
     { t: 'Project', f: a => a.pid && P(a.pid) ? e(P(a.pid).short || pname(a.pid)) : '<span class="muted">—</span>' },
     { t: 'Amount', num: 1, f: a => apAmt(a) ? inr(apAmt(a)) : '<span class="muted">—</span>' },
     { t: pend ? 'Waiting since' : 'Decided', f: a => pend ? `<span class="code">${fdt(apAt(a))}</span><div style="margin-top:3px">${dueChip(apDue(a))}</div><div class="sm muted">target ${fds(apDue(a))}</div>` : `<span class="code">${a.decAt ? fdt(a.decAt) : '—'}</span><div style="margin-top:3px">${a.decAt && a.decAt.slice(0, 10) > apDue(a) ? pill('Decided late', 'warn') : pill('Within target', 'good')}</div>` }
@@ -30,13 +30,23 @@ V.approvals = () => {
   if (!mine) cols.push({ t: 'Approver', f: a => pill(approvalRole(a), approvalRole(a) === 'MD' ? 'warn' : 'info') });
   cols.push({ t: '', f: a => a.status === 'Pending' ? (approvalRole(a) === S.role ? `<div class="row" style="flex-wrap:nowrap"><button type="button" class="btn sm good" data-act="approve" data-id="${a.id}">Approve</button><button type="button" class="btn sm bad" data-act="reject" data-id="${a.id}">Return</button></div>` : `<span class="sm muted">With ${e(approvalRole(a))}</span>`) : pill(a.status + (a.by ? ' · ' + a.by : ''), a.status === 'Approved' ? 'good' : 'bad') });
   return head('Approvals inbox', `Every gate in the SOPs routes here to the approver named in the Delegation of Authority. You are signed in as <b>${e(S.role)}</b>.`) +
-    `<div class="tabs"><button class="${tab === 'mine' ? 'on' : ''}" data-act="apTab" data-v="mine">My queue (${pendingFor(S.role).length})</button><button class="${tab === 'all' ? 'on' : ''}" data-act="apTab" data-v="all">All pending (${all.filter(a => a.status === 'Pending').length})</button><button class="${tab === 'done' ? 'on' : ''}" data-act="apTab" data-v="done">Decided</button></div>` +
+    `<div class="tabs"><button class="${tab === 'mine' ? 'on' : ''}" data-act="apTab" data-v="mine">My Approvals (${pendingFor(S.role).length})</button><button class="${tab === 'all' ? 'on' : ''}" data-act="apTab" data-v="all">Pending Approvals (${all.filter(a => a.status === 'Pending').length})</button><button class="${tab === 'done' ? 'on' : ''}" data-act="apTab" data-v="done">Approved</button></div>` +
     (gs.length > 1 ? u17Chips('apKindSel', [['', 'All', list0.length]].concat(gs), sel) : '') +
-    card(mine ? 'Waiting for ' + e(S.role) : tab === 'all' ? 'All pending approvals' : 'Decided', table(cols, list, { empty: mine ? 'Nothing is waiting for you.' : 'Nothing here.' }), '', true) +
-    card('Audit trail', table([{ t: 'When', k: 't' }, { t: 'Who', k: 'who' }, { t: 'Action', k: 'what' }], S.audit.filter(uxAudOk).slice(0, 12)), '<a class="btn sm" href="#activity">Activity log</a>', true);
+    card(mine ? 'Waiting for ' + e(S.role) : tab === 'all' ? 'All pending approvals' : 'Approved', table(cols, list, { empty: mine ? 'Nothing is waiting for you.' : 'Nothing here.' }), '', true) +
+    card('Audit trail', S.apTrailSel === 'off' ? '' : table([{ t: 'When', k: 't' }, { t: 'Who', k: 'who' }, { t: 'Action', k: 'what' }], S.audit.filter(uxAudOk).slice(0, 12)), `<button type="button" class="btn sm" aria-expanded="${S.apTrailSel !== 'off'}" data-act="apTrail">${S.apTrailSel === 'off' ? 'Show audit trail' : 'Hide audit trail'}</button><a class="btn sm" href="#activity">Activity log</a>`, true);
 };
+/* the details of one request, opened from the small lines under its title (owner, 25 Dec 2026) */
+function apInfoPop(a) {
+  const p = a.pid && P(a.pid), pend = a.status === 'Pending', late = !pend && a.decAt && a.decAt.slice(0, 10) > apDue(a);
+  const kv = [['Approval no.', e(a.id)], ['For record', a.ref ? e(a.ref) : ''], ['Project', p ? e(p.name || p.short) : ''], ['Amount', apAmt(a) ? inr(apAmt(a)) : ''], ['Raised by', e(a.from || '—')], ['Raised on', fdt(apAt(a))], ['Target date', `${fds(apDue(a))}${pend ? ' ' + dueChip(apDue(a)) : ''}`],
+    [pend ? 'Waiting for' : 'Approver', e(approvalRole(a))], ['Why it needs approval', a.rule ? e(a.rule) : ''], ['Status', e(a.status) + (!pend && a.by ? ' by ' + e(a.by) : '')], ['Decided on', !pend && a.decAt ? fdt(a.decAt) + (late ? ' (after the target date)' : '') : ''], ['Reason given', a.why ? e(a.why) : '']];
+  modal(e(a.t || 'Approval'), `<dl class="kv u19kv">${kv.filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`, () => true, 'Close');
+  const c = document.querySelector('#mform footer [data-act="close"]'); if (c) c.remove();
+}
 
 Object.assign(ACT15, {
+  apInfo: d => { const a = S.approvals.find(x => x.id === d.id); if (a && entOk(a.pid ? P(a.pid) : null)) apInfoPop(a); },
+  apTrail: () => { S.apTrailSel = S.apTrailSel === 'off' ? '' : 'off'; save(); rerender(); },   /* screen-only: the entries stay stored */
   u17Chip: d => { if (!/^[a-zA-Z0-9]+$/.test(d.k || '')) return; S[d.k] = d.v || ''; rerender(); }
 });
 
