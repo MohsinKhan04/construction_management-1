@@ -86,7 +86,7 @@ const u16Key = x => x.dataset.k || ((x.querySelector('.l') || {}).textContent ||
 function u16Tiles(wrap) {
   const kp = wrap.querySelector(':scope > .kpis'); if (!kp) return;
   let ks = [...kp.children].filter(x => x.matches('.kpi')); if (ks.length <= 4) return;
-  if (route === 'dashboard') { const ord = (typeof isSE === 'function' && isSE()) ? U16_DASH_ORDER.se : U16_DASH_ORDER.all; ks.sort((a, b) => { const i = ord.indexOf(u16Key(a)), j = ord.indexOf(u16Key(b)); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); }); ks.forEach(x => kp.appendChild(x)); }
+  if (route === 'dashboard') { const ord = (typeof isSE === 'function' && isSE()) ? U16_DASH_ORDER.se : U16_DASH_ORDER.all; ks.sort((a, b) => { const i = ord.indexOf(u16Key(a)), j = ord.indexOf(u16Key(b)); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); }); ks.forEach(x => kp.appendChild(x)); kp.classList.add('dashk'); return; }   /* the dashboard shows all its figures at once, in smaller boxes (owner, 25 Dec 2026) */
   const open = !!(S.u16kOpen || {})[route], rest = ks.slice(4);
   rest.forEach(x => x.classList.toggle('u16kx', !open));
   kp.insertAdjacentHTML('afterend', `<div class="u16kmr"><button type="button" class="u16km" data-act="u16Kpi" aria-expanded="${open}">${open ? 'Show fewer figures' : `Show ${rest.length} more figure${rest.length > 1 ? 's' : ''}`}</button></div>`);

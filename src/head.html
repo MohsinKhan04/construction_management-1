@@ -2058,4 +2058,13 @@ body.m26 .u25path{display:none}
 .dashlk:hover{text-decoration:underline}
 .dashlk:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 @media (pointer:coarse){.dashlk,.u25path a{min-height:44px}}
+/* dashboard figures: all six in one row, smaller boxes (three to a row on tablets and small windows) */
+@media (min-width:821px) and (min-height:501px),(min-width:821px) and (pointer:fine){
+  body #work .kpis.dashk{grid-template-columns:repeat(6,minmax(0,1fr));gap:0 10px;margin-bottom:6px}
+  body #work .kpis.dashk>.kpi{display:grid;grid-row:span 3;grid-template-rows:subgrid;align-items:start;min-height:0;padding:10px 14px;margin-bottom:10px}   /* names, figures and notes line up across the boxes */
+  body #work .kpis.dashk>.kpi .l{font-size:12.5px;line-height:1.3}
+  body #work .kpis.dashk>.kpi .v{font-size:20px;line-height:1.3;margin-top:2px}
+  body #work .kpis.dashk>.kpi .s{font-size:12px;line-height:1.35}
+}
+@media (min-width:821px) and (max-width:1199px){body #work .kpis.dashk{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
