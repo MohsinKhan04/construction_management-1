@@ -125,15 +125,21 @@ V.dashboard = (o => (...a) => {
   } catch (x) { console.error('ux16 dashboard', x); return s; }
 })(V.dashboard);
 
+function stInfoPop(p) {
+  const st = pStatus(p), pr = (S.team || {})[p.id] || {}, seN = pr.SE || p.se, w = p.stage === 9 ? 'DLP' : ragTxt[st.overall];
+  const kv = [['Project code', e(p.code)], ['Client', e(p.client || '')], ['Location', e(p.loc || '')], ['Scope', e(p.scope || '')],
+    ['Stage', `${e(p.ent === 'INH' ? STAGES[p.stage].inh : STAGES[p.stage].t)} <span class="muted">· stage ${p.stage + 1} of 10</span>`],
+    ['Value', canSee('projects') && p.value ? inr(p.value + (p.vars || 0)) + (p.vars ? ` <span class="muted">· includes ${inr(p.vars)} approved variations</span>` : '') : ''],
+    ['Start date', p.start ? fd(p.start) : ''], ['Handover', hoTxt(p)], ['Progress', p.stage >= 6 ? `${p.act}% done <span class="muted">· plan ${p.plan}%</span>` : ''],
+    ['Project manager', e(p.pm || '')], ['Site engineer', seN && seN !== '—' ? e(seN) : ''], ['Overall status', pill(w, p.stage === 9 ? 'info' : ragTone[st.overall])]];
+  modal(e(p.name || p.short), `<dl class="kv u19kv">${kv.filter(x => x[1]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><h4 style="margin:16px 0 8px">Status by area</h4><dl class="kv u19kv">${DIMS.map(x => `<dt>${x}</dt><dd>${pill(RAGW[st.dims[x].r], ragTone[st.dims[x].r])} ${e(st.dims[x].t)}</dd>`).join('')}</dl>`, () => true, 'Close');
+  const c = document.querySelector('#mform footer [data-act="close"]'); if (c) c.remove();
+}
 Object.assign(ACT15, {
   u16Kpi: () => { S.u16kOpen = Object.assign({}, S.u16kOpen); S.u16kOpen[route] = !S.u16kOpen[route]; rerender(); },
   u16DashView: d => { u16DashV = d.v || ''; rerender(); },
-  /* Status matrix: ask before leaving for the project (owner, 25 Dec 2026) */
-  stGo: d => {
-    const p = P(d.pid); if (!p || !entOk(p)) return;
-    modal('Open this project?', `<p style="margin:0">Do you want to go to the project page of <b>${e(p.short || p.name)}</b>?</p>`, () => { closeOv(); location.hash = '#project-' + p.id.toLowerCase(); return false; }, 'Yes');
-    const c = document.querySelector('#mform footer [data-act="close"]'); if (c) c.textContent = 'No';
-  }
+  /* Status matrix: the project's details in a pop-up; the matrix stays open behind it (owner, 25 Dec 2026) */
+  stInfo: d => { const p = P(d.pid); if (p && entOk(p)) stInfoPop(p); }
 });
 /* a link to the Dashboard clicked on the Dashboard itself (path, tab, menu) also goes back to Overview */
 document.addEventListener('click', ev => { const a = ev.target.closest && ev.target.closest('a[href="#dashboard"]'); if (a && route === 'dashboard' && u16DashV) { u16DashV = ''; rerender(); } });
