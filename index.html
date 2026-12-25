@@ -17235,7 +17235,7 @@ function stArea(p, k, st) {
   return A.rows.length || r === 'R' || r === 'A' ? A : null;
 }
 function stInfoPop(p) {
-  const st = pStatus(p), inh = p.ent === 'INH', on = p.stage >= 6 && p.stage < 9, slip = diff(p.end, p.fend), gap = p.act - p.plan;
+  const go = canSee('projects'), st = pStatus(p), inh = p.ent === 'INH', on = p.stage >= 6 && p.stage < 9, slip = diff(p.end, p.fend), gap = p.act - p.plan;
   const box = (l, v, s, bad) => `<div class="stbx"><span class="l">${l}</span><b>${v}</b><span class="s${bad ? ' bad' : ''}">${s}</span></div>`;
   const B = [];
   if (p.stage >= 6) B.push(box('Work done', p.act + '%', gap < 0 ? `${-gap}% behind plan (${p.plan}%)` : `plan ${p.plan}%`, gap < -5));
@@ -17257,8 +17257,8 @@ function stInfoPop(p) {
     (AP.length ? sec('Waiting for approval', '', '', AP.map(a => [a.t, `${apAmt(a) ? inr(apAmt(a)) + ' · ' : ''}raised by ${a.from || '—'}`, `with ${approvalRole(a)}`, 0])) : '') +
     (D ? sec('Last daily report', '', `${fd(D.date)}${L.length ? ` · ${pres} of ${plan} planned workers present` : ''}`, (D.acts || []).filter(a => +a.act > 0).map(a => [a.n, a.loc || '', `${a.act} of ${a.plan} ${a.u || ''}`, 0])) : '') +
     (rest.length ? `<section class="stsec"><header><h4>${open.length ? 'Other areas' : 'Areas'}</h4></header><ul class="strest">${rest.join('')}</ul></section>` : '') +
-    `<section class="stsec"><header><h4>Project</h4></header><dl class="kv u19kv">${facts.filter(x => x[1]).map(([a, b]) => `<dt>${a}</dt><dd>${e(b)}</dd>`).join('')}</dl></section>`, () => true, 'Close');
-  const c = document.querySelector('#mform footer [data-act="close"]'); if (c) c.remove();
+    `<section class="stsec"><header><h4>Project</h4></header><dl class="kv u19kv">${facts.filter(x => x[1]).map(([a, b]) => `<dt>${a}</dt><dd>${e(b)}</dd>`).join('')}</dl></section>`, () => { if (!go) return true; closeOv(); location.hash = '#project-' + p.id.toLowerCase(); return false; }, go ? 'Open project' : 'Close');
+  const c = document.querySelector('#mform footer [data-act="close"]'); if (c) { if (go) c.textContent = 'Close'; else c.remove(); }
 }
 Object.assign(ACT15, {
   u16Kpi: () => { S.u16kOpen = Object.assign({}, S.u16kOpen); S.u16kOpen[route] = !S.u16kOpen[route]; rerender(); },
