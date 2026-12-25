@@ -5,8 +5,8 @@
    - One orange button per page. Other orange buttons look plain (class dm — they keep .pri, so code that looks for them still
      works); a chosen option in a group (Light / Dark …) is shown dark, never orange.
    - A button repeated lower on the page with the same action as one in the page header is hidden.
-   - The dashboard's main button follows the role: MD, PMC and Sales Manager "Review approvals", Accounts "Record receipt",
-     everyone else "+ DPR".
+   - The dashboard's main button follows the role: Accounts "Record receipt", MD, PMC and Sales Manager none (owner, 25 Dec 2026:
+     "Review approvals" and "Open reports" removed), everyone else "+ DPR".
    - Safety: "+ Daily safety report" is the main button; "+ Incident report" is a red outline button.
    - An enquiry link opened while signed in to Vardan shows a message (enquiries belong to Matri Globe).
    Body class u13 = every page except the Sales page of Vardan (w9). Loaded after proc7.js, before lang.js. */
@@ -48,16 +48,15 @@ const U13_INTRO = {
 const u13Route = () => { try { return route; } catch (x) { return ''; } };
 const u13Title = r => { try { return TITLES[r] || ''; } catch (x) { return ''; } };
 /* the dashboard's main button follows the role (MD's was "+ Daily Progress Report", a site job) */
-function u13DashActs(acts) {
-  const rep = '<a class="btn" href="#reports">Open reports</a>';
-  if (['MD', 'PMC', 'Sales Manager'].includes(S.role)) { const n = pendingFor(S.role).length; return `<a class="btn pri" href="#approvals">Review approvals${n ? ' · ' + n : ''}</a>` + rep; }
-  if (S.role === 'Accounts') return `<a class="btn pri" href="${S.ent === 'INH' ? '#sales/coll' : '#billing?billTab=bills'}">Record receipt</a>` + rep;
-  return String(acts).replace('>+ Daily Progress Report<', '>+ DPR<');
+function u13DashActs() {
+  if (['MD', 'PMC', 'Sales Manager'].includes(S.role)) return '';
+  if (S.role === 'Accounts') return `<a class="btn pri" href="${S.ent === 'INH' ? '#sales/coll' : '#billing?billTab=bills'}">Record receipt</a>`;
+  return '<button class="btn pri" data-act="newDpr">+ DPR</button>';
 }
 head = (o => (h, p, acts = '') => {
   const r = u13Route(), t = u13Title(r);
   if (!t || (h !== t && h !== U13_OLD[r])) return o(h, p, acts);
-  if (r === 'dashboard' && h === U13_OLD.dashboard) acts = u13DashActs(acts);
+  if (r === 'dashboard' && h === U13_OLD.dashboard) acts = u13DashActs();
   h = t;
   let pl = U13_INTRO[r]; if (typeof pl === 'function') pl = pl(S.ent);
   if (!pl || !p || pl === p) return o(h, p, acts);

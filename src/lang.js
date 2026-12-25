@@ -34,7 +34,7 @@ const LANG_HI = {
   'Search projects, POs, vendors, modules': 'Project, PO, vendor khojein', 'Search leads, bookings, projects, modules': 'Lead, booking, project khojein',
 
   /* Site Engineer — Today */
-  '+ Daily report': '+ Daily report', 'Fill now': 'Abhi bharein', 'Site today': 'Aaj site par', 'Site diary': 'Site diary', 'Your DPRs – last 7 days': 'Aapki DPR – pichhle 7 din',
+  '+ Daily report': '+ Daily report', 'Fill now': 'Abhi bharein', 'Site today': 'Aaj site par', 'No DPR yet': 'Abhi koi DPR nahi', 'Site diary': 'Site diary', 'Your DPRs – last 7 days': 'Aapki DPR – pichhle 7 din',
   '+ DPR': '+ DPR', '+ New DPR': '+ Nayi DPR', '+ Enter DPR': '+ DPR bharein', 'No DPR': 'DPR nahi bhari', 'No DPRs yet.': 'Abhi koi DPR nahi.',
   'Daily Progress Reports': 'Daily Progress Reports (DPR)', 'Hindrance Register': 'Rukawat register (Hindrance)', 'Hindrance': 'Rukawat', 'Photos': 'Photos',
   'Received': 'Mila', 'Approval': 'Approval', 'Approved': 'Approve ho gaya', 'Work done vs plan': 'Kiya gaya kaam vs plan', 'Activity affected': 'Kaunsa kaam ruka',

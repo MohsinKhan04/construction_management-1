@@ -15,5 +15,6 @@ ACT15.pgBack = () => {
   if (!t) { location.hash = '#dashboard'; return; }
   const tabs = JSON.parse(t.t || '{}'); navTabKeys().forEach(k => { if (!(k in tabs)) delete S[k]; }); Object.assign(S, tabs); save();
   navLast = t;
-  if (navHash() !== t.h) location.hash = t.h; else { navGoingBack = false; render(); }
+  /* with the tab in the link: a plain link would open the page on its first tab (ux12.js clears the tab keys on a link without them) */
+  if (navHash() !== t.h) location.hash = (typeof uxUrl === 'function' && uxUrl(t.h.slice(1), tabs)) || t.h; else { navGoingBack = false; render(); }
 };

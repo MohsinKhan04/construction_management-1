@@ -33,7 +33,7 @@ function tlDecorate() {
     if (k.closest('.drawer, .modal, details:not([open])')) return;
     const l = (k.querySelector('.l') || k).textContent.trim(); const m = TL_MAP[route].find(x => x[0].test(l)); if (!m || !tlOk(m[1])) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = k.className + ' kgo';
-    b.innerHTML = k.innerHTML + `<span class="kmore">${m[1].startsWith('dr:') ? 'Details' : 'Open'} ›</span>`;
+    b.innerHTML = k.innerHTML;
     Object.assign(b.dataset, { act: 'tlGo', t: m[1], l }); b.setAttribute('aria-label', l + ' — show details'); k.replaceWith(b);
   });
 }

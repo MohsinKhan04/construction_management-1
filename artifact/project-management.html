@@ -641,7 +641,6 @@ body.erp{--shell:#1C2B3A;--shell-ink:#E6ECF2;--shell-line:#2E4153;--side:#FFFFFF
 /* dashboard tiles open their details (dash6.js) */
 button.kpi.kgo{font:inherit;color:inherit;text-align:left;cursor:pointer;appearance:none;-webkit-appearance:none}
 button.kpi.kgo:hover{border-color:var(--accent)}
-button.kpi.kgo .kmore{font-size:11.5px;color:var(--accent);font-weight:500;margin-top:2px}
 /* status tiles and chips: soft colours that still show the issue (owner, 6 Dec 2026); tiles open their details (proj6.js) */
 .stile{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line);color:var(--ink)}
 .stile .k,.stile span:last-child{color:var(--muted);opacity:1}
@@ -1056,7 +1055,6 @@ body.erp.mod .kpi .v{font:700 28px var(--f-body);letter-spacing:-.01em}
 body.erp.mod .kpi .s{font-size:13px}
 body.erp.mod .kpi.warn .s,body.erp.mod .kpi.bad .s{color:var(--muted)}
 body.erp.mod button.kpi.kgo:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 2px 4px rgba(70,45,20,.05),0 10px 24px rgba(70,45,20,.08)}
-body.erp.mod button.kpi.kgo .kmore{font-size:12.5px;font-weight:600}
 /* buttons, inputs, chips */
 body.erp.mod .btn{border-radius:11px;font:600 13.5px var(--f-body);padding:8px 15px;border-color:var(--line)}
 body.erp.mod .btn.sm{border-radius:9px;font-size:12.5px;padding:5px 11px}
@@ -1796,8 +1794,7 @@ body.u21 .u14setup .w9rt small,body.u21 .u14setup .w9rs{display:none}
 body.u21 .u14setup .w9ri{padding-top:8px;padding-bottom:8px;align-items:center}
 body.u21 .entstrip{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 0 10px}
 body.u21 .entstrip + .cfgwho{margin-top:8px}
-@media (min-width:821px){body.u21 .pgback{display:none}body.u21 #top .u16ct{display:none}body.u21 #top .tbo{display:none}}
-@media (max-height:500px) and (pointer:coarse){body.u21 .pgback{display:inline-flex}}
+@media (min-width:821px){body.u21 #top .u16ct{display:none}body.u21 #top .tbo{display:none}}
 @media (max-width:820px),(max-height:500px) and (pointer:coarse){
   body.u21 .u21hub{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px}
   body.u21 .u21hub a{flex:none;min-height:40px}
@@ -2045,6 +2042,22 @@ body.m26 #work .installcard .sm{font-size:12px;line-height:1.35}
 body.m26 #work .installcard .btn{min-height:36px;padding:0 10px;font-size:13px;flex:none}
 body.m26 #work .installcard>div{min-width:0;flex:1}
 body.m26 #work .installcard>div:last-child:not(:first-child){flex:none}
+/* ===== ux25 (25 Dec 2026): Back and "where am I" on every page (computer, tablet); dashboard lists as tabs ===== */
+.u25loc{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:0 0 12px}
+.u25loc .pgback{margin:0}
+.u25path{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:14px;color:var(--muted)}
+.u25path a{color:var(--muted);text-decoration:none;display:inline-flex;align-items:center;gap:6px;padding:4px 0}
+.u25path a:hover{color:var(--accent);text-decoration:underline}
+.u25path b{color:var(--ink);font-weight:600}
+.u25loc ~ .u21up{display:none}
+body.m26 .u25path{display:none}
+.dashsec{margin-top:8px}
+.dashsec>.tabs{margin-bottom:14px}
+.dashlks{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:2px}
+.dashlk{appearance:none;border:0;background:none;padding:4px 0;font:500 14px var(--f-body);color:var(--accent);cursor:pointer;text-align:left}
+.dashlk:hover{text-decoration:underline}
+.dashlk:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media (pointer:coarse){.dashlk,.u25path a{min-height:44px}}
 </style>
 
 <div id="acct" hidden></div><div class="app" id="app"><nav class="nav" id="nav" aria-label="Modules"></nav><div class="main"><header class="top" id="top"></header><main class="work" id="work"></main></div></div>
@@ -2885,7 +2898,7 @@ V.dashboard = () => {
     card('Escalations raised by SOP rules', `<div class="compactal">${al.slice(0, 4).map(alertRow).join('')}</div>`, `<a class="btn sm" href="#alerts">View all ${al.length}</a>`, true)}</div>` +
     `<div class="grid g3">${card('Pending approvals', pendingList(S.approvals.filter(a => a.status === 'Pending' && entOk(a.pid ? P(a.pid) : null)).slice(0, 5)), `<a class="btn sm" href="#approvals">Inbox</a>`, true)}
      ${card('Site today', `<div class="stack">${act.filter(p => S.safety[p.id]).map(p => { const s = S.safety[p.id]; const d = S.dprs.filter(x => x.pid === p.id).slice(-1)[0]; const lab = d ? d.lab.reduce((a, l) => a + l.pres, 0) : 0; return `<div class="spread"><div><b>${e(p.short)}</b><div class="sm muted">${lab} workers on last DPR · ${s.permits} permits active · ${s.safeDays} safe days</div></div>${d ? pill('DPR ' + fds(d.date), d.date >= addDays(TODAY, -2) ? 'good' : 'bad') : ''}</div>`; }).join('')}</div>`, `<a class="btn sm" href="#diary">Site diary</a>`)}
-     ${isSE() ? seDprCard() : card('Cash position – EPC billing', (() => { const bills = byP(S.clientBills); const billed = bills.reduce((s, b) => s + b.certAmt, 0), got = bills.reduce((s, b) => s + b.recAmt, 0); const bands = ['Not due', '0–30', '31–60', '61–90', '>90'].map(b => [b, bills.reduce((s, x) => { const a = ageBand(x); return s + (a && a.band === b ? a.bal : 0); }, 0)]); const mx = Math.max(...bands.map(b => b[1]), 1); return `<div class="spread" style="margin-bottom:12px"><div><div class="code">CERTIFIED</div><b>${inr(billed)}</b></div><div><div class="code">COLLECTED</div><b>${inr(got)}</b></div><div><div class="code">COLLECTION</div><b>${pct(got / billed * 100)}</b></div></div>` + hbars(bands.map(([b, v]) => [b === 'Not due' ? 'Not yet due' : b + ' days overdue', v, mx, b === '>90' ? 'bad' : b === '61–90' || b === '31–60' ? 'warn' : 'accent', inr(v)])); })(), `<a class="btn sm" href="#billing">Billing</a>`)}</div>`;
+     ${isSE() ? seDprCard() : ''}</div>`;
 };
 const alertRow = a => `<div class="alert"><span class="sev ${a.sev}"></span><div><div class="m">${e(a.m)}</div><div class="r">${a.pid ? e(pname(a.pid)) + ' · ' : ''}${docLink(a.doc)} · ${e(a.r)}</div></div><div>${pill('→ ' + a.to, a.sev === 'critical' ? 'bad' : a.sev === 'high' ? 'warn' : 'info')}</div></div>`;
 const pendingList = list => list.length ? list.map(a => `<div class="alert"><span class="sev ${approvalRole(a) === 'MD' ? 'high' : 'medium'}"></span><div><div class="m">${e(a.t)}</div><div class="r">${apAmt(a) ? inr(apAmt(a)) + ' · ' : ''}requested ${fdt(apAt(a))} · target ${fds(apDue(a))}</div>${a.kind === 'dpr' ? apActs(a, 'page') : ''}</div><div class="row" style="gap:4px;flex-wrap:nowrap">${dueChip(apDue(a))}${pill(approvalRole(a))}</div></div>`).join('') : `<div class="empty">Nothing waiting.</div>`;
@@ -12020,7 +12033,8 @@ ACT15.pgBack = () => {
   if (!t) { location.hash = '#dashboard'; return; }
   const tabs = JSON.parse(t.t || '{}'); navTabKeys().forEach(k => { if (!(k in tabs)) delete S[k]; }); Object.assign(S, tabs); save();
   navLast = t;
-  if (navHash() !== t.h) location.hash = t.h; else { navGoingBack = false; render(); }
+  /* with the tab in the link: a plain link would open the page on its first tab (ux12.js clears the tab keys on a link without them) */
+  if (navHash() !== t.h) location.hash = (typeof uxUrl === 'function' && uxUrl(t.h.slice(1), tabs)) || t.h; else { navGoingBack = false; render(); }
 };
 
 /* ================= Site stores per MG-SOP-MAT-001 (owner's request, 5 Dec 2026) =================
@@ -13935,13 +13949,17 @@ Object.assign(ACT15, {
 /* ================= Dashboard, simpler (owner, 6 Dec 2026) =================
    Users found the dashboard confusing. It now shows: six tiles that open their details (by project),
    the projects with progress and one status, and "Needs your attention" (your approvals and the escalations
-   addressed to you). Site today, cash position and all pending approvals are folded under "More".
+   addressed to you).
+   Owner, 25 Dec 2026: below the tiles one row of tabs — Projects · Pending approvals · Site today · Needs your attention — shows
+   one list at a time (screen-only S.dashTab); no "Details" text on the tiles (the whole tile still opens its details), no small
+   print under approvals and escalations (a row opens its record, where project and dates are), no cash position card; workers,
+   permits and safe days under Site today each open their own details.
    The Site Engineer keeps the "Today" page of focus5.js, which folds this dashboard under "More". */
 const _vDashOld = V.dashboard;
 const dashDay = () => { let d = addDays(TODAY, -1); if (dow(d) === 0) d = addDays(d, -1); return d; };   // last working day: DPRs are due by 6:30 pm
 const dashAct = () => projs().filter(p => p.stage >= 5 && p.stage < 9);
 const dashGoBtn = (h, t) => canSee(h.slice(1)) ? `<a class="btn sm" href="${h}">${t}</a>` : '';
-const dashTile = (k, l, v, s, tone) => `<button type="button" class="kpi kgo ${tone || ''}" data-act="dashTile" data-k="${k}" aria-label="${e(l)} — show details"><span class="l">${e(l)}</span><span class="v">${v}</span>${s ? `<span class="s">${s}</span>` : ''}<span class="kmore">Details ›</span></button>`;
+const dashTile = (k, l, v, s, tone) => `<button type="button" class="kpi kgo ${tone || ''}" data-act="dashTile" data-k="${k}" aria-label="${e(l)} — show details"><span class="l">${e(l)}</span><span class="v">${v}</span>${s ? `<span class="s">${s}</span>` : ''}</button>`;
 
 /* receivables: EPC = client bills; Vardan = customer demands not yet realised */
 function dashRec() {
@@ -13995,19 +14013,47 @@ V.dashboard = (...a) => {
     { t: 'Handover', f: p => hoTxt(p) },
     { t: 'Status', f: p => { const s = pStatus(p).overall; return pill(p.stage === 9 ? 'DLP' : ragTxt[s], p.stage === 9 ? 'info' : s === 'R' ? 'bad' : s === 'A' ? 'warn' : 'good'); } },
   ], ps, { click: p => `data-href="#project-${p.id.toLowerCase()}"`, empty: 'No project yet.' }), `<a class="btn sm" href="#projects">All projects</a>`, true);
-  const items = mine.slice().sort((x, y) => (x.due || '9').localeCompare(y.due || '9')).slice(0, 3).map(x => ({ tone: x.due && x.due < TODAY ? 'bad' : 'warn', t: e(x.t), s: `${x.pid ? e(pname(x.pid)) + ' · ' : ''}approval${x.due ? (x.due < TODAY ? ' · overdue since ' + fds(x.due) : ' · due ' + fds(x.due)) : ''}`, btn: 'Open', act: 'dashGo', d: { h: '#approvals' } }))
-    .concat(al.filter(x => x.to === S.role && x.sev !== 'medium').sort((x, y) => (x.sev === 'critical' ? 0 : 1) - (y.sev === 'critical' ? 0 : 1)).slice(0, 2).map(x => ({ tone: x.sev === 'critical' ? 'bad' : 'warn', t: e(x.m), s: `${x.pid ? e(pname(x.pid)) + ' · ' : ''}escalation`, btn: 'View', act: 'dashGo', d: { h: '#alerts' } })));
-  const escMine = al.filter(x => x.to === S.role && x.sev !== 'medium').length, nAtt = mine.length + escMine;
-  /* usability review 13 Dec 2026: every count says what it counts, so the panel, the tile and the buttons can be compared */
-  const att = card('Needs your attention' + (nAtt ? ' ' + pill(String(nAtt), items.some(x => x.tone === 'bad') ? 'bad' : 'warn') : ''),
-    (nAtt ? `<div class="sm muted" style="padding:8px 14px 0">${mine.length} approval${mine.length === 1 ? '' : 's'} waiting for you · ${escMine} critical or high escalation${escMine === 1 ? '' : 's'} sent to your role${items.length < nAtt ? ` · showing the first ${items.length}` : ''}</div>` : '') +
-    (items.length ? `<div class="fwl">${items.map(focRow).join('')}</div>` : `<div class="empty">Nothing is waiting for you.</div>`) +
-    `<div class="row" style="gap:8px;padding:10px 14px;border-top:1px solid var(--line2)">${dashGoBtn('#approvals', `All approvals (${mine.length})`)}${dashGoBtn('#alerts', `All escalations (${esc.length} critical & high · ${al.length} in all)`)}</div>`, '', true);
-  const gi = old.indexOf('<div class="grid g3">'); let more = gi >= 0 ? old.slice(gi) : '';
-  if (more && inh) { const box = document.createElement('div'); box.innerHTML = more; box.querySelectorAll('.card').forEach(c => { if (/Cash position – EPC billing/.test(c.textContent)) c.remove(); }); more = box.innerHTML; }   // Vardan has no client bills
+  const escMine = al.filter(x => x.to === S.role && x.sev !== 'medium').sort((x, y) => (x.sev === 'critical' ? 0 : 1) - (y.sev === 'critical' ? 0 : 1)), nAtt = mine.length + escMine.length;
+  const byDue = (x, y) => (x.due || '9').localeCompare(y.due || '9');
+  const items = mine.slice().sort(byDue).slice(0, DASH_N).map(x => ({ tone: x.due && x.due < TODAY ? 'bad' : 'warn', t: e(x.t), btn: 'Open', act: 'dashAp', d: { id: x.id } }));
+  escMine.slice(0, Math.max(3, DASH_N - items.length)).forEach(x => { const r = u19Rec(x); items.push({ tone: x.sev === 'critical' ? 'bad' : 'warn', t: e(u19Subj(x, r)), btn: 'View', act: 'dashAl', d: { m: x.m, pid: x.pid || '' } }); });
+  const att = card('Needs your attention', (items.length ? `<div class="fwl">${items.map(focRow).join('')}</div>` : `<div class="empty">Nothing is waiting for you.</div>`) +
+    `<div class="row" style="gap:8px;padding:10px 14px;border-top:1px solid var(--line2)">${dashGoBtn('#approvals', `All approvals (${mine.length})`)}${dashGoBtn('#alerts', `All escalations (${al.length})`)}</div>`, '', true);
   const hi = old.indexOf('<div class="kpis">'), hd = hi >= 0 ? old.slice(0, hi) : '';
-  return hd + tiles + `<div class="grid g21">${projTbl}${att}</div>` + (more ? focFoldHtml('dash6', 'More — site today, cash position, all pending approvals', more) : '');
+  if (isSE()) { const gi = old.indexOf('<div class="grid g3">'); return hd + tiles + `<div class="grid g21">${projTbl}${att}</div>` + (gi >= 0 ? focFoldHtml('dash6', 'More — site today, your DPRs, all pending approvals', old.slice(gi)) : ''); }   // folded inside the Site Engineer's Today page
+  const pend = S.approvals.filter(a => a.status === 'Pending' && entOk(a.pid ? P(a.pid) : null)).sort((x, y) => (apDue(x) || '9').localeCompare(apDue(y) || '9'));
+  const site = act.filter(p => S.safety[p.id]);
+  const tabs = [['projects', 'Projects', ps.length, projTbl], ['approvals', 'Pending approvals', pend.length, dashPend(pend)], ['site', 'Site today', site.length, dashSite(site)], ['attention', 'Needs your attention', nAtt, att]];
+  const cur = tabs.find(t => t[0] === S.dashTab) || tabs[0];
+  return hd + tiles + `<div class="dashsec"><div class="tabs" role="tablist" aria-label="Dashboard lists">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${k === cur[0]}" class="${k === cur[0] ? 'on' : ''}" data-act="dashTab" data-v="${k}">${l} <span class="u17n">${n}</span></button>`).join('')}</div>${cur[3]}</div>`;
 };
+const DASH_N = 10;   /* rows shown in a tab; the button under the list opens the whole list */
+/* every approval still waiting, whoever decides it: subject, amount, how late, with whom */
+const dashPend = L => card('Pending approvals', L.length ? L.slice(0, DASH_N).map(a => `<div class="alert"><span class="sev ${approvalRole(a) === 'MD' ? 'high' : 'medium'}"></span><div><button type="button" class="linkbtn" data-act="dashAp" data-id="${e(a.id)}"><b>${e(a.t)}</b></button>${apAmt(a) ? `<div class="r">${inr(apAmt(a))}</div>` : ''}</div><div class="row" style="gap:4px;flex-wrap:nowrap">${dueChip(apDue(a))}${pill(approvalRole(a))}</div></div>`).join('') : '<div class="empty">Nothing waiting.</div>',
+  dashGoBtn('#approvals', L.length > DASH_N ? `All ${L.length} approvals` : 'Open approvals'), true);
+const dashLastDpr = pid => S.dprs.filter(x => x.pid === pid).reduce((m, x) => !m || x.date >= m.date ? x : m, null);
+const dashWorkers = d => d ? (d.lab || []).reduce((n, l) => n + (+l.pres || 0), 0) : 0;
+const dashPl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function dashSite(L) {
+  const b = (p, k, t) => `<button type="button" class="dashlk" data-act="dashSite" data-pid="${e(p.id)}" data-k="${k}">${t}</button>`;
+  return card('Site today', L.length ? `<div class="stack">${L.map(p => { const s = S.safety[p.id], d = dashLastDpr(p.id);
+    return `<div class="spread"><div><b>${e(p.short)}</b><div class="dashlks">${b(p, 'lab', dashPl(dashWorkers(d), 'worker', 'workers') + ' on last DPR')}${b(p, 'ptw', dashPl(s.permits || 0, 'permit', 'permits') + ' active')}${b(p, 'safe', dashPl(s.safeDays || 0, 'safe day', 'safe days'))}</div></div>${d ? pill('DPR ' + fds(d.date), d.date >= addDays(TODAY, -2) ? 'good' : 'bad') : pill('No DPR yet', 'bad')}</div>`; }).join('')}</div>` : '<div class="empty">No project is on site.</div>', dashGoBtn('#diary', 'Site diary'));
+}
+/* what is behind the three figures of a project under Site today */
+function dashSiteDetail(pid, k) {
+  const p = P(pid); if (!p) return;
+  if (k === 'safe') return pjDim(pid, 'Safety');
+  const go = (h, tab, t) => canSee(h.slice(1)) ? `<button type="button" class="btn sm" data-act="dashPj" data-h="${h}" data-pid="${e(pid)}" data-tab="${tab}">${t}</button>` : '';
+  if (k === 'lab') {
+    const d = dashLastDpr(pid), L = d ? d.lab || [] : [], T = { tot: 1, plan: L.reduce((n, l) => n + (+l.plan || 0), 0), pres: dashWorkers(d) };
+    return drawer(`${e(p.short)} — workers on the last DPR`, d ? `<p class="sm muted" style="margin:0 0 10px">Daily report of ${fd(d.date)}${d.se ? ' by ' + e(d.se) : ''}</p>` + table([{ t: 'Trade', f: l => l.tot ? '<b>Total</b>' : `<b>${e(l.t)}</b>` }, { t: 'Contractor', f: l => e(l.c || '') }, { t: 'Planned', num: 1, f: l => +l.plan || 0 }, { t: 'Present', num: 1, f: l => `<b>${+l.pres || 0}</b>` }], L.length ? L.concat([T]) : [], { empty: 'No labour was entered in this report.' }) +
+      dashFoot(`<button type="button" class="btn sm" data-act="viewDpr" data-id="${e(d.id)}">Open the full DPR</button>`, go('#labour', '', 'Open labour')) : '<div class="empty">No daily report has been filed for this project yet.</div>');
+  }
+  const n = (S.safety[pid] || {}).permits || 0, L = (S.permits || []).filter(x => x.pid === pid), R = (S.safDaily || []).filter(r => r.pid === pid && (r.ptw || r.ptwC)).sort((x, y) => x.date < y.date ? 1 : -1).slice(0, 7);
+  drawer(`${e(p.short)} — permits to work`, `<p class="sm muted" style="margin:0 0 10px">${dashPl(n, 'permit', 'permits')} active${n > L.length ? ` · ${L.length ? `details are recorded for ${L.length} of them` : 'no permit details are recorded'}` : ''}</p>` +
+    table([{ t: 'Permit', f: x => `<b>${e(x.work)}</b><div class="sm muted">${e(x.id)}</div>` }, { t: 'Place', f: x => e(x.loc || '') }, { t: 'Type', f: x => pill(x.type, 'info') }, { t: 'Date', f: x => fds(x.date) }, { t: 'Valid', f: x => `${e(x.from)}–${e(x.to)}` }], L, { empty: 'No permit details recorded.' }) +
+    (R.length ? '<h4 style="margin:18px 0 8px">From the daily safety reports</h4>' + table([{ t: 'Date', f: r => fds(r.date) }, { t: 'Issued', num: 1, f: r => r.ptw || 0 }, { t: 'Closed', num: 1, f: r => r.ptwC || 0 }], R) : '') + dashFoot(go('#safety', 'safTab:daily', 'Open safety')));
+}
 
 /* ---------- tile details ---------- */
 const dashTot = (rows, ks) => { const o = {}; ks.forEach(k => o[k] = rows.reduce((s, r) => s + (+r[k] || 0), 0)); return o; };
@@ -14051,7 +14097,12 @@ function dashDetail(k) {
     return drawer('Daily progress reports — ' + fd(d), `<p class="sm muted" style="margin:0 0 10px">Projects on site. The DPR is due by 6:30 pm the same day and goes to the MD by 7 pm.</p>` + table([{ t: 'Project', f: x => dashPLink(x.p) }, { t: 'Site Engineer', f: x => e(x.p.se || '—') }, { t: fds(d), f: x => x.got ? pill('Received', 'good') : pill('Missing', 'bad') }, { t: 'Last DPR', f: x => x.last ? fds(x.last) : 'none yet' }], D, { empty: 'No project is on site.' }) + dashFoot(dashGoBtn('#diary', 'Open daily site diary')));
   }
 }
-Object.assign(ACT15, { dashTile: d => dashDetail(d.k), dashGo: d => { closeOv(); location.hash = d.h; } });
+Object.assign(ACT15, { dashTile: d => dashDetail(d.k), dashGo: d => { closeOv(); location.hash = d.h; },
+  dashTab: d => { S.dashTab = d.v; rerender(); },
+  dashAp: d => { const a = S.approvals.find(x => x.id === d.id); if (a) u19ApPop(a); },
+  dashAl: d => { const a = alerts().find(x => x.m === d.m && (x.pid || '') === d.pid); if (a) u19AlPop(a); },
+  dashSite: d => dashSiteDetail(d.pid, d.k),
+  dashPj: d => { closeOv(); const [k, v] = d.tab.split(':'); u19Go(d.h, d.pid, k ? { [k]: v } : {}); } });
 
 /* ================= Project page: tiles open their details, calmer status colours, shorter escalation list (owner, 6 Dec 2026) =================
    - The eight status tiles (Overall, Schedule, Cost, Quality, Safety, Procurement, Cash, Reporting) are buttons; each opens a panel with the
@@ -14069,7 +14120,7 @@ const pjCanMargin = () => canSee('cost');
 function pjKpClick(p, html) {
   const box = document.createElement('div'); box.innerHTML = html;
   box.querySelectorAll('.kpi').forEach(k => { const l = (k.querySelector('.l') || k).textContent.trim(); const m = PJ_KP.find(x => x[0].test(l)); if (!m || (m[1] === 'margin' && !pjCanMargin())) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = k.className + ' kgo'; b.innerHTML = k.innerHTML + '<span class="kmore">Details ›</span>';
+    const b = document.createElement('button'); b.type = 'button'; b.className = k.className + ' kgo'; b.innerHTML = k.innerHTML;
     Object.assign(b.dataset, { act: 'pjKp', pid: p.id, k: m[1] }); b.setAttribute('aria-label', l + ' — show details'); k.replaceWith(b); });
   return box.innerHTML;
 }
@@ -14249,7 +14300,7 @@ function tlDecorate() {
     if (k.closest('.drawer, .modal, details:not([open])')) return;
     const l = (k.querySelector('.l') || k).textContent.trim(); const m = TL_MAP[route].find(x => x[0].test(l)); if (!m || !tlOk(m[1])) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = k.className + ' kgo';
-    b.innerHTML = k.innerHTML + `<span class="kmore">${m[1].startsWith('dr:') ? 'Details' : 'Open'} ›</span>`;
+    b.innerHTML = k.innerHTML;
     Object.assign(b.dataset, { act: 'tlGo', t: m[1], l }); b.setAttribute('aria-label', l + ' — show details'); k.replaceWith(b);
   });
 }
@@ -15965,8 +16016,8 @@ Object.assign(ACT15, {
    - One orange button per page. Other orange buttons look plain (class dm — they keep .pri, so code that looks for them still
      works); a chosen option in a group (Light / Dark …) is shown dark, never orange.
    - A button repeated lower on the page with the same action as one in the page header is hidden.
-   - The dashboard's main button follows the role: MD, PMC and Sales Manager "Review approvals", Accounts "Record receipt",
-     everyone else "+ DPR".
+   - The dashboard's main button follows the role: Accounts "Record receipt", MD, PMC and Sales Manager none (owner, 25 Dec 2026:
+     "Review approvals" and "Open reports" removed), everyone else "+ DPR".
    - Safety: "+ Daily safety report" is the main button; "+ Incident report" is a red outline button.
    - An enquiry link opened while signed in to Vardan shows a message (enquiries belong to Matri Globe).
    Body class u13 = every page except the Sales page of Vardan (w9). Loaded after proc7.js, before lang.js. */
@@ -16008,16 +16059,15 @@ const U13_INTRO = {
 const u13Route = () => { try { return route; } catch (x) { return ''; } };
 const u13Title = r => { try { return TITLES[r] || ''; } catch (x) { return ''; } };
 /* the dashboard's main button follows the role (MD's was "+ Daily Progress Report", a site job) */
-function u13DashActs(acts) {
-  const rep = '<a class="btn" href="#reports">Open reports</a>';
-  if (['MD', 'PMC', 'Sales Manager'].includes(S.role)) { const n = pendingFor(S.role).length; return `<a class="btn pri" href="#approvals">Review approvals${n ? ' · ' + n : ''}</a>` + rep; }
-  if (S.role === 'Accounts') return `<a class="btn pri" href="${S.ent === 'INH' ? '#sales/coll' : '#billing?billTab=bills'}">Record receipt</a>` + rep;
-  return String(acts).replace('>+ Daily Progress Report<', '>+ DPR<');
+function u13DashActs() {
+  if (['MD', 'PMC', 'Sales Manager'].includes(S.role)) return '';
+  if (S.role === 'Accounts') return `<a class="btn pri" href="${S.ent === 'INH' ? '#sales/coll' : '#billing?billTab=bills'}">Record receipt</a>`;
+  return '<button class="btn pri" data-act="newDpr">+ DPR</button>';
 }
 head = (o => (h, p, acts = '') => {
   const r = u13Route(), t = u13Title(r);
   if (!t || (h !== t && h !== U13_OLD[r])) return o(h, p, acts);
-  if (r === 'dashboard' && h === U13_OLD.dashboard) acts = u13DashActs(acts);
+  if (r === 'dashboard' && h === U13_OLD.dashboard) acts = u13DashActs();
   h = t;
   let pl = U13_INTRO[r]; if (typeof pl === 'function') pl = pl(S.ent);
   if (!pl || !p || pl === p) return o(h, p, acts);
@@ -19759,6 +19809,30 @@ Object.assign(ACT15, {
   p8VbNew: d => { closeOv(); p8VbForm(d && d.po); }, p8VbView: d => p8VbView(d.id), p8VbPay: d => { closeOv(); p8PayForm(d.id); },
 });
 
+/* ================= Back and "where am I" on every page (owner, 25 Dec 2026) =================
+   The clean-up of 22 Dec (ux21.js) had hidden "‹ Back" on computers and replaced the path with the tabs of the menu item.
+   On computers and tablets every page now starts with one line: ‹ Back, then the path Dashboard / menu item / page, each earlier
+   part a link and the page itself in bold. The first page after sign-in has no Back (nothing to go back to).
+   Phones keep their own header (‹ and the page name, mob26.js). Presentation only. */
+function u25Loc() {
+  if (m26Phone()) return;
+  const ph = document.querySelector('#work .ph'); if (!ph || ph.querySelector('.u25loc')) return;
+  const box = ph.firstElementChild || ph, h1 = box.querySelector('h1'), rk = u21Rk(), hub = u21Hub(rk);
+  const h1t = h1 ? [...h1.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() : '';
+  const parts = [];   /* [text, link or ''] */
+  if (hub && hub[0] !== 'home') { const ks = hub[2].filter(u21Seen); parts.push([hub[1], ks.length ? '#' + ks[0] : '']); }
+  const page = rk === 'dashboard' && !u21Seen('myprojects') ? h1t : U21_TAB[rk] || TITLES[rk] || h1t;   /* without My projects the page is simply the Dashboard (the Site Engineer's Today) */
+  if (hub && hub[2].length > 1 && page && page !== hub[1]) parts.push([page, u21Seen(rk) || rk === 'dashboard' ? '#' + rk : '']);
+  if (!hub && page) parts.push([page, '']);
+  if (rk === 'sales' && typeof SALES_SECS !== 'undefined') { const on = document.querySelector('#nav .nsub.on'); if (on) parts.push([on.textContent.trim(), '']); }
+  if (u21Sub()) { const p = route.startsWith('project-') && projs().find(x => 'project-' + x.id.toLowerCase() === route); parts.push([p ? p.short || p.name : h1t || route.slice(route.indexOf('-') + 1).toUpperCase(), '']); }
+  const sep = '<span aria-hidden="true">/</span>', last = parts.length - 1;
+  const html = `<div class="u25loc"><nav class="u25path" aria-label="You are here">${parts.length ? `<a href="#dashboard">${erpIc('home', 15)}Dashboard</a>` : '<b aria-current="page">Dashboard</b>'}${parts.map(([t, h], i) => sep + (i === last ? `<b aria-current="page">${e(t)}</b>` : h ? `<a href="${h}">${e(t)}</a>` : `<span>${e(t)}</span>`)).join('')}</nav></div>`;
+  box.insertAdjacentHTML('afterbegin', html);
+  const back = ph.querySelector('.pgback'); if (back) box.querySelector('.u25loc').prepend(back);
+}
+render = (o => function () { const r = o.apply(this, arguments); try { u25Loc(); } catch (x) { console.error('ux25', x); } return r; })(render);
+
 /* ================= Hinglish (owner's builder feedback, 13 Dec 2026) =================
    Each person can switch the screens to Hinglish (Hindi in Roman letters, site and sales words kept in English).
    Per browser: localStorage "pm-lang" = "hi" (Hinglish) or absent (English). Switched from the foot of the side menu
@@ -19795,7 +19869,7 @@ const LANG_HI = {
   'Search projects, POs, vendors, modules': 'Project, PO, vendor khojein', 'Search leads, bookings, projects, modules': 'Lead, booking, project khojein',
 
   /* Site Engineer — Today */
-  '+ Daily report': '+ Daily report', 'Fill now': 'Abhi bharein', 'Site today': 'Aaj site par', 'Site diary': 'Site diary', 'Your DPRs – last 7 days': 'Aapki DPR – pichhle 7 din',
+  '+ Daily report': '+ Daily report', 'Fill now': 'Abhi bharein', 'Site today': 'Aaj site par', 'No DPR yet': 'Abhi koi DPR nahi', 'Site diary': 'Site diary', 'Your DPRs – last 7 days': 'Aapki DPR – pichhle 7 din',
   '+ DPR': '+ DPR', '+ New DPR': '+ Nayi DPR', '+ Enter DPR': '+ DPR bharein', 'No DPR': 'DPR nahi bhari', 'No DPRs yet.': 'Abhi koi DPR nahi.',
   'Daily Progress Reports': 'Daily Progress Reports (DPR)', 'Hindrance Register': 'Rukawat register (Hindrance)', 'Hindrance': 'Rukawat', 'Photos': 'Photos',
   'Received': 'Mila', 'Approval': 'Approval', 'Approved': 'Approve ho gaya', 'Work done vs plan': 'Kiya gaya kaam vs plan', 'Activity affected': 'Kaunsa kaam ruka',
