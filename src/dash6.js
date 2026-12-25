@@ -1,17 +1,18 @@
 /* ================= Dashboard, simpler (owner, 6 Dec 2026) =================
    Users found the dashboard confusing. It now shows: six tiles that open their details (by project),
    the projects with progress and one status, and "Needs your attention" (your approvals and the escalations
-   addressed to you).
-   Owner, 25 Dec 2026: below the tiles one row of tabs — Projects · Pending approvals · Site today · Needs your attention — shows
-   one list at a time (screen-only S.dashTab); no "Details" text on the tiles (the whole tile still opens its details), no small
-   print under approvals and escalations (a row opens its record, where project and dates are), no cash position card; workers,
-   permits and safe days under Site today each open their own details.
+   addressed to you). Site today, cash position and all pending approvals are folded under "More".
+   Owner, 25 Dec 2026 — only the Director's dashboard of Matri Globe (dashNew); every other role and Vardan keep the layout above:
+   the six tiles in one row without "Details" (a tile still opens its details), then one row of tabs — Projects · Pending approvals ·
+   Site today · Needs your attention — showing one list at a time (screen-only S.dashTab); no header buttons, no small print under
+   approvals and escalations, no cash position; workers, permits and safe days under Site today each open their details.
    The Site Engineer keeps the "Today" page of focus5.js, which folds this dashboard under "More". */
 const _vDashOld = V.dashboard;
+const dashNew = () => S.ent === 'EPC' && S.role === 'MD';
 const dashDay = () => { let d = addDays(TODAY, -1); if (dow(d) === 0) d = addDays(d, -1); return d; };   // last working day: DPRs are due by 6:30 pm
 const dashAct = () => projs().filter(p => p.stage >= 5 && p.stage < 9);
 const dashGoBtn = (h, t) => canSee(h.slice(1)) ? `<a class="btn sm" href="${h}">${t}</a>` : '';
-const dashTile = (k, l, v, s, tone) => `<button type="button" class="kpi kgo ${tone || ''}" data-act="dashTile" data-k="${k}" aria-label="${e(l)} — show details"><span class="l">${e(l)}</span><span class="v">${v}</span>${s ? `<span class="s">${s}</span>` : ''}</button>`;
+const dashTile = (k, l, v, s, tone) => `<button type="button" class="kpi kgo ${tone || ''}" data-act="dashTile" data-k="${k}" aria-label="${e(l)} — show details"><span class="l">${e(l)}</span><span class="v">${v}</span>${s ? `<span class="s">${s}</span>` : ''}${dashNew() ? '' : '<span class="kmore">Details ›</span>'}</button>`;
 
 /* receivables: EPC = client bills; Vardan = customer demands not yet realised */
 function dashRec() {
@@ -65,31 +66,39 @@ V.dashboard = (...a) => {
     { t: 'Handover', f: p => hoTxt(p) },
     { t: 'Status', f: p => { const s = pStatus(p).overall; return pill(p.stage === 9 ? 'DLP' : ragTxt[s], p.stage === 9 ? 'info' : s === 'R' ? 'bad' : s === 'A' ? 'warn' : 'good'); } },
   ], ps, { click: p => `data-href="#project-${p.id.toLowerCase()}"`, empty: 'No project yet.' }), `<a class="btn sm" href="#projects">All projects</a>`, true);
-  const escMine = al.filter(x => x.to === S.role && x.sev !== 'medium').sort((x, y) => (x.sev === 'critical' ? 0 : 1) - (y.sev === 'critical' ? 0 : 1)), nAtt = mine.length + escMine.length;
-  const byDue = (x, y) => (x.due || '9').localeCompare(y.due || '9');
-  const items = mine.slice().sort(byDue).slice(0, DASH_N).map(x => ({ tone: x.due && x.due < TODAY ? 'bad' : 'warn', t: e(x.t), btn: 'Open', act: 'dashAp', d: { id: x.id } }));
-  escMine.slice(0, Math.max(3, DASH_N - items.length)).forEach(x => { const r = u19Rec(x); items.push({ tone: x.sev === 'critical' ? 'bad' : 'warn', t: e(u19Subj(x, r)), btn: 'View', act: 'dashAl', d: { m: x.m, pid: x.pid || '' } }); });
-  const att = card('Needs your attention', (items.length ? `<div class="fwl">${items.map(focRow).join('')}</div>` : `<div class="empty">Nothing is waiting for you.</div>`) +
-    `<div class="row" style="gap:8px;padding:10px 14px;border-top:1px solid var(--line2)">${dashGoBtn('#approvals', `All approvals (${mine.length})`)}${dashGoBtn('#alerts', `All escalations (${al.length})`)}</div>`, '', true);
+  const items = mine.slice().sort((x, y) => (x.due || '9').localeCompare(y.due || '9')).slice(0, 3).map(x => ({ tone: x.due && x.due < TODAY ? 'bad' : 'warn', t: e(x.t), s: `${x.pid ? e(pname(x.pid)) + ' · ' : ''}approval${x.due ? (x.due < TODAY ? ' · overdue since ' + fds(x.due) : ' · due ' + fds(x.due)) : ''}`, btn: 'Open', act: 'dashGo', d: { h: '#approvals' } }))
+    .concat(al.filter(x => x.to === S.role && x.sev !== 'medium').sort((x, y) => (x.sev === 'critical' ? 0 : 1) - (y.sev === 'critical' ? 0 : 1)).slice(0, 2).map(x => ({ tone: x.sev === 'critical' ? 'bad' : 'warn', t: e(x.m), s: `${x.pid ? e(pname(x.pid)) + ' · ' : ''}escalation`, btn: 'View', act: 'dashGo', d: { h: '#alerts' } })));
+  const escMine = al.filter(x => x.to === S.role && x.sev !== 'medium').length, nAtt = mine.length + escMine;
+  /* usability review 13 Dec 2026: every count says what it counts, so the panel, the tile and the buttons can be compared */
+  const att = card('Needs your attention' + (nAtt ? ' ' + pill(String(nAtt), items.some(x => x.tone === 'bad') ? 'bad' : 'warn') : ''),
+    (nAtt ? `<div class="sm muted" style="padding:8px 14px 0">${mine.length} approval${mine.length === 1 ? '' : 's'} waiting for you · ${escMine} critical or high escalation${escMine === 1 ? '' : 's'} sent to your role${items.length < nAtt ? ` · showing the first ${items.length}` : ''}</div>` : '') +
+    (items.length ? `<div class="fwl">${items.map(focRow).join('')}</div>` : `<div class="empty">Nothing is waiting for you.</div>`) +
+    `<div class="row" style="gap:8px;padding:10px 14px;border-top:1px solid var(--line2)">${dashGoBtn('#approvals', `All approvals (${mine.length})`)}${dashGoBtn('#alerts', `All escalations (${esc.length} critical & high · ${al.length} in all)`)}</div>`, '', true);
+  if (dashNew()) return dashTabbed(old, tiles, projTbl, items, nAtt, { act, mine, esc, al });
+  const gi = old.indexOf('<div class="grid g3">'); let more = gi >= 0 ? old.slice(gi) : '';
+  if (more && inh) { const box = document.createElement('div'); box.innerHTML = more; box.querySelectorAll('.card').forEach(c => { if (/Cash position – EPC billing/.test(c.textContent)) c.remove(); }); more = box.innerHTML; }   // Vardan has no client bills
   const hi = old.indexOf('<div class="kpis">'), hd = hi >= 0 ? old.slice(0, hi) : '';
-  if (isSE()) { const gi = old.indexOf('<div class="grid g3">'); return hd + tiles + `<div class="grid g21">${projTbl}${att}</div>` + (gi >= 0 ? focFoldHtml('dash6', 'More — site today, your DPRs, all pending approvals', old.slice(gi)) : ''); }   // folded inside the Site Engineer's Today page
-  const pend = S.approvals.filter(a => a.status === 'Pending' && entOk(a.pid ? P(a.pid) : null)).sort((x, y) => (apDue(x) || '9').localeCompare(apDue(y) || '9'));
-  const site = act.filter(p => S.safety[p.id]);
-  const tabs = [['projects', 'Projects', ps.length, projTbl], ['approvals', 'Pending approvals', pend.length, dashPend(pend)], ['site', 'Site today', site.length, dashSite(site)], ['attention', 'Needs your attention', nAtt, att]];
-  const cur = tabs.find(t => t[0] === S.dashTab) || tabs[0];
-  return hd + tiles + `<div class="dashsec"><div class="tabs" role="tablist" aria-label="Dashboard lists">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${k === cur[0]}" class="${k === cur[0] ? 'on' : ''}" data-act="dashTab" data-v="${k}">${l} <span class="u17n">${n}</span></button>`).join('')}</div>${cur[3]}</div>`;
+  return hd + tiles + `<div class="grid g21">${projTbl}${att}</div>` + (more ? focFoldHtml('dash6', 'More — site today, cash position, all pending approvals', more) : '');
 };
-const DASH_N = 10;   /* rows shown in a tab; the button under the list opens the whole list */
-/* every approval still waiting, whoever decides it: subject, amount, how late, with whom */
-const dashPend = L => card('Pending approvals', L.length ? L.slice(0, DASH_N).map(a => `<div class="alert"><span class="sev ${approvalRole(a) === 'MD' ? 'high' : 'medium'}"></span><div><button type="button" class="linkbtn" data-act="dashAp" data-id="${e(a.id)}"><b>${e(a.t)}</b></button>${apAmt(a) ? `<div class="r">${inr(apAmt(a))}</div>` : ''}</div><div class="row" style="gap:4px;flex-wrap:nowrap">${dueChip(apDue(a))}${pill(approvalRole(a))}</div></div>`).join('') : '<div class="empty">Nothing waiting.</div>',
-  dashGoBtn('#approvals', L.length > DASH_N ? `All ${L.length} approvals` : 'Open approvals'), true);
-const dashLastDpr = pid => S.dprs.filter(x => x.pid === pid).reduce((m, x) => !m || x.date >= m.date ? x : m, null);
-const dashWorkers = d => d ? (d.lab || []).reduce((n, l) => n + (+l.pres || 0), 0) : 0;
+
+/* ---------- the Director's dashboard of Matri Globe: one list at a time ---------- */
+function dashTabbed(old, tiles, projTbl, items, nAtt, { act, mine, esc, al }) {
+  const pend = S.approvals.filter(a => a.status === 'Pending' && entOk(a.pid ? P(a.pid) : null)).slice(0, 5);
+  const pendCard = () => card('Pending approvals', pend.length ? pend.map(a => `<div class="alert"><span class="sev ${approvalRole(a) === 'MD' ? 'high' : 'medium'}"></span><div><div class="m">${e(a.t)}</div>${apAmt(a) ? `<div class="r">${inr(apAmt(a))}</div>` : ''}${a.kind === 'dpr' ? apActs(a, 'page') : ''}</div><div class="row" style="gap:4px;flex-wrap:nowrap">${dueChip(apDue(a))}${pill(approvalRole(a))}</div></div>`).join('') : '<div class="empty">Nothing waiting.</div>', '<a class="btn sm" href="#approvals">Inbox</a>', true);
+  const attCard = () => card('Needs your attention' + (nAtt ? ' ' + pill(String(nAtt), items.some(x => x.tone === 'bad') ? 'bad' : 'warn') : ''),
+    (items.length ? `<div class="fwl">${items.map(x => focRow(Object.assign({}, x, { s: '' }))).join('')}</div>` : '<div class="empty">Nothing is waiting for you.</div>') +
+    `<div class="row" style="gap:8px;padding:10px 14px;border-top:1px solid var(--line2)">${dashGoBtn('#approvals', `All approvals (${mine.length})`)}${dashGoBtn('#alerts', `All escalations (${esc.length} critical & high · ${al.length} in all)`)}</div>`, '', true);
+  const T = [['projects', 'Projects', () => projTbl], ['approvals', 'Pending approvals', pendCard], ['site', 'Site today', () => dashSite(act.filter(p => S.safety[p.id]))], ['attention', 'Needs your attention', attCard]];
+  const cur = T.find(t => t[0] === S.dashTab) || T[0], hi = old.indexOf('<div class="kpis">');
+  return (hi >= 0 ? old.slice(0, hi) : '') + tiles + `<div class="dashsec"><div class="tabs" role="tablist" aria-label="Dashboard lists">${T.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === cur[0]}" class="${k === cur[0] ? 'on' : ''}" data-act="dashTab" data-v="${k}">${l}</button>`).join('')}</div>${cur[2]()}</div>`;
+}
+const dashLastDpr = pid => S.dprs.filter(x => x.pid === pid).slice(-1)[0];
+const dashWorkers = d => d ? d.lab.reduce((n, l) => n + l.pres, 0) : 0;
 const dashPl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 function dashSite(L) {
   const b = (p, k, t) => `<button type="button" class="dashlk" data-act="dashSite" data-pid="${e(p.id)}" data-k="${k}">${t}</button>`;
-  return card('Site today', L.length ? `<div class="stack">${L.map(p => { const s = S.safety[p.id], d = dashLastDpr(p.id);
-    return `<div class="spread"><div><b>${e(p.short)}</b><div class="dashlks">${b(p, 'lab', dashPl(dashWorkers(d), 'worker', 'workers') + ' on last DPR')}${b(p, 'ptw', dashPl(s.permits || 0, 'permit', 'permits') + ' active')}${b(p, 'safe', dashPl(s.safeDays || 0, 'safe day', 'safe days'))}</div></div>${d ? pill('DPR ' + fds(d.date), d.date >= addDays(TODAY, -2) ? 'good' : 'bad') : pill('No DPR yet', 'bad')}</div>`; }).join('')}</div>` : '<div class="empty">No project is on site.</div>', dashGoBtn('#diary', 'Site diary'));
+  return card('Site today', `<div class="stack">${L.map(p => { const s = S.safety[p.id], d = dashLastDpr(p.id);
+    return `<div class="spread"><div><b>${e(p.short)}</b><div class="dashlks">${b(p, 'lab', `${dashWorkers(d)} workers on last DPR`)}${b(p, 'ptw', `${s.permits} permits active`)}${b(p, 'safe', `${s.safeDays} safe days`)}</div></div>${d ? pill('DPR ' + fds(d.date), d.date >= addDays(TODAY, -2) ? 'good' : 'bad') : ''}</div>`; }).join('')}</div>`, '<a class="btn sm" href="#diary">Site diary</a>');
 }
 /* what is behind the three figures of a project under Site today */
 function dashSiteDetail(pid, k) {
@@ -151,7 +160,5 @@ function dashDetail(k) {
 }
 Object.assign(ACT15, { dashTile: d => dashDetail(d.k), dashGo: d => { closeOv(); location.hash = d.h; },
   dashTab: d => { S.dashTab = d.v; rerender(); },
-  dashAp: d => { const a = S.approvals.find(x => x.id === d.id); if (a) u19ApPop(a); },
-  dashAl: d => { const a = alerts().find(x => x.m === d.m && (x.pid || '') === d.pid); if (a) u19AlPop(a); },
   dashSite: d => dashSiteDetail(d.pid, d.k),
   dashPj: d => { closeOv(); const [k, v] = d.tab.split(':'); u19Go(d.h, d.pid, k ? { [k]: v } : {}); } });

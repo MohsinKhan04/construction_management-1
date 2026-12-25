@@ -14,7 +14,7 @@ const pjCanMargin = () => canSee('cost');
 function pjKpClick(p, html) {
   const box = document.createElement('div'); box.innerHTML = html;
   box.querySelectorAll('.kpi').forEach(k => { const l = (k.querySelector('.l') || k).textContent.trim(); const m = PJ_KP.find(x => x[0].test(l)); if (!m || (m[1] === 'margin' && !pjCanMargin())) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = k.className + ' kgo'; b.innerHTML = k.innerHTML;
+    const b = document.createElement('button'); b.type = 'button'; b.className = k.className + ' kgo'; b.innerHTML = k.innerHTML + '<span class="kmore">Details ›</span>';
     Object.assign(b.dataset, { act: 'pjKp', pid: p.id, k: m[1] }); b.setAttribute('aria-label', l + ' — show details'); k.replaceWith(b); });
   return box.innerHTML;
 }
