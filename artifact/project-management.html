@@ -2045,6 +2045,10 @@ body.m26 #work .installcard .btn{min-height:36px;padding:0 10px;font-size:13px;f
 body.m26 #work .installcard>div{min-width:0;flex:1}
 body.m26 #work .installcard>div:last-child:not(:first-child){flex:none}
 /* ===== ux25 (25 Dec 2026): Back and "where am I" on every page (computer, tablet); dashboard lists as tabs ===== */
+/* project overview pop-up of the Status matrix */
+.sthd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}.stbxs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,46%),1fr));gap:10px}.stbx{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:12px}.stbx .l,.stbx .s{font-size:12px;color:var(--muted)}.stbx b{font-size:20px;line-height:1.3}.stbx .bad,.stsec .bad{color:var(--bad)}.stsec .warn{color:var(--warn)}
+.sth3{font-size:16px;margin:22px 0 0}.stok{margin:18px 0 0}.stsec{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.sth3+.stsec{border-top:0;padding-top:0}.stsec header{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;margin:0 0 6px;padding:0;border:0}.stsec h4{margin:0;font-size:14px}.stsec header p{margin:0;font-size:14px;color:var(--muted)}
+.stsec ul{list-style:none;margin:0;padding:0}.stsec li{display:flex;justify-content:space-between;gap:16px;padding:6px 0;font-size:14px}.stsec li div{min-width:0}.stsec li b{font-weight:500}.stsec li div span{display:block;font-size:12px;color:var(--muted)}.stsec li em{font-style:normal;font-weight:600;white-space:nowrap}.stmr{margin:2px 0 0}.stsec .strest{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:2px 16px}.stsec .strest li{justify-content:flex-start;gap:8px}.stsec .strest li b{color:var(--muted)}
 /* small lines under an approval's title: click for the details */
 .aplk{display:block;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer}.aplk>span{display:block}.aplk:hover>span,.aplk:focus-visible>span{text-decoration:underline}
 .u25loc{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:0 0 12px}
@@ -17177,14 +17181,78 @@ V.dashboard = (o => (...a) => {
   } catch (x) { console.error('ux16 dashboard', x); return s; }
 })(V.dashboard);
 
+/* ---------- E. the project overview behind a row of the Status matrix (owner, 25 Dec 2026: "we should see overview of that details") ----------
+   What is open on the project, from the records themselves and by the same rules as pStatus() / pjDim(): critical areas first, then at risk,
+   then anything else still open. Details of an area show only to those who may open its page; the others keep the matrix's own words. */
+const ST_TOP = 3;   /* rows per area; the rest is counted */
+const stDays = n => `${n} day${n === 1 ? '' : 's'}`;
+const stMoney = p => S.role === 'MD' || (canSee(p.ent === 'INH' ? 'sales' : 'billing') && S.role !== 'Sales Executive');   /* same rule as the project page's money box */
+/* one area: { t: title, r: rating, h: the point in one line, rows: [[what, detail, figure, red?]] } or null when nothing is open */
+function stArea(p, k, st) {
+  const pid = p.id, r = st.dims[k].r, A = { t: k, r, h: '', rows: [] };
+  if (k === 'Schedule') {
+    if (!canSee('schedule') && !canSee('projects') || p.stage >= 9 || p.stage < 6) return null;
+    const slip = diff(p.end, p.fend), gap = p.plan - p.act;
+    A.rows = (S.acts[pid] || []).filter(a => !a.ms && a.pc < 100 && diff(a.bf, a.af) > 3).sort((x, y) => (y.crit ? 1 : 0) - (x.crit ? 1 : 0) || diff(y.bf, y.af) - diff(x.bf, x.af))
+      .map(a => [a.n, `${a.pc}% done · planned finish ${fds(a.bf)}, now ${fds(a.af)}${a.crit ? ' · holds up the handover' : ''}`, stDays(diff(a.bf, a.af)) + ' late', 1]);
+    A.h = [slip > 0 ? `Handover is ${stDays(slip)} late` : '', gap > 0 ? `work is ${gap}% behind plan` : '', A.rows.length ? `${A.rows.length} ${A.rows.length === 1 ? 'activity' : 'activities'} running late` : ''].filter(Boolean).join(' · ');
+  } else if (k === 'Cost') {
+    if (!canSee('cost')) return null; const F = pjFig(p); if (!F.rows.length) return null;
+    A.rows = F.rows.filter(x => x.f > x.b).sort((x, y) => (y.f - y.b) - (x.f - x.b)).map(x => [x.h, `budget ${inr(x.b)} · forecast ${inr(x.f)}`, inr(x.f - x.b) + ' over', 1]);
+    const o = F.f - F.b; A.h = `Forecast ${inr(F.f)} against a budget of ${inr(F.b)}${o > 0 ? ` — ${inr(o)} over` : ''}`;
+  } else if (k === 'Quality') {
+    if (!canSee('quality')) return null;
+    const T = S.tests.filter(t => t.pid === pid && t.r28 != null && t.req && t.r28 < t.req), N = S.ncrs.filter(n => n.pid === pid && !n.closed).sort((x, y) => openNcrAge(y) - openNcrAge(x));
+    A.rows = T.map(t => ['Cube test failed' + (t.loc ? ' — ' + t.loc : ''), `28-day strength ${t.r28}, needed ${t.req} N/mm²`, 'Failed', 1]).concat(N.map(n => [n.d, [n.loc, n.sev, n.resp ? 'with ' + n.resp : ''].filter(Boolean).join(' · '), `open ${stDays(openNcrAge(n))}`, openNcrAge(n) > 7]));
+    A.h = [N.length ? `${N.length} quality defect${N.length === 1 ? '' : 's'} (NCR) open` : '', T.length ? `${T.length} failed cube test${T.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+  } else if (k === 'Safety') {
+    if (!canSee('safety')) return null; const sf = S.safety[pid] || {}, I = S.incidents.filter(i => i.pid === pid && !i.closed), O = (sf.inspNotOk || []).slice().sort((x, y) => y.days - x.days);
+    A.rows = I.map(i => [i.d || i.type || 'Incident', [i.type, i.loc, i.dt || i.date ? fds(String(i.dt || i.date).slice(0, 10)) : ''].filter(Boolean).join(' · '), 'Incident open', 1]).concat(O.map(x => [x.item, 'found "Not OK" at site inspection', `for ${stDays(x.days)}`, x.days >= 3]));
+    A.h = [sf.lti ? `${sf.lti} lost-time injury` : '', I.length ? `${I.length} incident${I.length === 1 ? '' : 's'} not closed` : '', O.length ? `${O.length} unsafe item${O.length === 1 ? '' : 's'} at site` : ''].filter(Boolean).join(' · ');
+  } else if (k === 'Procurement') {
+    if (!canSee('procurement')) return null;
+    A.t = 'Material';
+    A.rows = (S.mm[pid] || []).filter(m => !isDirectMat(m.item, m.unit)).map(m => ({ m, s: bookStock(pid, m.item), po: openPoBal(pid, m.item), due: S.pos.filter(o => o.pid === pid && o.item === m.item && o.due && o.qty - poRec(o) > 0).map(o => o.due).sort()[0] }))
+      .filter(x => x.s < x.m.min).sort((x, y) => (x.po > 0 ? 1 : 0) - (y.po > 0 ? 1 : 0) || String(x.due || '9').localeCompare(String(y.due || '9')))
+      .map(x => [x.m.item, `${fq(x.s, x.m.unit)} ${x.m.unit} in stock, minimum ${fq(x.m.min, x.m.unit)}${x.po > 0 ? ` · ${fq(x.po, x.m.unit)} ${x.m.unit} on order` : ''}`, x.po > 0 ? (x.due ? (x.due < TODAY ? `delivery ${stDays(diff(x.due, TODAY))} late` : `due ${fds(x.due)}`) : 'on order') : 'not ordered', !(x.po > 0) || (x.due && x.due < TODAY)]);
+    A.h = A.rows.length ? `${A.rows.length} material${A.rows.length === 1 ? '' : 's'} below minimum stock` : '';
+  } else if (k === 'Cash') {
+    if (!stMoney(p)) return null; const inh = p.ent === 'INH'; A.t = inh ? 'Customer payments' : 'Client payments';
+    const it = dashRec().items.filter(x => x.p.id === pid);
+    A.rows = inh ? it.sort((x, y) => y.od - x.od).map(x => [`Unit ${x.b.unit || x.b.id}`, x.b.cust || x.b.name || '', inr(x.od) + ' overdue', 1])
+      : it.filter(x => x.a && x.a.d > 0).sort((x, y) => y.a.d - x.a.d).map(x => [`Bill ${x.bill.id}${x.bill.period ? ' — ' + x.bill.period : ''}`, `was due ${fds(x.bill.due)} · ${stDays(x.a.d)} overdue`, inr(x.a.bal), x.a.d > 30]);
+    const od = inh ? it.reduce((s, x) => s + x.od, 0) : it.filter(x => x.a && x.a.d > 0).reduce((s, x) => s + x.a.bal, 0); A.h = od > 0 ? `${inr(od)} overdue from ${inh ? 'customers' : 'the client'}` : '';
+  } else if (k === 'Reporting') {
+    if (!canSee('diary') || p.stage !== 7) return null; A.t = 'Daily reports';
+    const miss = []; let d = addDays(TODAY, -1); for (let i = 0; i < 6; i++) { if (dow(d) !== 0) { if (!S.dprs.some(x => x.pid === pid && x.date === d)) miss.push(d); else break; } d = addDays(d, -1); }
+    if (!miss.length) return null; A.rows = [[`No daily report for ${miss.reverse().map(fds).join(', ')}`, p.se ? 'Site Engineer: ' + p.se : '', '', 0]]; A.h = `${miss.length} daily report${miss.length === 1 ? '' : 's'} missing`;
+  }
+  return A.rows.length || r === 'R' || r === 'A' ? A : null;
+}
 function stInfoPop(p) {
-  const st = pStatus(p), pr = (S.team || {})[p.id] || {}, seN = pr.SE || p.se, w = p.stage === 9 ? 'DLP' : ragTxt[st.overall];
-  const kv = [['Project code', e(p.code)], ['Client', e(p.client || '')], ['Location', e(p.loc || '')], ['Scope', e(p.scope || '')],
-    ['Stage', `${e(p.ent === 'INH' ? STAGES[p.stage].inh : STAGES[p.stage].t)} <span class="muted">· stage ${p.stage + 1} of 10</span>`],
-    ['Value', canSee('projects') && p.value ? inr(p.value + (p.vars || 0)) + (p.vars ? ` <span class="muted">· includes ${inr(p.vars)} approved variations</span>` : '') : ''],
-    ['Start date', p.start ? fd(p.start) : ''], ['Handover', hoTxt(p)], ['Progress', p.stage >= 6 ? `${p.act}% done <span class="muted">· plan ${p.plan}%</span>` : ''],
-    ['Project manager', e(p.pm || '')], ['Site engineer', seN && seN !== '—' ? e(seN) : ''], ['Overall status', pill(w, p.stage === 9 ? 'info' : ragTone[st.overall])]];
-  modal(e(p.name || p.short), `<dl class="kv u19kv">${kv.filter(x => x[1]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><h4 style="margin:16px 0 8px">Status by area</h4><dl class="kv u19kv">${DIMS.map(x => `<dt>${x}</dt><dd>${pill(RAGW[st.dims[x].r], ragTone[st.dims[x].r])} ${e(st.dims[x].t)}</dd>`).join('')}</dl>`, () => true, 'Close');
+  const st = pStatus(p), inh = p.ent === 'INH', on = p.stage >= 6 && p.stage < 9, slip = diff(p.end, p.fend), gap = p.act - p.plan;
+  const box = (l, v, s, bad) => `<div class="stbx"><span class="l">${l}</span><b>${v}</b><span class="s${bad ? ' bad' : ''}">${s}</span></div>`;
+  const B = [];
+  if (p.stage >= 6) B.push(box('Work done', p.act + '%', gap < 0 ? `${-gap}% behind plan (${p.plan}%)` : `plan ${p.plan}%`, gap < -5));
+  B.push(p.stage >= 9 ? box('Handover', 'Handed over', fd(p.end)) : box('Handover', fd(on && p.fend ? p.fend : p.end), on && slip > 0 ? `${stDays(slip)} late · contract ${fd(p.end)}` : on ? 'on the contract date' : p.start ? 'starts ' + fd(p.start) : '', on && slip > 0));
+  if (stMoney(p)) { const R = dashRec().rows.find(x => x.p.id === p.id) || { b: 0, bal: 0, od: 0 }; B.push(box(inh ? 'Received from customers' : 'Received from client', inr(R.b), R.bal > 0 ? `${inr(R.bal)} to collect${R.od > 0 ? ` · ${inr(R.od)} overdue` : ''}` : 'nothing to collect', R.od > 0)); }
+  if (canSee('cost')) { const F = pjFig(p); if (F.rows.length) B.push(box('Forecast cost', inr(F.f), F.f > F.b ? `${inr(F.f - F.b)} over budget` : 'within budget', F.f > F.b)); }
+  else if (canSee('projects') && p.value) B.push(box('Value', inr(p.value + (p.vars || 0)), ''));
+  const li = ([a, b, c, bad]) => `<li><div><b>${e(a)}</b>${b ? `<span>${e(b)}</span>` : ''}</div>${c ? `<em class="${bad ? 'bad' : ''}">${e(c)}</em>` : ''}</li>`;
+  const sec = (t, pl, h, rows) => `<section class="stsec"><header><h4>${t}</h4>${pl}${h ? `<p>${e(h)}</p>` : ''}</header>${rows.length ? `<ul>${rows.slice(0, ST_TOP).map(li).join('')}</ul>${rows.length > ST_TOP ? `<p class="sm muted stmr">and ${rows.length - ST_TOP} more</p>` : ''}` : ''}</section>`;
+  const O = { R: 0, A: 1, G: 2, N: 3 }, all = DIMS.map(k => [k, stArea(p, k, st)]), open = all.filter(x => x[1]).sort((x, y) => O[x[1].r] - O[y[1].r]);
+  const rest = all.filter(x => !x[1] && st.dims[x[0]].r !== 'N').map(([k]) => `<li><b>${k}</b> <span class="${{ R: 'bad', A: 'warn' }[st.dims[k].r] || ''}">${e(st.dims[k].t)}</span></li>`);
+  const AP = canSee('approvals') ? S.approvals.filter(a => a.pid === p.id && a.status === 'Pending' && !(S.role === 'Sales Executive' && /^crm/.test(a.kind || ''))).sort((x, y) => String(apDue(x)).localeCompare(String(apDue(y)))) : [];
+  const D = canSee('diary') ? S.dprs.filter(x => x.pid === p.id).sort((x, y) => x.date < y.date ? 1 : -1)[0] : null, L = D ? D.lab || [] : [];
+  const pres = L.reduce((n, l) => n + (+l.pres || 0), 0), plan = L.reduce((n, l) => n + (+l.plan || 0), 0), ms = on ? (S.acts[p.id] || []).filter(a => a.ms && a.pc < 100).sort((x, y) => String(x.af || x.bf).localeCompare(String(y.af || y.bf)))[0] : null;
+  const seN = ((S.team || {})[p.id] || {}).SE || p.se;
+  const facts = [['Client', p.client], ['Location', p.loc], ['Scope', p.scope], ['Value', canSee('projects') && p.value ? inr(p.value + (p.vars || 0)) + (p.vars ? ` (includes ${inr(p.vars)} variations)` : '') : ''], ['Project manager', p.pm], ['Site engineer', seN && seN !== '—' ? seN : ''], ['Next milestone', ms ? `${ms.n} — ${fd(ms.af || ms.bf)}` : '']];
+  modal(e(p.name || p.short), `<p class="sthd">${pill(p.stage === 9 ? 'DLP' : ragTxt[st.overall], p.stage === 9 ? 'info' : ragTone[st.overall])}<span class="muted">${e(p.code)} · ${e(inh ? STAGES[p.stage].inh : STAGES[p.stage].t)}</span></p><div class="stbxs">${B.join('')}</div>` +
+    (open.length ? `<h3 class="sth3">Needs attention</h3>` + open.map(([, a]) => sec(a.t, pill(a.r === 'R' ? 'Critical' : a.r === 'A' ? 'At risk' : 'Open', a.r === 'R' ? 'bad' : a.r === 'A' ? 'warn' : 'info'), a.h, a.rows)).join('') : `<p class="stok">${p.stage < 6 ? 'Site work has not started yet.' : 'Nothing is open on this project.'}</p>`) +
+    (AP.length ? sec('Waiting for approval', '', '', AP.map(a => [a.t, `${apAmt(a) ? inr(apAmt(a)) + ' · ' : ''}raised by ${a.from || '—'}`, `with ${approvalRole(a)}`, 0])) : '') +
+    (D ? sec('Last daily report', '', `${fd(D.date)}${L.length ? ` · ${pres} of ${plan} planned workers present` : ''}`, (D.acts || []).filter(a => +a.act > 0).map(a => [a.n, a.loc || '', `${a.act} of ${a.plan} ${a.u || ''}`, 0])) : '') +
+    (rest.length ? `<section class="stsec"><header><h4>${open.length ? 'Other areas' : 'Areas'}</h4></header><ul class="strest">${rest.join('')}</ul></section>` : '') +
+    `<section class="stsec"><header><h4>Project</h4></header><dl class="kv u19kv">${facts.filter(x => x[1]).map(([a, b]) => `<dt>${a}</dt><dd>${e(b)}</dd>`).join('')}</dl></section>`, () => true, 'Close');
   const c = document.querySelector('#mform footer [data-act="close"]'); if (c) c.remove();
 }
 Object.assign(ACT15, {
