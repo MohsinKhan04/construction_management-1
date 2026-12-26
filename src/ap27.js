@@ -1,6 +1,6 @@
 /* ================= Approvals: the overview of one request =================
    Owner, 25 Dec 2026: the pop-up repeated what the row already says — "it should also show overview and details".
-   "Open" and the small lines under a title on Approvals both open this pop-up: figures first, then what the app records about the item
+   "Open" on Approvals opens this pop-up: figures first, then what the app records about the item
    (stock, orders, earlier bills, progress …), then the request itself. The button at the foot opens the full record where there is one.
    Nothing is stored; every figure comes from the records and the existing calculations. Loaded after ux25.js, before lang.js. */
 const apBy = (L, id) => (L || []).find(x => x.id === id);
@@ -165,4 +165,3 @@ function apOverview(a) {
   const c = document.querySelector('#mform footer [data-act="close"]'); if (c) { if (go) c.textContent = 'Close'; else c.remove(); }
 }
 Object.assign(ACT15, { apRec: d => { const a = apBy(S.approvals, d.id); if (a && entOk(a.pid ? P(a.pid) : null)) apOverview(a); } });
-ACT15.apInfo = ACT15.apRec;

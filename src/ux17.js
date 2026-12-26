@@ -22,10 +22,10 @@ V.approvals = () => {
   const list = sel ? list0.filter(a => u17ApG(a) === sel) : list0;
   const pend = tab !== 'done', mine = tab === 'mine';
   const cols = [
-    { t: 'What', f: a => `<b>${e(a.t)}</b><button type="button" class="aplk" data-act="apInfo" data-id="${e(a.id)}" title="Show the details"><span class="sm muted">${e(a.id)}${a.ref ? ' · ' + e(a.ref) : ''} · from ${e(a.from)}</span>${a.rule ? `<span class="sm muted u17rule">${e(a.rule)}</span>` : ''}</button>${a.kind === 'margin' ? `<div class="sm" style="margin-top:4px">Net margin now <b>${boqCalc().net.toFixed(1)}%</b> vs policy ${S.doa.minMargin}%</div>` : ''}${apActs(a, 'page').replace('data-act="ntfGo"', 'data-act="apRec"')}` },
+    { t: 'What', f: a => `<b>${e(a.t)}</b>${a.kind === 'margin' ? `<div class="sm" style="margin-top:4px">Net margin now <b>${boqCalc().net.toFixed(1)}%</b> vs policy ${S.doa.minMargin}%</div>` : ''}${apActs(a, 'page').replace('data-act="ntfGo"', 'data-act="apRec"')}` },
     { t: 'Project', f: a => a.pid && P(a.pid) ? e(P(a.pid).short || pname(a.pid)) : '<span class="muted">—</span>' },
     { t: 'Amount', num: 1, f: a => apAmt(a) ? inr(apAmt(a)) : '<span class="muted">—</span>' },
-    { t: pend ? 'Waiting since' : 'Decided', f: a => pend ? `<span class="code">${fdt(apAt(a))}</span>` : `<span class="code">${a.decAt ? fdt(a.decAt) : '—'}</span><div style="margin-top:3px">${a.decAt && a.decAt.slice(0, 10) > apDue(a) ? pill('Decided late', 'warn') : pill('Within target', 'good')}</div>` }
+    { t: pend ? 'Waiting since' : 'Decided', f: a => pend ? `<span class="code">${fdt(apAt(a))}</span>` : (a.decAt && a.decAt.slice(0, 10) > apDue(a) ? pill('Decided late', 'warn') : pill('Within target', 'good')) }
   ];
   if (!mine) cols.push({ t: 'Approver', f: a => pill(approvalRole(a), approvalRole(a) === 'MD' ? 'warn' : 'info') });
   cols.push({ t: '', f: a => a.status === 'Pending' ? (approvalRole(a) === S.role ? `<div class="row" style="flex-wrap:nowrap"><button type="button" class="btn sm good" data-act="approve" data-id="${a.id}">Approve</button><button type="button" class="btn sm bad" data-act="reject" data-id="${a.id}">Return</button></div>` : `<span class="sm muted">With ${e(approvalRole(a))}</span>`) : pill(a.status + (a.by ? ' · ' + a.by : ''), a.status === 'Approved' ? 'good' : 'bad') });

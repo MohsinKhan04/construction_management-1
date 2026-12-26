@@ -1577,7 +1577,6 @@ body.u16tb #top .u14who{flex-shrink:0;max-width:170px}
 .u17chips{gap:6px;flex-wrap:wrap;margin:0}
 .u17chips + .u17chips{margin-top:-8px}
 .u17chips .chip .u17n{font-weight:600;opacity:.75;margin-left:2px}
-.u17rule{max-width:520px}
 .u17n{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--sunk);color:var(--muted);font-size:12px;font-weight:600;text-align:center;vertical-align:2px}
 .u17als{display:flex;flex-direction:column}
 .u17al{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto auto;align-items:center;gap:12px;padding:9px 16px;border-top:1px solid var(--line2,var(--line))}
@@ -2050,7 +2049,7 @@ body.m26 #work .installcard>div:last-child:not(:first-child){flex:none}
 .apwhat{margin:-4px 0 14px}.sth3{font-size:16px;margin:22px 0 0}.stok{margin:18px 0 0}.stsec{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.sth3+.stsec{border-top:0;padding-top:0}.stsec header{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;margin:0 0 6px;padding:0;border:0}.stsec h4{margin:0;font-size:14px}.stsec header p{margin:0;font-size:14px;color:var(--muted)}
 .stsec ul{list-style:none;margin:0;padding:0}.stsec li{display:flex;justify-content:space-between;gap:16px;padding:6px 0;font-size:14px}.stsec li div{min-width:0}.stsec li b{font-weight:500}.stsec li div span{display:block;font-size:12px;color:var(--muted)}.stsec li em{font-style:normal;font-weight:600;white-space:nowrap}.stmr{margin:2px 0 0}.stsec .strest{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:2px 16px}.stsec .strest li{justify-content:flex-start;gap:8px}.stsec .strest li b{color:var(--muted)}
 /* small lines under an approval's title: click for the details */
-.aplk{display:block;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer}.aplk>span{display:block}.aplk:hover>span,.aplk:focus-visible>span{text-decoration:underline}
+
 .u25loc{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:0 0 12px}
 .u25loc .pgback{margin:0}
 .u25path{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:14px;color:var(--muted)}
@@ -17288,10 +17287,10 @@ V.approvals = () => {
   const list = sel ? list0.filter(a => u17ApG(a) === sel) : list0;
   const pend = tab !== 'done', mine = tab === 'mine';
   const cols = [
-    { t: 'What', f: a => `<b>${e(a.t)}</b><button type="button" class="aplk" data-act="apInfo" data-id="${e(a.id)}" title="Show the details"><span class="sm muted">${e(a.id)}${a.ref ? ' · ' + e(a.ref) : ''} · from ${e(a.from)}</span>${a.rule ? `<span class="sm muted u17rule">${e(a.rule)}</span>` : ''}</button>${a.kind === 'margin' ? `<div class="sm" style="margin-top:4px">Net margin now <b>${boqCalc().net.toFixed(1)}%</b> vs policy ${S.doa.minMargin}%</div>` : ''}${apActs(a, 'page').replace('data-act="ntfGo"', 'data-act="apRec"')}` },
+    { t: 'What', f: a => `<b>${e(a.t)}</b>${a.kind === 'margin' ? `<div class="sm" style="margin-top:4px">Net margin now <b>${boqCalc().net.toFixed(1)}%</b> vs policy ${S.doa.minMargin}%</div>` : ''}${apActs(a, 'page').replace('data-act="ntfGo"', 'data-act="apRec"')}` },
     { t: 'Project', f: a => a.pid && P(a.pid) ? e(P(a.pid).short || pname(a.pid)) : '<span class="muted">—</span>' },
     { t: 'Amount', num: 1, f: a => apAmt(a) ? inr(apAmt(a)) : '<span class="muted">—</span>' },
-    { t: pend ? 'Waiting since' : 'Decided', f: a => pend ? `<span class="code">${fdt(apAt(a))}</span>` : `<span class="code">${a.decAt ? fdt(a.decAt) : '—'}</span><div style="margin-top:3px">${a.decAt && a.decAt.slice(0, 10) > apDue(a) ? pill('Decided late', 'warn') : pill('Within target', 'good')}</div>` }
+    { t: pend ? 'Waiting since' : 'Decided', f: a => pend ? `<span class="code">${fdt(apAt(a))}</span>` : (a.decAt && a.decAt.slice(0, 10) > apDue(a) ? pill('Decided late', 'warn') : pill('Within target', 'good')) }
   ];
   if (!mine) cols.push({ t: 'Approver', f: a => pill(approvalRole(a), approvalRole(a) === 'MD' ? 'warn' : 'info') });
   cols.push({ t: '', f: a => a.status === 'Pending' ? (approvalRole(a) === S.role ? `<div class="row" style="flex-wrap:nowrap"><button type="button" class="btn sm good" data-act="approve" data-id="${a.id}">Approve</button><button type="button" class="btn sm bad" data-act="reject" data-id="${a.id}">Return</button></div>` : `<span class="sm muted">With ${e(approvalRole(a))}</span>`) : pill(a.status + (a.by ? ' · ' + a.by : ''), a.status === 'Approved' ? 'good' : 'bad') });
@@ -19940,7 +19939,7 @@ render = (o => function () { const r = o.apply(this, arguments); try { u25Loc();
 
 /* ================= Approvals: the overview of one request =================
    Owner, 25 Dec 2026: the pop-up repeated what the row already says — "it should also show overview and details".
-   "Open" and the small lines under a title on Approvals both open this pop-up: figures first, then what the app records about the item
+   "Open" on Approvals opens this pop-up: figures first, then what the app records about the item
    (stock, orders, earlier bills, progress …), then the request itself. The button at the foot opens the full record where there is one.
    Nothing is stored; every figure comes from the records and the existing calculations. Loaded after ux25.js, before lang.js. */
 const apBy = (L, id) => (L || []).find(x => x.id === id);
@@ -20105,7 +20104,6 @@ function apOverview(a) {
   const c = document.querySelector('#mform footer [data-act="close"]'); if (c) { if (go) c.textContent = 'Close'; else c.remove(); }
 }
 Object.assign(ACT15, { apRec: d => { const a = apBy(S.approvals, d.id); if (a && entOk(a.pid ? P(a.pid) : null)) apOverview(a); } });
-ACT15.apInfo = ACT15.apRec;
 
 /* ================= Hinglish (owner's builder feedback, 13 Dec 2026) =================
    Each person can switch the screens to Hinglish (Hindi in Roman letters, site and sales words kept in English).
