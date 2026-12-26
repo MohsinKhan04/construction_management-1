@@ -97,13 +97,5 @@ V.projects = () => {
   const del = projCanDel() && bin.length ? card(`Deleted projects (${bin.length})`, table([{ t: 'Project', f: b => `<b>${e(b.short || b.name)}</b><div class="sm muted">${e(b.code)}</div>` }, { t: 'Deleted', f: b => `${e(b.at)}<div class="sm muted">${e(b.by)}</div>` }, { t: 'Reason', f: b => `<span class="sm">${e(b.why)}</span>` }, { t: 'Records kept', f: b => `<span class="sm muted">${projSumTxt(b.sum || [])}</span>` }, { t: '', f: b => `<button class="btn sm" data-act="projRestore" data-id="${e(b.id)}">Restore</button>` }], bin), '', true) : '';
   return s + man + del;
 };
-/* project page: Edit / Delete next to Reports and + DPR */
-const _vProjectAdm = V.project;
-V.project = id => {
-  const s = _vProjectAdm(id); const p = P(String(id).toUpperCase()); if (!p || !projCanEdit()) return s;
-  const btn = `<button class="btn" data-act="projEdit" data-pid="${p.id}">Edit</button>${projCanDel() ? `<button class="btn" style="color:var(--bad)" data-act="projDel" data-pid="${p.id}">Delete</button>` : ''}`;
-  const i = s.indexOf('<div class="acts">'); return i < 0 ? s : s.slice(0, i + 18) + btn + s.slice(i + 18);
-};
-
 /* number fields: the mouse wheel must not change a quantity that has the cursor in it — the field lets go instead and the page scrolls */
 document.addEventListener('wheel', ev => { const t = ev.target; if (t && t.tagName === 'INPUT' && t.type === 'number' && t === document.activeElement) t.blur(); }, { passive: true, capture: true });

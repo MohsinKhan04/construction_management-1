@@ -2954,7 +2954,7 @@ V.project = id => {
   const sel = S.stageSel && S.stageSel[p.id] != null ? S.stageSel[p.id] : p.stage; const st = STAGES[sel];
   const wfs = SOP.workflows.filter(w => w.ent === p.ent && (p.ent === 'EPC' ? st.epcWf : st.inhWf).includes(w.n));
   const g = (S.gates[p.id] || [])[sel]; const r = rag(p); const acts = S.acts[p.id];
-  const H = head(e(p.name), `${p.code} · ${ENT[p.ent]} · ${e(p.client)} · ${e(p.scope)}`, `<a class="btn" href="#reports" data-act="repFor" data-pid="${p.id}">Reports</a><button class="btn pri" data-act="newDpr" data-pid="${p.id}">+ DPR</button>`);
+  const H = head(e(p.name), `${p.code} · ${ENT[p.ent]} · ${e(p.client)} · ${e(p.scope)}`);   /* no buttons in the project's header (owner, 26 Dec 2026) */
     const KP = `<div class="kpis">${kpi('Contract / budget value', inr(p.value), p.vars ? '+' + inr(p.vars) + ' approved variations' : 'no variations')}${kpi('Physical progress', p.act + '%', 'plan ' + p.plan + '%' + (p.planBy === 'line' ? ' (straight line, no schedule yet)' : '') + ' · SPI ' + (p.plan ? (p.act / p.plan).toFixed(2) : '—'), ragTone[r])}${kpi('Handover', fds(p.fend), p.fend > p.end ? 'baseline ' + fds(p.end) + ' (+' + diff(p.end, p.fend) + ' d)' : 'on baseline', p.fend > p.end ? 'warn' : 'good')}${kpi('Margin at costing', p.margin != null ? p.margin + '%' : 'Own project', p.margin != null && p.margin < S.doa.minMargin ? 'below ' + S.doa.minMargin + '% – MD approved' : p.ent === 'INH' ? 'capital at risk' : 'within policy', p.margin != null && p.margin < S.doa.minMargin ? 'warn' : '')}${kpi('Team', e(p.pm), 'PM · SE ' + e(p.se))}</div>`;
     const SS = statusStrip(p); const LC = card('Project lifecycle — estimation to handover', `<div class="life">${STAGES.map((s, i) => `<div class="st ${i < p.stage ? 'done' : i === p.stage ? 'cur' : ''} ${i === sel ? 'sel' : ''}" data-act="stage" data-pid="${p.id}" data-i="${i}" role="button" tabindex="0"><div class="n">${String(i + 1).padStart(2, '0')} ${i < p.stage ? '✓' : i === p.stage ? '● now' : ''}</div><div class="t">${e(p.ent === 'INH' ? s.inh : s.t)}</div></div>`).join('')}</div>
       <div class="grid g21" style="margin-top:16px"><div class="stack">${wfs.map(w => `<div><div class="spread"><b style="font-family:var(--f-display);font-size:15px">${e(w.title)}</b><span class="code">${p.ent === 'EPC' ? 'Part B' : 'Part A'} · WF ${w.n}</span></div><p class="sm muted" style="margin:4px 0 8px">${e(w.purpose)}</p><div class="flow">${w.flow.map(f => `<span>${e(f)}</span>`).join('')}</div><div class="row sm" style="margin-top:8px">${w.sops.map(s => `<button class="btn sm" data-act="sop" data-ent="${w.ent}" data-n="${w.n}" data-s="${e(s.name)}">${e(s.name)}</button>`).join('')}</div></div>`).join('<hr style="border:0;border-top:1px solid var(--line2);margin:4px 0">')}</div>
@@ -11932,14 +11932,6 @@ V.projects = () => {
   const del = projCanDel() && bin.length ? card(`Deleted projects (${bin.length})`, table([{ t: 'Project', f: b => `<b>${e(b.short || b.name)}</b><div class="sm muted">${e(b.code)}</div>` }, { t: 'Deleted', f: b => `${e(b.at)}<div class="sm muted">${e(b.by)}</div>` }, { t: 'Reason', f: b => `<span class="sm">${e(b.why)}</span>` }, { t: 'Records kept', f: b => `<span class="sm muted">${projSumTxt(b.sum || [])}</span>` }, { t: '', f: b => `<button class="btn sm" data-act="projRestore" data-id="${e(b.id)}">Restore</button>` }], bin), '', true) : '';
   return s + man + del;
 };
-/* project page: Edit / Delete next to Reports and + DPR */
-const _vProjectAdm = V.project;
-V.project = id => {
-  const s = _vProjectAdm(id); const p = P(String(id).toUpperCase()); if (!p || !projCanEdit()) return s;
-  const btn = `<button class="btn" data-act="projEdit" data-pid="${p.id}">Edit</button>${projCanDel() ? `<button class="btn" style="color:var(--bad)" data-act="projDel" data-pid="${p.id}">Delete</button>` : ''}`;
-  const i = s.indexOf('<div class="acts">'); return i < 0 ? s : s.slice(0, i + 18) + btn + s.slice(i + 18);
-};
-
 /* number fields: the mouse wheel must not change a quantity that has the cursor in it — the field lets go instead and the page scrolls */
 document.addEventListener('wheel', ev => { const t = ev.target; if (t && t.tagName === 'INPUT' && t.type === 'number' && t === document.activeElement) t.blur(); }, { passive: true, capture: true });
 
@@ -16128,10 +16120,11 @@ function u13OneOrange(w) {
     if ([...par.children].some(x => x !== b && x.classList.contains('btn') && x.dataset.act === act && x.dataset.v !== undefined)) { b.classList.add('u13sel'); b.setAttribute('aria-pressed', 'true'); } });
   const r = u13Route(); let want = U13_MAIN[r]; if (typeof want === 'function') want = want();
   const main = want && w.querySelector(`.ph .acts [data-act="${want}"]`); if (main) main.classList.add('pri');
-  const P = all.filter(b => !b.classList.contains('u13sel')).concat(main && !all.includes(main) ? [main] : []); if (P.length < 2) return;
+  const P = all.filter(b => !b.classList.contains('u13sel')).concat(main && !all.includes(main) ? [main] : []); const pj = /^project($|[-\/])/.test(r || '');   /* a project's header has no buttons (owner, 26 Dec 2026): the buttons of its tabs keep their quiet look */
+  if (P.length < (pj ? 1 : 2)) return;
   const inRow = b => !!b.closest('td,li,.fw');
   const hdr = P.filter(b => b.closest('.ph .acts'));
-  const keep = P.find(b => b.classList.contains('u13main')) || P.find(b => b.closest('.nextbar')) || P.find(b => b.closest('.fwl')) || main || hdr[hdr.length - 1] || P.find(b => !inRow(b)) || null;   /* u13main: a page part marks its own main action */
+  const keep = P.find(b => b.classList.contains('u13main')) || P.find(b => b.closest('.nextbar')) || P.find(b => b.closest('.fwl')) || main || hdr[hdr.length - 1] || (pj ? null : P.find(b => !inRow(b))) || null;   /* u13main: a page part marks its own main action */
   P.forEach(b => { if (b !== keep) b.classList.add('dm'); });
 }
 function u13Post() {
@@ -17501,7 +17494,7 @@ function u17PjSite(p) {
 }
 /* Handover: the handover steps once the project reaches completion (each opens Handover & DLP for this project) */
 function u17PjHo(p) {
-  if (p.stage < 8) return `<p class="sm muted u17help">The handover steps — snag list, handover documents, handover and the defect liability period — start at stage 9, ${e(u17StgName(p, STAGES[8]))}.</p>`;
+  if (p.stage < 8) return '';
   const ok = canSee('handover'), L = u15HoSteps(p).map(x => x.act === 'u15Go' ? Object.assign({}, x, { act: 'pfTo', d: { pid: p.id }, href: '#handover', noLink: x.noLink || !ok }) : x);
   return u15Bar(L, { label: 'Handover steps', cls: 'u15ho' }) + (ok ? `<p class="sm u17help"><a class="u17lnk" href="#handover" data-act="pfTo" data-pid="${e(p.id)}">Open Handover &amp; DLP for ${e(p.short)}</a></p>` : '');
 }

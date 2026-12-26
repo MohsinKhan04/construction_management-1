@@ -231,7 +231,7 @@ function u17PjSite(p) {
 }
 /* Handover: the handover steps once the project reaches completion (each opens Handover & DLP for this project) */
 function u17PjHo(p) {
-  if (p.stage < 8) return `<p class="sm muted u17help">The handover steps — snag list, handover documents, handover and the defect liability period — start at stage 9, ${e(u17StgName(p, STAGES[8]))}.</p>`;
+  if (p.stage < 8) return '';
   const ok = canSee('handover'), L = u15HoSteps(p).map(x => x.act === 'u15Go' ? Object.assign({}, x, { act: 'pfTo', d: { pid: p.id }, href: '#handover', noLink: x.noLink || !ok }) : x);
   return u15Bar(L, { label: 'Handover steps', cls: 'u15ho' }) + (ok ? `<p class="sm u17help"><a class="u17lnk" href="#handover" data-act="pfTo" data-pid="${e(p.id)}">Open Handover &amp; DLP for ${e(p.short)}</a></p>` : '');
 }

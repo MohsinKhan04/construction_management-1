@@ -90,10 +90,11 @@ function u13OneOrange(w) {
     if ([...par.children].some(x => x !== b && x.classList.contains('btn') && x.dataset.act === act && x.dataset.v !== undefined)) { b.classList.add('u13sel'); b.setAttribute('aria-pressed', 'true'); } });
   const r = u13Route(); let want = U13_MAIN[r]; if (typeof want === 'function') want = want();
   const main = want && w.querySelector(`.ph .acts [data-act="${want}"]`); if (main) main.classList.add('pri');
-  const P = all.filter(b => !b.classList.contains('u13sel')).concat(main && !all.includes(main) ? [main] : []); if (P.length < 2) return;
+  const P = all.filter(b => !b.classList.contains('u13sel')).concat(main && !all.includes(main) ? [main] : []); const pj = /^project($|[-\/])/.test(r || '');   /* a project's header has no buttons (owner, 26 Dec 2026): the buttons of its tabs keep their quiet look */
+  if (P.length < (pj ? 1 : 2)) return;
   const inRow = b => !!b.closest('td,li,.fw');
   const hdr = P.filter(b => b.closest('.ph .acts'));
-  const keep = P.find(b => b.classList.contains('u13main')) || P.find(b => b.closest('.nextbar')) || P.find(b => b.closest('.fwl')) || main || hdr[hdr.length - 1] || P.find(b => !inRow(b)) || null;   /* u13main: a page part marks its own main action */
+  const keep = P.find(b => b.classList.contains('u13main')) || P.find(b => b.closest('.nextbar')) || P.find(b => b.closest('.fwl')) || main || hdr[hdr.length - 1] || (pj ? null : P.find(b => !inRow(b))) || null;   /* u13main: a page part marks its own main action */
   P.forEach(b => { if (b !== keep) b.classList.add('dm'); });
 }
 function u13Post() {

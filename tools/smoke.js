@@ -18,8 +18,7 @@ const { chromium } = require('playwright'); const path = require('path');
   }
   /* key flow: won quotation → Create project with this WBS → edit → delete → restore */
   const fails = [];
-  /* a page-header button: in view, or under "More ▾" when the header has three or more buttons (opened first, as a person would) */
-  const hd = async a => { if (!(await pg.isVisible(`main .acts [data-act=${a}]`))) await pg.click('main .acts .u16mb'); await pg.click(`[data-act=${a}]:visible`); };
+  const hd = async a => { await pg.evaluate(() => { location.hash = '#projects'; }); await pg.waitForTimeout(300); await pg.click(`[data-act=${a}][data-pid="${pid}"]:visible`); };   /* Edit and Delete are on the Projects page, not on the project's own page */
   await pg.evaluate(() => { S.ent = 'EPC'; S.role = 'MD'; const q = S.enquiries.find(x => x.won && !x.pid); S.enqTab = { [enqKey(q)]: 'contract' }; save(); location.hash = '#enq-' + enqKey(q); }); await pg.waitForTimeout(400);
   await pg.click('button[data-act=createProj]'); await pg.waitForTimeout(300);
   if (await pg.evaluate(() => S.enquiries.some(x => x.won && x.pid))) fails.push('Create project worked without a project name');
